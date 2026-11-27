@@ -37,7 +37,7 @@ test('service menolak sandi kosong dan nilai bukan teks serta mengunci getReport
   resetMockReportAccess()
   assert.equal(hasMockReportAccess(), false)
   await assert.rejects(getReport(), { status: 401, code: 'REPORT_ACCESS_REQUIRED' })
-  for (const password of ['', '   ', null]) await assert.rejects(checkReportPassword(password), /Sandi wajib diisi/)
+  for (const password of ['', '   ', null]) await assert.rejects(checkReportPassword(password), /Kode akses wajib diisi/)
 })
 
 test('service menerima sandi demo khusus mock dan membuka akses getReport sementara sesi', async () => {
@@ -98,12 +98,12 @@ test('route laporan langsung menampilkan gate kode akses dan menolak masuk tanpa
   assert.equal(isReportAccessRequiredError({ status: 500 }), false)
 })
 
-test('panel sandi reusable mempertahankan form dan keterangan netral', () => {
+test('panel kode akses reusable mempertahankan form bersih tanpa badge sandi bersama', () => {
   const html = renderToStaticMarkup(h(ReportAccessPanel, { onAccessGranted() {} }))
   assert.match(html, /type="password"/)
+  assert.match(html, /placeholder="Masukkan kode akses"/)
   assert.match(html, /type="submit"/)
-  assert.match(html, /Akses menggunakan sandi bersama/)
-  assert.doesNotMatch(html, /aman.*terenkripsi|demo123/)
+  assert.doesNotMatch(html, /Akses menggunakan sandi bersama|sandi|aman.*terenkripsi|demo123/i)
 })
 
 test('D-20: publicReportEnabled false menyembunyikan CTA Beranda dan tautan Footer, serta helper mendeteksi 403/404', async () => {

@@ -10,10 +10,13 @@ function buildSearchPath(schema) {
   return `${schema},keu_masjid,public`
 }
 
-function resolveSslConfig(sslmode) {
-  if (sslmode === 'disable') return false
-  if (sslmode === 'verify-full') return { rejectUnauthorized: true }
-  if (sslmode === 'require' || sslmode === 'no-verify') return { rejectUnauthorized: false }
+// Memetakan DB_SSLMODE ke opsi ssl node-postgres.
+// Untuk koneksi production yang mensyaratkan TLS, wajib pakai require, verify-ca, atau verify-full.
+export function resolveSslConfig(sslmode) {
+  const mode = String(sslmode || 'prefer').trim().toLowerCase()
+  if (mode === 'disable') return false
+  if (mode === 'verify-full' || mode === 'verify-ca') return { rejectUnauthorized: true }
+  if (mode === 'require' || mode === 'no-verify') return { rejectUnauthorized: false }
   return false
 }
 

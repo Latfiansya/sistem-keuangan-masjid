@@ -52,7 +52,7 @@ export const mockPublicContent = {
       { initials: 'AH', role: 'BENDAHARA', name: 'Ardi Hartono' },
     ],
     contactTitle: 'Ingin berkontribusi sebagai jamaah aktif?',
-    contactDescription: 'Hubungi pengurus takmir untuk informasi keanggotaan, donasi, atau usulan kegiatan.',
+    contactDescription: 'Hubungi pengurus takmir untuk informasi keanggotaan, infaq, atau usulan kegiatan.',
   },
   programs: [
     { title: 'Masjid Inklusi', icon: 'heart', description: 'Lingkungan ibadah yang ramah anak, difabel, dan lansia, terintegrasi dengan fasilitas PAUD dan TPA.' },

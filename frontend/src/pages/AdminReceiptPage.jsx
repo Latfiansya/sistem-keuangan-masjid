@@ -18,7 +18,7 @@ function ReceiptDocument({ receipt }) {
     <div className="admin-receipt-body">
       {!issued && <p className="admin-receipt-draft">Pratinjau Draf · Belum Diterbitkan</p>}
       {receipt?.status === 'Dibatalkan' && <p className="admin-receipt-cancelled">Dibatalkan — kwitansi ini tidak berlaku</p>}
-      <dl>{[['No', receipt?.number || 'Belum diterbitkan'], ['Telah terima dari', receipt?.payer || 'Nama pemberi pembayaran'], ['Uang sejumlah', receipt ? formatRupiah(Number(receipt.amount)) : 'Nominal jumlah'], ['Untuk Pembayaran', receipt?.purpose || 'Keterangan pembayaran'], ['Metode Pembayaran', receipt?.method || 'Pilih metode pembayaran']].map(([label, value]) => <div key={label}><dt>{label}:</dt><dd>{value}</dd></div>)}</dl>
+      <dl>{[['No', receipt?.number || 'Belum diterbitkan'], ['Telah terima dari', receipt?.payer || 'Nama pemberi infaq'], ['Uang sejumlah', receipt ? formatRupiah(Number(receipt.amount)) : 'Nominal jumlah'], ['Untuk Pembayaran', receipt?.purpose || 'Keterangan infaq'], ['Metode Pembayaran', receipt?.method || 'Pilih metode pembayaran']].map(([label, value]) => <div key={label}><dt>{label}:</dt><dd>{value}</dd></div>)}</dl>
       <div className="admin-receipt-bottom"><p><span>Terbilang:</span> <strong>{receipt ? receiptAmountInWords(Number(receipt.amount)) : 'Belum diisi'}</strong></p><p><strong>Yogyakarta,</strong> {receipt?.date || 'dd/mm/yyyy'}</p></div>
       <p className="admin-receipt-generated"><Sparkles size={20} aria-hidden="true" />Diterbitkan secara digital oleh Masjid Al-Hidayah</p>
     </div>
@@ -38,7 +38,7 @@ function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCance
             <div className="admin-receipt-history-actions">
               <button type="button" aria-label={`Tampilkan kwitansi ${item.number}`} aria-pressed={item.id === selectedId} onClick={() => onSelect(item)}><Eye size={16} aria-hidden="true" />Tampilkan</button>
               {item.status === 'Aktif' && <>
-                <button type="button" className="admin-receipt-history-icon" aria-label={`Edit kwitansi ${item.number}`} title="Edit kwitansi" onClick={(event) => onEdit(item, event)}><Pencil size={16} aria-hidden="true" /></button>
+                <button type="button" className="admin-receipt-history-icon" aria-label={`Ubah kwitansi ${item.number}`} title="Ubah kwitansi" onClick={(event) => onEdit(item, event)}><Pencil size={16} aria-hidden="true" /></button>
                 <button type="button" className="admin-receipt-history-icon admin-receipt-history-icon--delete" aria-label={`Batalkan kwitansi ${item.number}`} title="Batalkan kwitansi" onClick={(event) => onCancel(item, event)}><Ban size={16} aria-hidden="true" /></button>
               </>}
             </div>
@@ -199,7 +199,7 @@ export default function AdminReceiptPage() {
     : receipt.number ? `Kwitansi ${receipt.number} tersimpan di database.` : 'PNG menyertakan penanda draft. Nomor resmi dan penyimpanan server hanya tersedia pada mode API.'
 
   return <div className="admin-receipt">
-    <header className="admin-receipt-heading"><div><h2>Kwitansi</h2><p>Buat, kelola, dan unduh kwitansi donasi (PNG)</p></div><button ref={trigger} type="button" className="admin-receipt-create" disabled={exporting} onClick={() => { setToast(null); setModalOpen(true) }}><Receipt size={20} aria-hidden="true" />Buat Kwitansi</button></header>
+    <header className="admin-receipt-heading"><div><h2>Kwitansi</h2><p>Buat, kelola, dan unduh kwitansi infaq (PNG)</p></div><button ref={trigger} type="button" className="admin-receipt-create" disabled={exporting} onClick={() => { setToast(null); setModalOpen(true) }}><Receipt size={20} aria-hidden="true" />Buat Kwitansi</button></header>
     <ReceiptDocument receipt={receipt} />
     <button ref={downloadButton} type="button" className="admin-receipt-download" onClick={handleDownload} disabled={!receipt || cancelled || exporting} aria-describedby="admin-receipt-download-note">{exporting ? <LoaderCircle size={20} className="admin-receipt-spinner" aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}{exporting ? 'Membuat PNG…' : 'Unduh PNG'}</button>
     <p id="admin-receipt-download-note" className="admin-receipt-note">{note}</p>

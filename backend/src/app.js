@@ -52,6 +52,11 @@ export function createApp(overrides = {}) {
   const rateLimitMax = overrides.rateLimitMax ?? config.rateLimitMax
   const nodeEnv = overrides.nodeEnv ?? config.nodeEnv
   const corsOrigins = overrides.corsOrigins ?? config.corsOrigins
+  const trustProxy = overrides.trustProxy !== undefined
+    ? overrides.trustProxy
+    : (overrides.nodeEnv !== undefined && process.env.TRUST_PROXY === undefined
+        ? (nodeEnv === 'production' ? 1 : false)
+        : config.trustProxy)
   const adminAuthRequired = overrides.adminAuthRequired ?? config.adminAuthRequired
   const authSecret = overrides.authSecret !== undefined ? overrides.authSecret : config.authSecret
   const authTokenTtlMs = overrides.authTokenTtlMs ?? config.authTokenTtlMs
@@ -74,6 +79,7 @@ export function createApp(overrides = {}) {
   const transferRepository = repos.transferRepository ?? createTransferRepository(dbPool)
 
   const app = express()
+  app.set('trust proxy', trustProxy)
 
   const healthController = createHealthController(dbPool)
   const publicContentService = createPublicContentService(publicContentRepository)
@@ -114,7 +120,17 @@ export function createApp(overrides = {}) {
     nodeEnv,
     authTokenTtlMs,
   })
-  const requireAdminAuth = createRequireAdminAuth({ adminAuthRequired, authSecret })
+  const findAdminAccountById =
+    overrides.findAdminAccountById !== undefined
+      ? overrides.findAdminAccountById
+      : typeof adminManagementRepository?.findAccountById === 'function'
+        ? (id) => adminManagementRepository.findAccountById(id)
+        : null
+  const requireAdminAuth = createRequireAdminAuth({
+    adminAuthRequired,
+    authSecret,
+    findAdminAccountById,
+  })
 
   app.disable('x-powered-by')
   app.use(createSecurityMiddleware({ corsOrigins }))

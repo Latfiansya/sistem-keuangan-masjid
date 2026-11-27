@@ -23,7 +23,7 @@ export const adminNavigation = [
       { label: 'Kelola Dana', title: 'Kelola Dana Keuangan', icon: ArrowRightLeft, to: '/admin/kelola-dana' },
       { label: 'Kategori Dana', icon: Folder, to: '/admin/kategori-dana' },
       { label: 'Kwitansi', icon: Receipt, to: '/admin/kwitansi' },
-      { label: 'Activity Log', icon: ClipboardList, to: '/admin/activity-log' },
+      { label: 'Riwayat Aktivitas', icon: ClipboardList, to: '/admin/activity-log' },
     ]
   },
   {
@@ -32,7 +32,7 @@ export const adminNavigation = [
       { label: 'Konten Profil', title: 'Konten Profil Masjid', icon: LayoutList, to: '/admin/konten-profil' },
       { label: 'Agenda', icon: CalendarDays, to: '/admin/agenda' },
       { label: 'Kontak & Pengaturan', title: 'Kontak & Pengaturan Website', icon: Contact, to: '/admin/kontak-pengaturan' },
-      { label: 'Donasi', icon: HandHeart, to: '/admin/donasi' },
+      { label: 'Infaq', icon: HandHeart, to: '/admin/donasi' },
     ]
   },
   {

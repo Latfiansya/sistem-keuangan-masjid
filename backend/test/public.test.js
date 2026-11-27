@@ -164,6 +164,7 @@ test('createPublicContentRepository memakai 1 koneksi client secara berurutan ta
                   nama_masjid: 'Masjid Al-Hidayah',
                   tagline: 'Tagline Beranda',
                   deskripsi: 'Deskripsi Lengkap Profil',
+                  luas_bangunan_m2: 265,
                 },
               ],
             }
@@ -186,6 +187,7 @@ test('createPublicContentRepository memakai 1 koneksi client secara berurutan ta
   assert.equal(queriedSql.length, 7)
   assert.equal(content.heroDescription, 'Tagline Beranda')
   assert.equal(content.profile.introduction, 'Deskripsi Lengkap Profil')
+  assert.equal(content.statistics.find((item) => item.id === 'area')?.label, 'Luas Bangunan')
 })
 
 test('GET /api/public/content menyertakan hingga 4 rekening terverifikasi, menyaring data tidak terverifikasi, dan fallback aman', async () => {

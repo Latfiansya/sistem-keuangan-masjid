@@ -7,7 +7,7 @@ export async function getAdminActivityLog({ signal } = {}) {
   if (dataSource !== 'mock') {
     const data = await apiRequest('/admin/activity-logs', { signal })
     if (!data || !Array.isArray(data.activities)) {
-      throw new Error('Format data Activity Log API tidak sesuai kontrak.')
+      throw new Error('Format data Riwayat Aktivitas API tidak sesuai kontrak.')
     }
     return data.activities
   }
@@ -36,7 +36,7 @@ export function getAdminActivityTarget(activity, transactions = []) {
   if (/kategori/.test(topic)) return '/admin/kategori-dana'
   if (/profil/.test(topic)) return '/admin/profil-masjid'
   if (/agenda/.test(topic)) return '/admin/agenda'
-  if (/donasi/.test(topic) && !/keuangan|transaksi/.test(activity.module?.toLowerCase() || '')) return '/admin/donasi'
+  if (/donasi|infaq/.test(topic) && !/keuangan|transaksi/.test(activity.module?.toLowerCase() || '')) return '/admin/donasi'
   if (/kontak/.test(topic)) return '/admin/kontak-pengaturan'
   if (['add', 'edit', 'delete'].includes(activity.type) && /keuangan|transaksi|pemasukan|pengeluaran/.test(topic)) return '/admin/kelola-dana'
   return '/admin/activity-log'

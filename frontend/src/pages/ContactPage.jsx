@@ -60,9 +60,9 @@ function resolveContactMapEmbedUrl(location) {
 export default function ContactPage() {
   const { content, error } = useOutletContext()
   if (error) return <p role="alert" className="contact-status page-container">{error}</p>
-  if (!content) return <p role="status" className="contact-status page-container">Memuat informasi kontak dan donasi…</p>
+  if (!content) return <p role="status" className="contact-status page-container">Memuat informasi kontak dan infaq…</p>
   const { contact } = content
-  if (!contact) return <p role="status" className="contact-status page-container">Informasi kontak dan donasi belum tersedia.</p>
+  if (!contact) return <p role="status" className="contact-status page-container">Informasi kontak dan infaq belum tersedia.</p>
   const hasLocation = contact.location?.verified === true && Boolean(contact.location.url)
   const mapEmbedUrl = hasLocation ? resolveContactMapEmbedUrl(contact.location) : null
   const locationLabel = hasLocation && contact.location.label?.trim() ? contact.location.label.trim() : ''

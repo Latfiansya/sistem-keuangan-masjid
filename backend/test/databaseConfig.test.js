@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createApp } from '../src/app.js'
-import { createDatabasePool, withDatabaseClient } from '../src/config/database.js'
+import { createDatabasePool, resolveSslConfig, withDatabaseClient } from '../src/config/database.js'
 import { loadEnv } from '../src/config/env.js'
 import {
   mapCategoryApiId,
@@ -138,5 +138,17 @@ test('createDatabasePool memakai timeout 15s + keepAlive dan withDatabaseClient 
   )
   assert.equal(connectCalls, 1)
   assert.equal(releaseCalls, 1)
+})
+
+test('DB_SSLMODE dan resolveSslConfig menangani mode SSL secara eksplisit', () => {
+  assert.equal(resolveSslConfig('disable'), false)
+  assert.equal(resolveSslConfig('prefer'), false)
+  assert.deepEqual(resolveSslConfig('require'), { rejectUnauthorized: false })
+  assert.deepEqual(resolveSslConfig('no-verify'), { rejectUnauthorized: false })
+  assert.deepEqual(resolveSslConfig('verify-ca'), { rejectUnauthorized: true })
+  assert.deepEqual(resolveSslConfig('verify-full'), { rejectUnauthorized: true })
+  assert.equal(loadEnv({ DB_SSLMODE: 'require' }).db.sslmode, 'require')
+  assert.equal(loadEnv({ DB_SSLMODE: 'verify-full' }).db.sslmode, 'verify-full')
+  assert.throws(() => loadEnv({ DB_SSLMODE: 'tidak-dikenal' }), /DB_SSLMODE/)
 })
 

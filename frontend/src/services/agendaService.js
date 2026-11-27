@@ -96,7 +96,7 @@ export async function createAdminAgenda(values, { signal } = {}) {
 }
 
 export async function updateAdminAgenda(id, values, { signal } = {}) {
-  if (dataSource === 'mock') throw new Error('Edit agenda hanya tersedia pada mode API.')
+  if (dataSource === 'mock') throw new Error('Ubah agenda hanya tersedia pada mode API.')
   return apiRequest(`/admin/agenda/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: {

@@ -199,6 +199,99 @@ describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
     assert.equal(newLoginRes.status, 200)
   })
 
+  it('langsung menolak sesi lama saat akun dinonaktifkan (403), dihapus (401), atau diturunkan rolenya dari Super Admin ke Admin (403)', async () => {
+    const superLoginRes = await fetch(`${baseUrl}/admin/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'superadmin@masjid.id', password: 'password123' }),
+    })
+    assert.equal(superLoginRes.status, 200)
+    const superToken = (await superLoginRes.json()).data.token
+
+    // Buat akun Super Admin sementara untuk diuji pencabutan sesi langsung.
+    const createRes = await fetch(`${baseUrl}/admin/accounts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({
+        name: 'Pengurus Uji Revokasi',
+        email: 'revokasi@masjid.id',
+        password: 'RevokasiPassword1',
+        role: 'Super Admin',
+      }),
+    })
+    assert.equal(createRes.status, 201)
+    const createdAccount = (await createRes.json()).data
+
+    const userLoginRes = await fetch(`${baseUrl}/admin/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'revokasi@masjid.id', password: 'RevokasiPassword1' }),
+    })
+    assert.equal(userLoginRes.status, 200)
+    const userCookie = (userLoginRes.headers.get('set-cookie') || '').split(';')[0]
+    assert.match(userCookie, /^masjid_admin_session=/)
+
+    // Awalnya sebagai Super Admin dapat mengakses /api/admin/accounts.
+    const initialAccountsRes = await fetch(`${baseUrl}/admin/accounts`, {
+      headers: { Cookie: userCookie },
+    })
+    assert.equal(initialAccountsRes.status, 200)
+
+    // 1) Turunkan role menjadi Admin -> cookie sesi lama langsung memakai role terbaru (403 pada /accounts).
+    const demoteRes = await fetch(`${baseUrl}/admin/accounts/${createdAccount.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({
+        name: 'Pengurus Uji Revokasi',
+        email: 'revokasi@masjid.id',
+        role: 'Admin',
+        active: true,
+      }),
+    })
+    assert.equal(demoteRes.status, 200)
+
+    const demotedAccountsRes = await fetch(`${baseUrl}/admin/accounts`, {
+      headers: { Cookie: userCookie },
+    })
+    assert.equal(demotedAccountsRes.status, 403)
+
+    const demotedMeRes = await fetch(`${baseUrl}/admin/auth/me`, {
+      headers: { Cookie: userCookie },
+    })
+    assert.equal(demotedMeRes.status, 200)
+    assert.equal((await demotedMeRes.json()).data.user.role, 'Admin')
+
+    // 2) Nonaktifkan akun -> cookie sesi lama langsung ditolak (403) pada semua endpoint admin.
+    const disableRes = await fetch(`${baseUrl}/admin/accounts/${createdAccount.id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ active: false }),
+    })
+    assert.equal(disableRes.status, 200)
+
+    const disabledDashRes = await fetch(`${baseUrl}/admin/dashboard`, {
+      headers: { Cookie: userCookie },
+    })
+    assert.equal(disabledDashRes.status, 403)
+
+    const disabledMeRes = await fetch(`${baseUrl}/admin/auth/me`, {
+      headers: { Cookie: userCookie },
+    })
+    assert.equal(disabledMeRes.status, 403)
+
+    // 3) Hapus akun -> cookie sesi lama langsung ditolak (401).
+    const deleteRes = await fetch(`${baseUrl}/admin/accounts/${createdAccount.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${superToken}` },
+    })
+    assert.equal(deleteRes.status, 200)
+
+    const deletedDashRes = await fetch(`${baseUrl}/admin/dashboard`, {
+      headers: { Cookie: userCookie },
+    })
+    assert.equal(deletedDashRes.status, 401)
+  })
+
   it('mengembalikan 503 bila AUTH_SECRET belum dikonfigurasi saat login', async () => {
     const appNoSecret = createApp({
       authSecret: '',

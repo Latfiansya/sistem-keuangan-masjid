@@ -32,7 +32,7 @@ export function isReportAccessRequiredError(error) {
 
 export async function checkReportPassword(password, { signal } = {}) {
   signal?.throwIfAborted()
-  if (typeof password !== 'string' || !password.trim()) throw new Error('Sandi wajib diisi.')
+  if (typeof password !== 'string' || !password.trim()) throw new Error('Kode akses wajib diisi.')
   if (dataSource !== 'mock') {
     const data = await apiRequest('/public/report/check-password', {
       method: 'POST',
@@ -40,7 +40,7 @@ export async function checkReportPassword(password, { signal } = {}) {
       signal,
     })
     if (typeof data?.valid !== 'boolean') {
-      throw new Error('Format respons pemeriksaan sandi tidak sesuai kontrak.')
+      throw new Error('Format respons pemeriksaan kode akses tidak sesuai kontrak.')
     }
     return { valid: data.valid }
   }

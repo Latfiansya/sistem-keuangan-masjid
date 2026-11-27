@@ -53,7 +53,7 @@ export default function AdminCategoriesPage() {
               <td>{index + 1}</td>
               <th scope="row"><span style={adminCategoryColorStyle(category.color)} className={`admin-category-badge admin-category-badge--${category.color}`}>{category.label}</span></th>
               <td><div className="admin-category-actions">
-                <button type="button" aria-label={`Edit kategori ${category.label}`} onClick={(event) => openDialog('edit', category, event)}><Pencil size={16} aria-hidden="true" /></button>
+                <button type="button" aria-label={`Ubah kategori ${category.label}`} onClick={(event) => openDialog('edit', category, event)}><Pencil size={16} aria-hidden="true" /></button>
                 <button type="button" aria-label={`Hapus kategori ${category.label}`} onClick={(event) => openDialog('delete', category, event)}><Trash2 size={16} aria-hidden="true" /></button>
               </div></td>
             </tr>)}</tbody>

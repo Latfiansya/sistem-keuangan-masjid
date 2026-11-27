@@ -173,7 +173,7 @@ export default function AdminLayout() {
         <div className="admin-account">
           <span className="admin-avatar" aria-hidden="true">{account?.initials || '—'}</span>
           <div><strong>{account?.name || 'Pengurus'}</strong><span>{account?.email || (dataSource === 'mock' ? 'Akun contoh' : 'Mode API')}</span></div>
-          <button type="button" aria-label="Logout — kembali ke Login" title={dataSource === 'mock' ? 'Kembali ke Login · Autentikasi masih stub, belum ada sesi nyata' : 'Keluar dan kembali ke halaman Login'} onClick={handleLogout}><LogOut size={18} aria-hidden="true" /></button>
+          <button type="button" aria-label="Keluar — kembali ke halaman Masuk" title={dataSource === 'mock' ? 'Kembali ke halaman Masuk · Autentikasi masih stub, belum ada sesi nyata' : 'Keluar dan kembali ke halaman Masuk'} onClick={handleLogout}><LogOut size={18} aria-hidden="true" /></button>
         </div>
       </aside>
       <div className="admin-workspace">

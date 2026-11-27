@@ -91,3 +91,29 @@ test('konfigurasi environment menolak PORT tidak valid', () => {
   assert.throws(() => loadEnv({ PORT: 'abc' }), /PORT/)
   assert.deepEqual(loadEnv({ API_BASE_PATH: 'masjid/api/' }).apiBasePath, '/masjid/api')
 })
+
+test('konfigurasi TRUST_PROXY aman di development dan otomatis 1 di production', () => {
+  assert.equal(loadEnv({}).trustProxy, false)
+  assert.equal(
+    loadEnv({ NODE_ENV: 'production', AUTH_SECRET: 'a'.repeat(32) }).trustProxy,
+    1
+  )
+  assert.equal(loadEnv({ TRUST_PROXY: 'true' }).trustProxy, true)
+  assert.equal(loadEnv({ TRUST_PROXY: 'false' }).trustProxy, false)
+  assert.equal(loadEnv({ TRUST_PROXY: '0' }).trustProxy, false)
+  assert.equal(loadEnv({ TRUST_PROXY: '2' }).trustProxy, 2)
+  assert.equal(loadEnv({ TRUST_PROXY: 'loopback' }).trustProxy, 'loopback')
+
+  const prodApp = createApp({
+    nodeEnv: 'production',
+    authSecret: 'a'.repeat(32),
+    repositories: createTestRepositories(),
+  })
+  assert.equal(prodApp.get('trust proxy'), 1)
+
+  const customApp = createApp({
+    trustProxy: 2,
+    repositories: createTestRepositories(),
+  })
+  assert.equal(customApp.get('trust proxy'), 2)
+})

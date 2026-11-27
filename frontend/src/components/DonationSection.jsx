@@ -44,19 +44,19 @@ export default function DonationSection({ donation }) {
 
   return (
     <section className="contact-donation" aria-labelledby="donation-heading">
-      <h2 id="donation-heading">Donasi</h2>
+      <h2 id="donation-heading">Infaq</h2>
       <div className="contact-donation-grid">
         <article className="contact-donation-card">
-          <div className="contact-donation-heading"><h3>Scan QRIS</h3></div>
-          <p className="contact-donation-description">Pindai kode QRIS untuk donasi cepat dan aman.</p>
+          <div className="contact-donation-heading"><h3>Pindai QRIS</h3></div>
+          <p className="contact-donation-description">Pindai kode QRIS untuk infaq cepat dan aman.</p>
           <figure className="contact-qris">
-            {hasQris ? <img src={qrisSrc} alt="QRIS donasi Masjid Al-Hidayah" /> : <div className="contact-qris-placeholder"><ScanLine aria-hidden="true" /></div>}
-            <figcaption>{hasQris ? 'QRIS Donasi' : 'Data belum dikonfirmasi'}</figcaption>
+            {hasQris ? <img src={qrisSrc} alt="QRIS infaq Masjid Al-Hidayah" /> : <div className="contact-qris-placeholder"><ScanLine aria-hidden="true" /></div>}
+            <figcaption>{hasQris ? 'QRIS Infaq' : 'Data belum dikonfirmasi'}</figcaption>
           </figure>
         </article>
         <article className="contact-donation-card">
           <div className="contact-donation-heading"><h3>Transfer Bank</h3></div>
-          <p className="contact-donation-description">Informasi rekening untuk donasi Anda.</p>
+          <p className="contact-donation-description">Informasi rekening untuk infaq Anda.</p>
           {verifiedBanks.length === 2 ? (
             <div className="contact-bank-list">
               <BankAccountDetails account={verifiedBanks[0]} confirmed keyPrefix="bank-1" />
@@ -78,7 +78,7 @@ export default function DonationSection({ donation }) {
               keyPrefix={hasBank ? 'bank-1' : 'bank-empty'}
             />
           )}
-          <p className="contact-donation-note"><Info aria-hidden="true" />{hasBank ? 'Periksa nama penerima sebelum transfer dan simpan bukti donasi.' : 'Informasi donasi menunggu konfirmasi pengurus masjid.'}</p>
+          <p className="contact-donation-note"><Info aria-hidden="true" />{hasBank ? 'Periksa nama penerima sebelum transfer dan simpan bukti infaq.' : 'Informasi infaq menunggu konfirmasi pengurus masjid.'}</p>
         </article>
       </div>
     </section>

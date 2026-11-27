@@ -54,7 +54,7 @@ export async function createAdminReceipt(values, { signal } = {}) {
 
 // Mengubah kwitansi beserta transaksi pemasukannya; nomor kwitansi tetap.
 export async function updateAdminReceipt(id, values, { signal } = {}) {
-  if (dataSource === 'mock') throw new Error('Edit kwitansi hanya tersedia pada mode API.')
+  if (dataSource === 'mock') throw new Error('Ubah kwitansi hanya tersedia pada mode API.')
   const updated = await apiRequest(`/admin/receipts/${encodeURIComponent(id)}`, { method: 'PUT', body: toReceiptPayload(values), signal })
   return toReceiptView(updated)
 }

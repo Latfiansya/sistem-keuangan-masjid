@@ -35,7 +35,8 @@ test('Kontak langsung tersedia dengan menu aktif dan placeholder tanpa tujuan tr
   assert.equal((html.match(/<h1\b/g) || []).length, 1)
   assert.equal((html.match(/class="contact-information-row"/g) || []).length, 3)
   assert.match(html, /aria-current="page"[^>]*class="nav-link is-active"[^>]*href="\/kontak"/)
-  for (const text of ['Scan QRIS', 'Transfer Bank', 'Nama bank', 'Nomor rekening', 'Atas nama', 'Data belum dikonfirmasi']) assert.ok(html.includes(text))
+  for (const text of ['Infaq', 'Pindai QRIS', 'Transfer Bank', 'Nama bank', 'Nomor rekening', 'Atas nama', 'Data belum dikonfirmasi']) assert.ok(html.includes(text))
+  assert.doesNotMatch(html, /Scan QRIS|>Donasi<|Infak/i)
   assert.match(html, /<button[^>]*disabled=""[^>]*>Buka Google Maps/)
   assert.doesNotMatch(html, /<iframe|href="https?:|href="tel:|href="https:\/\/wa|download=|qris-donasi/)
   assert.equal((html.match(/<img\b/g) || []).length, 1)
@@ -107,7 +108,7 @@ test('nilai QRIS, rekening dan kontak yang belum dikonfirmasi tidak ditampilkan'
 test('Kontak menangani loading, error, data kosong dan bagian yang belum tersedia', async () => {
   assert.match(renderPage({ content: null, error: '' }), /role="status".*Memuat informasi kontak/)
   assert.match(renderPage({ content: null, error: 'Gagal memuat kontak.' }), /role="alert".*Gagal memuat kontak/)
-  assert.match(renderPage({ content: {}, error: '' }), /Informasi kontak dan donasi belum tersedia/)
+  assert.match(renderPage({ content: {}, error: '' }), /Informasi kontak dan infaq belum tersedia/)
   const content = await getPublicContent()
   content.contact.donation = null
   content.contact.information = []

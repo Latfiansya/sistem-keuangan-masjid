@@ -755,7 +755,7 @@ test('Dashboard Keuangan responsive, navigasi dan mock tanpa autentikasi pada Ch
         await click('.admin-nav-link[href="/admin/activity-log"]')
         await waitFor('document.querySelectorAll(".admin-activity-card").length === 9')
         assert.equal(await evaluate('window.adminActivityNavigation'), true)
-        assert.equal(await evaluate('document.querySelector(".admin-topbar h1").textContent'), 'Activity Log')
+        assert.equal(await evaluate('document.querySelector(".admin-topbar h1").textContent'), 'Riwayat Aktivitas')
         assert.equal(await evaluate('document.querySelector(".admin-nav-link[aria-current=page]").getAttribute("href")'), '/admin/activity-log')
         assert.deepEqual(await evaluate('[...document.querySelectorAll(".admin-activity-card h4")].map(e=>e.textContent)'), expectedTitles)
         assert.deepEqual(await evaluate('[...document.querySelectorAll(".admin-activity-date-group")].map(e=>e.querySelectorAll(".admin-activity-card").length)'), [2, 1, 1, 1, 2, 1, 1])
@@ -809,7 +809,7 @@ test('Dashboard Keuangan responsive, navigasi dan mock tanpa autentikasi pada Ch
       }
       await send('Page.navigate', { url: `${baseUrl}/admin/activity-log/` })
       await waitFor('document.querySelectorAll(".admin-activity-card").length === 9')
-      assert.equal(await evaluate('document.querySelector(".admin-topbar h1").textContent'), 'Activity Log')
+      assert.equal(await evaluate('document.querySelector(".admin-topbar h1").textContent'), 'Riwayat Aktivitas')
     })
 
     await t.test('mode API tidak memakai mock diam-diam atau menghubungi endpoint admin karangan', async () => {

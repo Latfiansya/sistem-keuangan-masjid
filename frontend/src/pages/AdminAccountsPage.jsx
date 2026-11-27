@@ -76,7 +76,7 @@ function AccountDialog({ mode, account, onDone, onClose, returnFocusRef, fallbac
   return (
     <dialog ref={dialogRef} className={`admin-crud-dialog${deleting ? ' admin-crud-dialog--delete' : ''}`} aria-labelledby="admin-account-dialog-title" onCancel={(event) => { event.preventDefault(); if (!submitting) onClose() }}>
       <header>
-        <h2 id="admin-account-dialog-title">{deleting ? 'Hapus Akun Pengurus?' : isEdit ? 'Edit Akun Pengurus' : 'Tambah Akun Admin'}</h2>
+        <h2 id="admin-account-dialog-title">{deleting ? 'Hapus Akun Pengurus?' : isEdit ? 'Ubah Akun Pengurus' : 'Tambah Akun Admin'}</h2>
         <button type="button" disabled={submitting} aria-label="Tutup dialog akun" onClick={onClose}><X size={22} aria-hidden="true" /></button>
       </header>
       <form noValidate onSubmit={submit} aria-busy={submitting}>
@@ -117,7 +117,7 @@ function AccountDialog({ mode, account, onDone, onClose, returnFocusRef, fallbac
             </div>
             <label className="admin-crud-checkbox" htmlFor="admin-account-active">
               <input id="admin-account-active" name="active" type="checkbox" disabled={submitting} checked={values.active} onChange={(event) => change('active', event.target.checked)} />
-              Akun aktif (dapat login ke dashboard)
+              Akun aktif (dapat masuk ke dashboard)
             </label>
           </>
         )}
@@ -226,7 +226,7 @@ export default function AdminAccountsPage() {
               <p className="admin-accounts-meta">Role: <span>{account.role}</span> · Dibuat: {account.createdDate ? <time dateTime={account.createdDate}>{formatReportDate(account.createdDate)}</time> : '—'}</p>
             </div>
             <div className="admin-accounts-actions">
-              <button type="button" disabled={!apiEnabled || busyId === account.id} title={apiEnabled ? `Edit akun ${account.name}` : 'Fitur edit akun belum tersedia'} aria-label={apiEnabled ? `Edit akun ${account.name}` : `Edit akun ${account.name} (belum tersedia)`} onClick={(event) => openDialog('edit', account, event)}><Pencil size={14} aria-hidden="true" />Edit</button>
+              <button type="button" disabled={!apiEnabled || busyId === account.id} title={apiEnabled ? `Ubah akun ${account.name}` : 'Fitur ubah akun belum tersedia'} aria-label={apiEnabled ? `Ubah akun ${account.name}` : `Ubah akun ${account.name} (belum tersedia)`} onClick={(event) => openDialog('edit', account, event)}><Pencil size={14} aria-hidden="true" />Ubah</button>
               {account.active ? <button className="admin-accounts-action--danger" type="button" disabled={!apiEnabled || busyId === account.id} title={apiEnabled ? `Nonaktifkan akun ${account.name}` : 'Fitur nonaktifkan akun belum tersedia'} aria-label={apiEnabled ? `Nonaktifkan akun ${account.name}` : `Nonaktifkan akun ${account.name} (belum tersedia)`} onClick={() => toggleStatus(account)}><CircleX size={14} aria-hidden="true" />Nonaktifkan</button> : <>
                 <button className="admin-accounts-action--danger" type="button" disabled={!apiEnabled || busyId === account.id} title={apiEnabled ? `Hapus akun ${account.name}` : 'Fitur hapus akun belum tersedia'} aria-label={apiEnabled ? `Hapus akun ${account.name}` : `Hapus akun ${account.name} (belum tersedia)`} onClick={(event) => openDialog('delete', account, event)}><CircleX size={14} aria-hidden="true" />Hapus</button>
                 <button className="admin-accounts-action--activate" type="button" disabled={!apiEnabled || busyId === account.id} title={apiEnabled ? `Aktifkan akun ${account.name}` : 'Fitur aktifkan akun belum tersedia'} aria-label={apiEnabled ? `Aktifkan akun ${account.name}` : `Aktifkan akun ${account.name} (belum tersedia)`} onClick={() => toggleStatus(account)}><RotateCcw size={14} aria-hidden="true" />Aktifkan</button>
@@ -235,7 +235,7 @@ export default function AdminAccountsPage() {
           </li>)}
         </ul>
       ) : <p className="admin-dashboard-state" role="status">{accounts.length ? 'Tidak ada akun yang cocok. Gunakan nama atau email lain, lalu tekan Pencarian.' : 'Belum ada akun pengurus.'}</p>}
-      {accounts && <p className="admin-accounts-note">{apiEnabled ? 'Pengelolaan akun pengurus hanya tersedia untuk akun dengan role Super Admin.' : 'Data contoh tampilan, bukan akun login. Super Admin Only adalah label visual; izin akses belum diterapkan. Fitur tambah, edit, aktivasi, nonaktifkan dan hapus belum tersedia.'}</p>}
+      {accounts && <p className="admin-accounts-note">{apiEnabled ? 'Pengelolaan akun pengurus hanya tersedia untuk akun dengan role Super Admin.' : 'Data contoh tampilan, bukan akun masuk. Super Admin Only adalah label visual; izin akses belum diterapkan. Fitur tambah, ubah, aktivasi, nonaktifkan dan hapus belum tersedia.'}</p>}
       {accounts && <span className="sr-only" role="status">{visibleAccounts.length} akun ditampilkan.</span>}
       {apiEnabled && dialog && (
         <AccountDialog

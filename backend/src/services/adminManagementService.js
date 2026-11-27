@@ -35,7 +35,7 @@ function resolveActivityTarget(activity) {
   if (/kategori/.test(topic)) return '/admin/kategori-dana'
   if (/profil/.test(topic)) return '/admin/profil-masjid'
   if (/agenda/.test(topic)) return '/admin/agenda'
-  if (/donasi/.test(topic) && !/keuangan|transaksi/.test(activity.module?.toLowerCase() || '')) {
+  if (/donasi|infaq/.test(topic) && !/keuangan|transaksi/.test(activity.module?.toLowerCase() || '')) {
     return '/admin/donasi'
   }
   if (/kontak/.test(topic)) return '/admin/kontak-pengaturan'

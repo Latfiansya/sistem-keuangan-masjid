@@ -57,7 +57,7 @@ test('route/menu kwitansi dan pratinjau awal eksplisit draft, tanpa nomor resmi 
       assert.match(html, /aria-current="page"[^>]*href="\/admin\/kwitansi"/)
       assert.match(html, /Pratinjau Draf · Belum Diterbitkan/)
       assert.match(html, /Diterbitkan secara digital oleh Masjid Al-Hidayah/)
-      assert.match(html, /Buat, kelola, dan unduh kwitansi donasi \(PNG\)/)
+      assert.match(html, /Buat, kelola, dan unduh kwitansi infaq \(PNG\)/)
       assert.match(html, /Belum diterbitkan/)
       assert.match(html, /disabled=""[^>]*aria-describedby="admin-receipt-download-note"/)
       assert.doesNotMatch(html, /generated dengan web|public-layout|public-footer|admin-login-form|<dialog/)

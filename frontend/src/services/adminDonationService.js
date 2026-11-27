@@ -138,7 +138,7 @@ export async function getAdminDonationSettings({ signal } = {}) {
   if (dataSource !== 'mock') {
     const data = await apiRequest('/admin/donation-settings', { signal })
     if (!data || typeof data !== 'object') {
-      throw new Error('Format pengaturan donasi API tidak sesuai kontrak.')
+      throw new Error('Format pengaturan infaq API tidak sesuai kontrak.')
     }
     return normalizeAdminDonationValues(data)
   }
@@ -162,8 +162,8 @@ export async function getAdminDonationSettings({ signal } = {}) {
     bankEnabled: false,
     whatsappNumber: '',
     whatsappEnabled: false,
-    messageTemplate: 'Assalamu’alaikum Takmir Masjid Al-Hidayah, saya ingin mengonfirmasi donasi.\nNama: [Nama donatur];\nNomor WhatsApp: [Nomor WhatsApp];\nTanggal donasi: [Tanggal];\nNominal: [Nominal];\nMetode pembayaran: [Metode pembayaran];\nTerima kasih.',
-    donationNote: 'Periksa nama penerima sebelum transfer dan simpan bukti donasi.',
+    messageTemplate: 'Assalamu’alaikum Takmir Masjid Al-Hidayah, saya ingin mengonfirmasi infaq.\nNama: [Nama pemberi infaq];\nNomor WhatsApp: [Nomor WhatsApp];\nTanggal infaq: [Tanggal];\nNominal: [Nominal];\nMetode pembayaran: [Metode pembayaran];\nTerima kasih.',
+    donationNote: 'Periksa nama penerima sebelum transfer dan simpan bukti infaq.',
   })
 }
 
@@ -263,7 +263,7 @@ export function validateAdminDonationSettings(values) {
   const slots = getDonationBankSlots(values)
 
   if (slots.length > MAX_DONATION_BANKS) {
-    errors.bankAccountsLimit = `Maksimal ${MAX_DONATION_BANKS} rekening donasi. Hapus salah satu rekening terlebih dahulu.`
+    errors.bankAccountsLimit = `Maksimal ${MAX_DONATION_BANKS} rekening infaq. Hapus salah satu rekening terlebih dahulu.`
   }
 
   for (let index = 0; index < Math.min(slots.length, MAX_DONATION_BANKS); index += 1) {
@@ -304,7 +304,7 @@ export function validateAdminDonationSettings(values) {
 
   for (const [key, label, limit] of [
     ['messageTemplate', 'Template pesan', 2000],
-    ['donationNote', 'Catatan donasi', 1000],
+    ['donationNote', 'Catatan infaq', 1000],
   ]) {
     const value = String(values?.[key] ?? '')
     if (value.length > limit || hasForbiddenControlChars(value, true)) {
@@ -359,7 +359,7 @@ export function getAdminDonationReadiness(values) {
   })
   const qris = method(qrisComplete, values?.qrisEnabled, 'Gambar QRIS belum tersedia. Unggah gambar valid, lalu aktifkan visibilitas QRIS.')
   const bankMissing = overLimit
-    ? `Maksimal ${MAX_DONATION_BANKS} rekening donasi. Hapus salah satu rekening terlebih dahulu.`
+    ? `Maksimal ${MAX_DONATION_BANKS} rekening infaq. Hapus salah satu rekening terlebih dahulu.`
     : slot1?.complete && partialExtraSlots.length > 0
       ? `Rekening ${partialExtraSlots[0].index + 1} baru diisi sebagian. Lengkapi ketiga kolomnya atau hapus/kosongkan slot tersebut.`
       : 'Lengkapi Nama Bank, Nomor Rekening yang valid, dan Atas Nama pada Rekening 1 sebelum mengaktifkan transfer bank.'

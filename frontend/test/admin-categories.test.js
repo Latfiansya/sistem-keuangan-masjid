@@ -52,7 +52,7 @@ test('kategori menangani loading/error dan menampilkan tiga kategori dengan tuju
   assert.equal((html.match(/<table\b/g) || []).length, 2)
   assert.equal((html.match(/<button\b/g) || []).length, 7)
   assert.equal((html.match(/disabled=""/g) || []).length, 0)
-  assert.equal((html.match(/aria-label="Edit kategori/g) || []).length, 3)
+  assert.equal((html.match(/aria-label="Ubah kategori/g) || []).length, 3)
   assert.equal((html.match(/aria-label="Hapus kategori/g) || []).length, 3)
   assert.match(html, /Kotak Jum&#x27;at Berkah/)
   assert.match(html, /Kotak Pembangunan &amp; Pemeliharaan/)

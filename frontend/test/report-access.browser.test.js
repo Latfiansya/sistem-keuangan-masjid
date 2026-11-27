@@ -176,7 +176,7 @@ test('interaksi gate dan laporan pada Chrome terpisah', {
     })
     await t.test('sandi kosong menampilkan pesan tanpa membuka laporan', async () => {
       await submit()
-      await waitFor('document.querySelector("[role=alert]")?.textContent.includes("Sandi wajib diisi")')
+      await waitFor('document.querySelector("[role=alert]")?.textContent.includes("Kode akses wajib diisi")')
       assert.equal(await evaluate('!!document.querySelector(".financial-report")'), false)
     })
     await t.test('sandi salah menampilkan loading lalu error dan tetap pada gate', async () => {
@@ -184,7 +184,7 @@ test('interaksi gate dan laporan pada Chrome terpisah', {
       await submit()
       assert.equal(await evaluate('document.querySelector("button[type=submit]").disabled'), true)
       assert.equal(await evaluate('document.querySelector("form").getAttribute("aria-busy")'), 'true')
-      await waitFor('document.querySelector("[role=alert]")?.textContent.includes("Sandi tidak cocok")')
+      await waitFor('document.querySelector("[role=alert]")?.textContent.includes("Kode akses tidak cocok")')
       assert.equal(await evaluate('document.querySelector("button[type=submit]").disabled'), false)
     })
     await t.test('submit berulang hanya memulai satu pemeriksaan', async () => {

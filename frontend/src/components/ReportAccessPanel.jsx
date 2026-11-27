@@ -15,7 +15,7 @@ export default function ReportAccessPanel({ onAccessGranted, backTo = '' }) {
     event.preventDefault()
     if (pending.current) return
     if (!password.trim()) {
-      setError('Sandi wajib diisi.')
+      setError('Kode akses wajib diisi.')
       return
     }
     const controller = new AbortController()
@@ -29,11 +29,11 @@ export default function ReportAccessPanel({ onAccessGranted, backTo = '' }) {
         setPassword('')
         onAccessGranted()
       } else {
-        setError('Sandi tidak cocok. Silakan coba lagi.')
+        setError('Kode akses tidak cocok. Silakan coba lagi.')
       }
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(isPublicReportDisabledError(cause) ? PUBLIC_REPORT_DISABLED_MESSAGE : cause.message || 'Pemeriksaan sandi gagal. Silakan coba lagi.')
+        setError(isPublicReportDisabledError(cause) ? PUBLIC_REPORT_DISABLED_MESSAGE : cause.message || 'Pemeriksaan kode akses gagal. Silakan coba lagi.')
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -51,12 +51,11 @@ export default function ReportAccessPanel({ onAccessGranted, backTo = '' }) {
       <p id="report-access-description" className="report-access-description">Masukkan kode akses laporan untuk melihat transparansi kas berjalan.</p>
       <form className="report-access-form" onSubmit={handleSubmit} noValidate aria-busy={isChecking}>
         <label htmlFor="report-password">Kode Akses</label>
-        <input id="report-password" type="password" name="password" value={password} placeholder="••••" autoComplete="off" required disabled={isChecking} aria-describedby={error ? 'report-access-error' : undefined} aria-invalid={Boolean(error)} onChange={(event) => { setPassword(event.target.value); setError('') }} />
+        <input id="report-password" type="password" name="password" value={password} placeholder="Masukkan kode akses" autoComplete="off" required disabled={isChecking} aria-describedby={error ? 'report-access-error' : undefined} aria-invalid={Boolean(error)} onChange={(event) => { setPassword(event.target.value); setError('') }} />
         {error && <p id="report-access-error" className="report-access-error" role="alert">{error}</p>}
-        <button type="submit" disabled={isChecking}>{isChecking ? 'Memeriksa sandi…' : 'Buka Laporan Keuangan'}<ArrowRight aria-hidden="true" /></button>
-        {isChecking && <span role="status" className="sr-only">Pemeriksaan sandi sedang berlangsung.</span>}
+        <button type="submit" disabled={isChecking}>{isChecking ? 'Memeriksa kode akses…' : 'Buka Laporan Keuangan'}<ArrowRight aria-hidden="true" /></button>
+        {isChecking && <span role="status" className="sr-only">Pemeriksaan kode akses sedang berlangsung.</span>}
       </form>
-      <p className="report-access-note">Akses menggunakan sandi bersama</p>
       {backTo && <p className="report-access-back"><Link to={backTo}><ArrowLeft size={15} aria-hidden="true" />Kembali ke Beranda</Link></p>}
     </section>
   )

@@ -73,7 +73,7 @@ function AgendaDialog({ mode, item, onSaved, onDeleted, onClose, returnFocusRef,
   return (
     <dialog ref={dialogRef} className={`admin-crud-dialog${deleting ? ' admin-crud-dialog--delete' : ''}`} aria-labelledby="admin-agenda-dialog-title" onCancel={(event) => { event.preventDefault(); if (!submitting) onClose() }}>
       <header>
-        <h2 id="admin-agenda-dialog-title">{deleting ? 'Hapus Agenda?' : mode === 'edit' ? 'Edit Agenda' : 'Tambah Agenda'}</h2>
+        <h2 id="admin-agenda-dialog-title">{deleting ? 'Hapus Agenda?' : mode === 'edit' ? 'Ubah Agenda' : 'Tambah Agenda'}</h2>
         <button type="button" disabled={submitting} aria-label="Tutup dialog agenda" onClick={onClose}><X size={22} aria-hidden="true" /></button>
       </header>
       <form noValidate onSubmit={submit} aria-busy={submitting}>
@@ -193,14 +193,14 @@ export default function AdminAgendaPage() {
                     <div className="admin-agenda-details"><span><CalendarDays size={14} aria-hidden="true" /><span className="sr-only">Frekuensi: </span>{group.title}</span><span><Clock size={14} aria-hidden="true" /><span className="sr-only">Jadwal: </span>{item.schedule}</span></div>
                   </div>
                   <div className="admin-agenda-actions">
-                    <button type="button" disabled={!apiEnabled} aria-label={apiEnabled ? `Edit agenda ${item.name}` : `Edit agenda ${item.name} (belum tersedia)`} title={apiEnabled ? `Edit agenda ${item.name}` : 'Fitur edit agenda belum tersedia'} onClick={(event) => openDialog('edit', item, group.id, event)}><Pencil size={16} aria-hidden="true" /></button>
+                    <button type="button" disabled={!apiEnabled} aria-label={apiEnabled ? `Ubah agenda ${item.name}` : `Ubah agenda ${item.name} (belum tersedia)`} title={apiEnabled ? `Ubah agenda ${item.name}` : 'Fitur ubah agenda belum tersedia'} onClick={(event) => openDialog('edit', item, group.id, event)}><Pencil size={16} aria-hidden="true" /></button>
                     <button type="button" disabled={!apiEnabled} aria-label={apiEnabled ? `Hapus agenda ${item.name}` : `Hapus agenda ${item.name} (belum tersedia)`} title={apiEnabled ? `Hapus agenda ${item.name}` : 'Fitur hapus agenda belum tersedia'} onClick={(event) => openDialog('delete', item, group.id, event)}><Trash2 size={16} aria-hidden="true" /></button>
                   </div>
                 </li>
               ))}</ul> : <p className="admin-dashboard-state">Belum ada agenda pada kelompok ini.</p>}
             </section>
           ))}
-          {!apiEnabled && <p id="admin-agenda-note" className="admin-agenda-note">Data contoh. Fitur tambah, edit dan hapus agenda belum tersedia.</p>}
+          {!apiEnabled && <p id="admin-agenda-note" className="admin-agenda-note">Data contoh. Fitur tambah, ubah dan hapus agenda belum tersedia.</p>}
         </div>
       ) : <p className="admin-dashboard-state" role="status">Belum ada agenda kegiatan.</p>}
       {apiEnabled && dialog && (

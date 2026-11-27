@@ -1,30 +1,63 @@
 import { extractAdminToken, verifyAdminToken } from '../utils/adminAuth.js'
 import { createHttpError } from '../utils/httpError.js'
 
-// Middleware autentikasi admin: membaca Bearer token / cookie sesi dan menegakkan akses bila wajib.
-export function createRequireAdminAuth({ adminAuthRequired = false, authSecret = '' } = {}) {
-  return function requireAdminAuth(req, _res, next) {
-    const token = extractAdminToken(req)
-    const user = token ? verifyAdminToken(token, authSecret) : null
+// Middleware autentikasi admin: membaca Bearer token / cookie sesi, memvalidasi status & role terbaru di database,
+// dan menegakkan akses bila wajib.
+export function createRequireAdminAuth({
+  adminAuthRequired = false,
+  authSecret = '',
+  findAdminAccountById = null,
+} = {}) {
+  return async function requireAdminAuth(req, _res, next) {
+    try {
+      const token = extractAdminToken(req)
+      const user = token ? verifyAdminToken(token, authSecret) : null
 
-    if (user) {
-      req.adminUser = user
-      next()
-      return
-    }
+      if (user) {
+        if (typeof findAdminAccountById === 'function') {
+          const account = await findAdminAccountById(user.id)
+          if (!account) {
+            next(
+              createHttpError(
+                401,
+                'UNAUTHORIZED',
+                'Sesi login pengurus tidak valid atau telah berakhir. Silakan masuk kembali.'
+              )
+            )
+            return
+          }
+          if (account.active === false) {
+            next(createHttpError(403, 'FORBIDDEN', 'Akun pengurus sedang dinonaktifkan.'))
+            return
+          }
+          req.adminUser = {
+            id: String(account.id),
+            name: account.name,
+            email: account.email,
+            role: account.role,
+          }
+        } else {
+          req.adminUser = user
+        }
+        next()
+        return
+      }
 
-    if (adminAuthRequired || req.path === '/auth/me') {
-      next(
-        createHttpError(
-          401,
-          'UNAUTHORIZED',
-          'Sesi login pengurus tidak valid atau telah berakhir. Silakan masuk kembali.'
+      if (adminAuthRequired || req.path === '/auth/me') {
+        next(
+          createHttpError(
+            401,
+            'UNAUTHORIZED',
+            'Sesi login pengurus tidak valid atau telah berakhir. Silakan masuk kembali.'
+          )
         )
-      )
-      return
-    }
+        return
+      }
 
-    req.adminUser = null
-    next()
+      req.adminUser = null
+      next()
+    } catch (error) {
+      next(error)
+    }
   }
 }

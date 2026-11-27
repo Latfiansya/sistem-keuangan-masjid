@@ -20,7 +20,7 @@ test('draf awal tidak mengarang data resmi, terisolasi dari Kontak publik dan bo
   const values = await service.getAdminDonationSettings()
   assert.equal(values.bankName + values.accountNumber + values.accountName + values.whatsappNumber, '')
   assert.equal(values.qrisFile, null)
-  assert.match(values.messageTemplate, /\[Nama donatur\]/)
+  assert.match(values.messageTemplate, /\[Nama pemberi infaq\]/)
   assert.deepEqual(service.validateAdminDonationSettings(values), {})
   assert.equal(service.getAdminDonationReadiness(values).paymentReadyCount, 0)
   values.bankName = 'Bank Simulasi'
@@ -165,10 +165,10 @@ test('dukungan hingga 4 rekening donasi, penolakan ke-5 saat penuh, dan hapus sl
 test('mode API memanggil /api/admin/donation-settings tanpa fallback mock; route Donasi memakai AdminLayout', async () => {
   for (const route of ['/admin/donasi', '/admin/donasi/']) {
     const html = renderToStaticMarkup(h(MemoryRouter, { initialEntries: [route] }, h(App)))
-    assert.match(html, /<h1>Donasi<\/h1>/)
-    assert.match(html, /Pengaturan Donasi/)
+    assert.match(html, /<h1>Infaq<\/h1>/)
+    assert.match(html, /Pengaturan Infaq/)
     assert.match(html, /aria-current="page"[^>]*href="\/admin\/donasi"/)
-    assert.doesNotMatch(html, /public-footer|public-layout/)
+    assert.doesNotMatch(html, /public-footer|public-layout|Pengaturan Donasi|Scan QRIS/)
   }
   const api = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { middlewareMode: true, ws: false, hmr: false }, appType: 'custom', define: { 'import.meta.env.VITE_DATA_SOURCE': '"api"' } })
   const originalFetch = globalThis.fetch

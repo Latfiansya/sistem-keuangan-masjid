@@ -12,7 +12,7 @@ import './AdminTransactionPage.css'
 import './AdminFinanceReportPage.css'
 
 function TransactionActions({ transaction, onEdit, onDelete }) {
-  return <span className="admin-report-actions"><button type="button" title="Edit transaksi" aria-label={`Edit ${transaction.description}`} onClick={() => onEdit(transaction)}><Pencil size={14} aria-hidden="true" /></button><button type="button" title="Hapus transaksi" aria-label={`Hapus ${transaction.description}`} onClick={(event) => onDelete(transaction, event.currentTarget)}><Trash2 size={14} aria-hidden="true" /></button></span>
+  return <span className="admin-report-actions"><button type="button" title="Ubah transaksi" aria-label={`Ubah ${transaction.description}`} onClick={() => onEdit(transaction)}><Pencil size={14} aria-hidden="true" /></button><button type="button" title="Hapus transaksi" aria-label={`Hapus ${transaction.description}`} onClick={(event) => onDelete(transaction, event.currentTarget)}><Trash2 size={14} aria-hidden="true" /></button></span>
 }
 
 function TransactionPanel({ type, transactions, categories, onEdit, onDelete }) {
@@ -239,7 +239,7 @@ function AdminFinanceReportContent({ report, deleteTransaction }) {
       <div className="admin-report-ledger-heading"><div><h2>{selectedTab.label}{tabId === 'monthly' ? ` ${historyRange.startDate.slice(0, 4)}` : ''}</h2><p>{tabId === 'income' ? 'Semua pemasukan dana masjid' : tabId === 'expense' ? 'Semua pengeluaran dana masjid' : 'Ringkasan saldo & aliran kas setiap bulan dan kategori'}<br />{formatReportDate(historyRange.startDate)}–{formatReportDate(historyRange.endDate)}</p></div>{tabId === 'monthly' && <span><CalendarDays size={14} aria-hidden="true" />Tahun {historyRange.startDate.slice(0, 4)}</span>}</div>
       {tabId === 'monthly' ? <MonthlyRecap months={months} /> : <>
         <div className="admin-report-ledger-tools"><article className="admin-report-ledger-total"><span>TOTAL {tabId === 'income' ? 'PEMASUKAN' : 'PENGELUARAN'}</span><strong>{formatRupiah(ledgerSummary[tabId])}</strong><small>Sesuai filter</small><selectedTab.icon size={72} aria-hidden="true" /></article><article className="admin-report-ledger-count"><span>JUMLAH TRANSAKSI</span><strong>{ledgerTransactions.length}</strong><small>Hasil filter</small></article><label className="admin-report-search"><Search size={18} aria-hidden="true" /><span className="sr-only">Cari uraian transaksi</span><input type="search" maxLength={160} placeholder="Cari transaksi..." value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} /></label></div>
-        <p className="admin-report-ledger-hint"><ShieldCheck size={14} aria-hidden="true" />Lihat Detail untuk melihat transaksi. Edit dan hapus tersedia di halaman detail.</p>
+        <p className="admin-report-ledger-hint"><ShieldCheck size={14} aria-hidden="true" />Lihat Detail untuk melihat transaksi. Ubah dan hapus tersedia di halaman detail.</p>
         <LedgerTable transactions={ledgerTransactions} categories={report.categories} type={tabId} page={page} pageSize={pageSize} setPage={setPage} setPageSize={setPageSize} rememberView={rememberView} />
         <p className="sr-only" role="status">{ledgerTransactions.length} transaksi {selectedTab.label}.</p>
       </>}

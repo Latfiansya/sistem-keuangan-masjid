@@ -83,7 +83,7 @@ test('Kategori Dana: modal, validasi, relasi transaksi dan warna bersama pada Ch
         await screenshot(`edit-${width}`); await noOverflow(); await click('.admin-category-save'); await waitFor('!document.querySelector("dialog")')
         assert.equal(await evaluate(`document.querySelector('[data-category-id="${id}"] th').textContent`),'Dana Pendidikan')
         assert.equal(await evaluate('document.querySelector(".admin-balance-table tfoot td:last-child").textContent'),'17.228.200')
-        assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'),'Edit kategori Dana Pendidikan')
+        assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'),'Ubah kategori Dana Pendidikan')
         await click('.admin-categories-add'); await waitFor('!!document.querySelector("dialog[open]")')
         assert.equal(await evaluate('document.querySelector("#admin-category-name").value'),'')
         await click('dialog header button'); assert.equal(await evaluate('document.activeElement.className'),'admin-categories-add')

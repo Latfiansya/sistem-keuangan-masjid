@@ -93,10 +93,10 @@ test('mode API mengambil activity log dari /api/admin/activity-logs tanpa fallba
 test('route/menu aktif dan copy riwayat permanen jelas, tanpa tombol atau form mutasi log', async () => {
   for (const path of ['/admin/activity-log', '/admin/activity-log/']) {
     const html = renderToStaticMarkup(h(MemoryRouter, { initialEntries: [path] }, h(App)))
-    assert.match(html, /<h1>Activity Log<\/h1>/)
+    assert.match(html, /<h1>Riwayat Aktivitas<\/h1>/)
     assert.match(html, /aria-current="page"[^>]*href="\/admin\/activity-log"/)
-    assert.match(html, /Memuat log aktivitas/)
-    assert.doesNotMatch(html, /public-layout|public-footer|admin-login-form/)
+    assert.match(html, /Memuat riwayat aktivitas/)
+    assert.doesNotMatch(html, /public-layout|public-footer|admin-login-form|Activity Log/)
   }
   const html = renderToStaticMarkup(h(Page))
   assert.match(html, /RIWAYAT PERMANEN · TIDAK DAPAT DIHAPUS/)

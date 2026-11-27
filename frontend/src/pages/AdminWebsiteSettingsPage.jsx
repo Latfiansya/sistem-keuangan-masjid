@@ -77,7 +77,7 @@ export default function AdminWebsiteSettingsPage() {
           <div className="admin-settings-grid">
             <div className="admin-settings-field">
               <label htmlFor="admin-settings-phone">Nomor Telepon</label>
-              <input id="admin-settings-phone" name="phone" type="tel" autoComplete="tel" maxLength={20} placeholder="Contoh: (0274) 123456" value={values.phone ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'admin-settings-phone-error' : undefined} />
+              <input id="admin-settings-phone" name="phone" type="tel" autoComplete="tel" maxLength={20} placeholder="Contoh: 081234567890" value={values.phone ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'admin-settings-phone-error' : undefined} />
               {errors.phone && <p id="admin-settings-phone-error" className="admin-settings-error" role="alert">{errors.phone}</p>}
             </div>
             <div className="admin-settings-field">
@@ -100,7 +100,7 @@ export default function AdminWebsiteSettingsPage() {
           </div>
           <div className="admin-settings-field">
             <label htmlFor="admin-settings-mapsUrl">Link Google Maps</label>
-            <input id="admin-settings-mapsUrl" name="mapsUrl" type="url" maxLength={2048} placeholder="https://maps.google.com/..." value={values.mapsUrl} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.mapsUrl)} aria-describedby={errors.mapsUrl ? 'admin-settings-mapsUrl-error' : 'admin-settings-mapsUrl-help'} />
+            <input id="admin-settings-mapsUrl" name="mapsUrl" type="url" maxLength={2048} placeholder="Contoh: https://maps.app.goo.gl/..." value={values.mapsUrl} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.mapsUrl)} aria-describedby={errors.mapsUrl ? 'admin-settings-mapsUrl-error' : 'admin-settings-mapsUrl-help'} />
             <p id="admin-settings-mapsUrl-help" className="admin-settings-note">Isi tautan Google Maps resmi masjid untuk mengaktifkan peta interaktif dan tombol Buka Google Maps pada halaman Kontak.</p>
             {errors.mapsUrl && <p id="admin-settings-mapsUrl-error" className="admin-settings-error" role="alert">{errors.mapsUrl}</p>}
           </div>

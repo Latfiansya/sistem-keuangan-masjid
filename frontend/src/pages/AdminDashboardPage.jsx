@@ -14,7 +14,7 @@ const statistics = [
 ]
 const shortcuts = [
   { label: 'Lihat Laporan', description: 'Export & cetak', icon: FileText, color: 'blue', to: '/admin/laporan' },
-  { label: 'Activity Log', description: 'Riwayat perubahan', icon: ClipboardList, color: 'purple', to: '/admin/activity-log' },
+  { label: 'Riwayat Aktivitas', description: 'Riwayat perubahan', icon: ClipboardList, color: 'purple', to: '/admin/activity-log' },
   { label: 'Kelola Akun', description: 'Pengaturan pengurus', icon: Users, color: 'orange', to: '/admin/kelola-akun' },
 ]
 

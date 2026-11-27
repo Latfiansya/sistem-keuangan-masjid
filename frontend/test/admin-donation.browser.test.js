@@ -59,7 +59,7 @@ test('Donasi: draf, QRIS, kelengkapan, preview dan Kontak publik pada Chrome QA'
       for(const [width,height]of [[1728,1080],[1366,768],[768,1024],[390,844]]) {
         await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
         await open('/admin/dashboard','.admin-dashboard');await navigate('donasi');await waitFor('!!document.querySelector(".admin-donation-footer")')
-        assert.equal(await evaluate('document.querySelector(".admin-topbar h1").textContent'),'Donasi')
+        assert.equal(await evaluate('document.querySelector(".admin-topbar h1").textContent'),'Infaq')
         assert.equal(await evaluate('document.querySelector(".admin-nav-link[aria-current=page]").getAttribute("href")'),'/admin/donasi')
         assert.deepEqual(await evaluate('[...document.querySelectorAll(".admin-donation input:not([type=file])")].filter(e=>e.type!=="checkbox").map(e=>e.value)'),['','','','','','',''])
         assert.equal(await evaluate('document.querySelectorAll(".admin-donation [role=switch]:disabled").length'),3)

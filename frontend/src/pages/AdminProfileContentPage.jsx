@@ -76,7 +76,7 @@ function ProfileContentDialog({ mode, section, item, onDone, onClose, returnFocu
   }
 
   const titleId = 'admin-content-dialog-title'
-  const heading = deleting ? `Hapus ${section.singular}?` : `${mode === 'edit' ? 'Edit' : 'Tambah'} ${section.singular}`
+  const heading = deleting ? `Hapus ${section.singular}?` : `${mode === 'edit' ? 'Ubah' : 'Tambah'} ${section.singular}`
   return (
     <dialog ref={dialogRef} className={`admin-crud-dialog${deleting ? ' admin-crud-dialog--delete' : ''}`} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (!submitting) onClose() }}>
       <header>
@@ -196,7 +196,7 @@ export default function AdminProfileContentPage() {
                             {details.length > 0 && <p>{details.join(' · ')}</p>}
                           </div>
                           <div className="admin-content-actions">
-                            <button type="button" aria-label={`Edit ${section.singular.toLowerCase()} ${title}`} title={`Edit ${section.singular.toLowerCase()}`} onClick={(event) => openDialog('edit', section, item, event)}><Pencil size={16} aria-hidden="true" /></button>
+                            <button type="button" aria-label={`Ubah ${section.singular.toLowerCase()} ${title}`} title={`Ubah ${section.singular.toLowerCase()}`} onClick={(event) => openDialog('edit', section, item, event)}><Pencil size={16} aria-hidden="true" /></button>
                             <button type="button" aria-label={`Hapus ${section.singular.toLowerCase()} ${title}`} title={`Hapus ${section.singular.toLowerCase()}`} onClick={(event) => openDialog('delete', section, item, event)}><Trash2 size={16} aria-hidden="true" /></button>
                           </div>
                         </li>

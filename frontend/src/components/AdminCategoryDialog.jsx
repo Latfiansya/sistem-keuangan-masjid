@@ -11,7 +11,7 @@ export default function AdminCategoryDialog({ mode, category, dashboard, onSave,
   const [submitting, setSubmitting] = useState(false)
   const deleting = mode === 'delete'
   const blocked = deleting && isAdminCategoryUsed(dashboard, category.id)
-  const title = deleting ? 'Hapus Kategori?' : mode === 'edit' ? 'Edit Kategori' : 'Tambah Kategori'
+  const title = deleting ? 'Hapus Kategori?' : mode === 'edit' ? 'Ubah Kategori' : 'Tambah Kategori'
 
   useEffect(() => {
     const dialog = dialogRef.current

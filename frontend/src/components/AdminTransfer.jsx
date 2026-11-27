@@ -117,7 +117,7 @@ export function AdminTransferDialog({ mode, transfer, categories, onDone, onClos
               <textarea {...field('note')} rows={2} maxLength={255} placeholder="Contoh: Dana tambahan untuk pemeliharaan" />
               {error('note')}
             </div>
-            <p className="admin-transfer-help">{dataSource === 'mock' ? 'Mode simulasi: transfer hanya tercatat selama sesi admin dan tidak mengubah snapshot saldo.' : 'Transfer langsung tersimpan ke database; saldo kedua kategori diperbarui otomatis dan tercatat di Activity Log.'}</p>
+            <p className="admin-transfer-help">{dataSource === 'mock' ? 'Mode simulasi: transfer hanya tercatat selama sesi admin dan tidak mengubah snapshot saldo.' : 'Transfer langsung tersimpan ke database; saldo kedua kategori diperbarui otomatis dan tercatat di Riwayat Aktivitas.'}</p>
           </>
         )}
         {errors.form && <p className="admin-crud-error" role="alert">{errors.form}</p>}

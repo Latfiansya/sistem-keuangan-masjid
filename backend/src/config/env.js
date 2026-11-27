@@ -2,6 +2,25 @@ import { hashPassword } from '../utils/passwordHash.js'
 
 const HASH_PATTERN = /^scrypt\$[0-9a-f]+\$[0-9a-f]+$/i
 const VALID_SCHEMA_PATTERN = /^[a-z_][a-z0-9_]*$/i
+const VALID_SSL_MODES = new Set(['disable', 'prefer', 'require', 'no-verify', 'verify-ca', 'verify-full'])
+
+export function parseTrustProxy(rawValue, nodeEnv = 'development') {
+  if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
+    return nodeEnv === 'production' ? 1 : false
+  }
+  const trimmed = String(rawValue).trim()
+  const lower = trimmed.toLowerCase()
+  if (lower === 'false' || lower === '0') return false
+  if (lower === 'true') return true
+  if (/^\d+$/.test(trimmed)) {
+    const hops = Number(trimmed)
+    if (!Number.isInteger(hops) || hops < 1) {
+      throw new Error('TRUST_PROXY harus bernilai false, true, angka hop positif, atau preset/subnet yang valid.')
+    }
+    return hops
+  }
+  return trimmed
+}
 
 export function normalizeBasePath(value) {
   const raw = (value ?? '/api').trim()
@@ -56,7 +75,10 @@ function parseDatabaseConfig(source) {
     throw new Error('DB_SCHEMA hanya boleh berisi huruf, angka, dan garis bawah.')
   }
 
-  const sslmode = source.DB_SSLMODE?.trim() || parsedUrl?.searchParams.get('sslmode')?.trim() || 'prefer'
+  const sslmode = (source.DB_SSLMODE?.trim() || parsedUrl?.searchParams.get('sslmode')?.trim() || 'prefer').toLowerCase()
+  if (!VALID_SSL_MODES.has(sslmode)) {
+    throw new Error('DB_SSLMODE harus bernilai disable, prefer, require, no-verify, verify-ca, atau verify-full.')
+  }
 
   return Object.freeze({
     url: rawUrl,
@@ -99,6 +121,7 @@ export function loadEnv(source = process.env) {
   }
 
   const corsOrigins = parseCorsOrigins(source.CORS_ORIGIN)
+  const trustProxy = parseTrustProxy(source.TRUST_PROXY, nodeEnv)
   const adminAuthRequired =
     nodeEnv === 'production' || source.ADMIN_AUTH_REQUIRED?.trim().toLowerCase() === 'true'
   const authSecret = source.AUTH_SECRET?.trim() || ''
@@ -124,6 +147,7 @@ export function loadEnv(source = process.env) {
     rateLimitMax,
     reportPasswordHash,
     corsOrigins,
+    trustProxy,
     adminAuthRequired,
     authSecret,
     authTokenTtlMs,
