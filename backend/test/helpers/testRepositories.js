@@ -436,7 +436,13 @@ export function createTestRepositories() {
         return structuredClone(adminProfile)
       },
       async saveProfile(nextProfile) {
-        adminProfile = structuredClone(nextProfile)
+        adminProfile = {
+          ...structuredClone(nextProfile),
+          address: nextProfile.address !== undefined ? nextProfile.address : websiteSettings.address,
+          contact: nextProfile.contact !== undefined ? nextProfile.contact : websiteSettings.phone,
+        }
+        if (nextProfile.address !== undefined) websiteSettings.address = nextProfile.address
+        if (nextProfile.contact !== undefined) websiteSettings.phone = nextProfile.contact
         return structuredClone(adminProfile)
       },
       async getAgenda() {
@@ -496,11 +502,22 @@ export function createTestRepositories() {
         return false
       },
       async getDonationSettings() {
-        return structuredClone(donationSettings)
+        return {
+          ...structuredClone(donationSettings),
+          contactPhone: websiteSettings.phone || '',
+        }
       },
       async saveDonationSettings(next) {
-        donationSettings = structuredClone(next)
-        return structuredClone(donationSettings)
+        const nextSaved = { ...structuredClone(next) }
+        if (nextSaved.skipWhatsappUpdate) {
+          nextSaved.whatsappNumber = donationSettings.whatsappNumber
+        }
+        delete nextSaved.skipWhatsappUpdate
+        donationSettings = nextSaved
+        return {
+          ...structuredClone(donationSettings),
+          contactPhone: websiteSettings.phone || '',
+        }
       },
       async getWebsiteSettings() {
         return structuredClone(websiteSettings)

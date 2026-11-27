@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router'
 import { Check, CircleX, Eye, EyeOff, Pencil, Plus, RotateCcw, Search, Shield, Trash2, TriangleAlert, X } from 'lucide-react'
+import CustomSelect from '../components/CustomSelect.jsx'
 import { createAdminAccount, deleteAdminAccount, filterAdminAccounts, getAdminAccounts, setAdminAccountStatus, updateAdminAccount, validateAdminAccountForm } from '../services/adminAccountsService.js'
 import { dataSource } from '../utils/env.js'
 import { formatReportDate } from '../utils/reportFormatters.js'
@@ -50,7 +51,8 @@ function AccountDialog({ mode, account, onDone, onClose, returnFocusRef, fallbac
       const validation = validateAdminAccountForm(values, { isEdit })
       setErrors(validation)
       if (Object.keys(validation).length) {
-        dialogRef.current.elements.namedItem(Object.keys(validation)[0])?.focus()
+        const firstInvalid = Object.keys(validation)[0]
+        dialogRef.current.querySelector(`[data-field-focus="${firstInvalid}"], [name="${firstInvalid}"]:not([type="hidden"])`)?.focus()
         return
       }
     }
@@ -109,10 +111,19 @@ function AccountDialog({ mode, account, onDone, onClose, returnFocusRef, fallbac
             </div>
             <div className="admin-crud-field">
               <label htmlFor="admin-account-role">Role *</label>
-              <select id="admin-account-role" name="role" disabled={submitting} value={values.role} onChange={(event) => change('role', event.target.value)} aria-invalid={Boolean(errors.role)}>
-                <option value="Admin">Admin</option>
-                <option value="Super Admin">Super Admin</option>
-              </select>
+              <CustomSelect
+                id="admin-account-role"
+                name="role"
+                disabled={submitting}
+                value={values.role}
+                ariaLabel="Role akun"
+                ariaInvalid={Boolean(errors.role)}
+                options={[
+                  { value: 'Admin', label: 'Admin' },
+                  { value: 'Super Admin', label: 'Super Admin' },
+                ]}
+                onChange={(nextRole) => change('role', nextRole)}
+              />
               {errors.role && <p className="admin-crud-error" role="alert">{errors.role}</p>}
             </div>
             <label className="admin-crud-checkbox" htmlFor="admin-account-active">

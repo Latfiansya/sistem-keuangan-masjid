@@ -41,7 +41,8 @@ function TransactionContent({ transaction, dashboard, edit, editTransaction, del
     const validation = validateAdminTransaction(values, dashboard.categories, transaction.type)
     setErrors(validation)
     if (Object.keys(validation).length) {
-      event.currentTarget.elements.namedItem(Object.keys(validation)[0])?.focus()
+      const firstInvalid = Object.keys(validation)[0]
+      event.currentTarget.querySelector(`[data-field-focus="${firstInvalid}"], [name="${firstInvalid}"]:not([type="hidden"])`)?.focus()
       return
     }
     setSubmitting(true)

@@ -160,8 +160,11 @@ test('API laporan memanggil /api/public/finance/report, menormalisasi months dan
   } finally { globalThis.fetch = originalFetch; await apiServer.close() }
 })
 
-test('input rentang kustom pada FinancialReportPage awalnya kosong', () => {
+test('filter rentang kustom pada FinancialReportPage selalu tampil dengan CustomDatePicker tersinkron', () => {
   const html = renderToStaticMarkup(h(MemoryRouter, null, h(FinancialReportPage)))
-  assert.match(html, /aria-label="Tanggal awal"[^>]*value=""/)
-  assert.match(html, /aria-label="Tanggal akhir"[^>]*value=""/)
+  assert.match(html, /name="startDate" value="2026-04-01"/)
+  assert.match(html, /name="endDate" value="2026-04-30"/)
+  assert.match(html, /aria-label="Tanggal awal"[^>]*>.*01\/04\/2026/)
+  assert.match(html, /aria-label="Tanggal akhir"[^>]*>.*30\/04\/2026/)
+  assert.doesNotMatch(html, /Pilih Tanggal|<select\b|type="date"/)
 })

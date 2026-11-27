@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, Check, Clock, Pencil, Plus, Trash2, TriangleAlert, X } from 'lucide-react'
+import CustomSelect from '../components/CustomSelect.jsx'
 import { createAdminAgenda, deleteAdminAgenda, getAdminAgenda, updateAdminAgenda, validateAdminAgenda } from '../services/agendaService.js'
 import { dataSource } from '../utils/env.js'
 import '../components/AdminModalDialog.css'
 import './AdminAgendaPage.css'
+
+const FREQUENCY_OPTIONS = [
+  { value: 'weekly', label: 'Mingguan' },
+  { value: 'monthly', label: 'Bulanan' },
+  { value: 'yearly', label: 'Tahunan / PHBI' },
+]
 
 function AgendaDialog({ mode, item, onSaved, onDeleted, onClose, returnFocusRef, fallbackFocusRef }) {
   const dialogRef = useRef(null)
@@ -12,7 +19,6 @@ function AgendaDialog({ mode, item, onSaved, onDeleted, onClose, returnFocusRef,
     name: item?.name || '',
     frequency: item?.frequency || 'weekly',
     schedule: item?.schedule || '',
-    description: item?.description || '',
     order: item?.order ?? 1,
     active: item?.active !== false,
   }))
@@ -47,7 +53,9 @@ function AgendaDialog({ mode, item, onSaved, onDeleted, onClose, returnFocusRef,
       const validation = validateAdminAgenda(values)
       setErrors(validation)
       if (Object.keys(validation).length) {
-        dialogRef.current.elements.namedItem(Object.keys(validation)[0])?.focus()
+        const firstInvalid = Object.keys(validation)[0]
+        const focusTarget = dialogRef.current.querySelector(`[data-field-focus="${firstInvalid}"], [name="${firstInvalid}"]:not([type="hidden"])`)
+        focusTarget?.focus()
         return
       }
     }
@@ -91,22 +99,22 @@ function AgendaDialog({ mode, item, onSaved, onDeleted, onClose, returnFocusRef,
             </div>
             <div className="admin-crud-field">
               <label htmlFor="admin-agenda-frequency">Frekuensi *</label>
-              <select id="admin-agenda-frequency" name="frequency" disabled={submitting} value={values.frequency} onChange={(event) => change('frequency', event.target.value)} aria-invalid={Boolean(errors.frequency)}>
-                <option value="weekly">Mingguan</option>
-                <option value="monthly">Bulanan</option>
-                <option value="yearly">Tahunan / PHBI</option>
-              </select>
+              <CustomSelect
+                id="admin-agenda-frequency"
+                name="frequency"
+                value={values.frequency}
+                options={FREQUENCY_OPTIONS}
+                disabled={submitting}
+                ariaLabel="Frekuensi agenda"
+                ariaInvalid={Boolean(errors.frequency)}
+                onChange={(nextValue) => change('frequency', nextValue)}
+              />
               {errors.frequency && <p className="admin-crud-error" role="alert">{errors.frequency}</p>}
             </div>
             <div className="admin-crud-field">
               <label htmlFor="admin-agenda-schedule">Jadwal / Waktu Pelaksanaan *</label>
               <input id="admin-agenda-schedule" name="schedule" maxLength={150} placeholder="Contoh: Rabu Malam atau Bulan Ramadhan" disabled={submitting} value={values.schedule} onChange={(event) => change('schedule', event.target.value)} aria-invalid={Boolean(errors.schedule)} />
               {errors.schedule && <p className="admin-crud-error" role="alert">{errors.schedule}</p>}
-            </div>
-            <div className="admin-crud-field">
-              <label htmlFor="admin-agenda-description">Keterangan (Opsional)</label>
-              <textarea id="admin-agenda-description" name="description" rows={2} maxLength={1000} disabled={submitting} value={values.description} onChange={(event) => change('description', event.target.value)} aria-invalid={Boolean(errors.description)} />
-              {errors.description && <p className="admin-crud-error" role="alert">{errors.description}</p>}
             </div>
             <div className="admin-crud-field">
               <label htmlFor="admin-agenda-order">Urutan Tampil</label>
@@ -140,6 +148,11 @@ export default function AdminAgendaPage() {
   const [dialog, setDialog] = useState(null)
   const returnFocusRef = useRef(null)
   const addButtonRef = useRef(null)
+  const feedbackRef = useRef(null)
+
+  useEffect(() => {
+    if (feedback) feedbackRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [feedback])
 
   const reloadAgenda = useCallback(async ({ signal } = {}) => {
     const data = await getAdminAgenda({ signal })
@@ -179,7 +192,7 @@ export default function AdminAgendaPage() {
         <div><h2>Agenda</h2><p>Kelola jadwal dan agenda masjid</p></div>
         <button ref={addButtonRef} className="admin-agenda-add" type="button" disabled={!apiEnabled || Boolean(error)} title={apiEnabled ? 'Tambah agenda masjid' : 'Fitur tambah agenda belum tersedia'} onClick={(event) => openDialog('add', null, 'weekly', event)}><Plus size={16} aria-hidden="true" />Tambah Agenda</button>
       </header>
-      {feedback && <p className="admin-crud-feedback" role="status">{feedback}</p>}
+      {feedback && <p ref={feedbackRef} className="admin-crud-feedback" role="status">{feedback}</p>}
       {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !agenda ? <p className="admin-dashboard-state" role="status">Memuat agenda masjid…</p> : agenda.groups.some((group) => group.items.length) ? (
         <div className="admin-agenda-list" aria-describedby={!apiEnabled ? 'admin-agenda-note' : undefined}>
           {agenda.groups.map((group) => (

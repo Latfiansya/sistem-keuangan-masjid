@@ -3,6 +3,8 @@ import { ArrowLeft, CalendarDays, Download } from 'lucide-react'
 import { Link } from 'react-router'
 import FinancialTable from '../components/FinancialTable.jsx'
 import BalanceSummary from '../components/BalanceSummary.jsx'
+import CustomDatePicker from '../components/CustomDatePicker.jsx'
+import CustomSelect from '../components/CustomSelect.jsx'
 import ReportAccessPanel from '../components/ReportAccessPanel.jsx'
 import ReportFormatPicker from '../components/ReportFormatPicker.jsx'
 import ReportPreview from '../components/ReportPreview.jsx'
@@ -29,9 +31,8 @@ export default function FinancialReportPage() {
   const [view, setView] = useState('report')
   const [format, setFormat] = useState('pdf')
   const [range, setRange] = useState(() => (isMockSource ? { ...DEFAULT_REPORT_RANGE } : undefined))
-  const [draft, setDraft] = useState({ startDate: '', endDate: '' })
+  const [draft, setDraft] = useState(() => (isMockSource ? { ...DEFAULT_REPORT_RANGE } : { startDate: '', endDate: '' }))
   const [activePreset, setActivePreset] = useState('1m')
-  const [showCustomRange, setShowCustomRange] = useState(true)
   const [filterError, setFilterError] = useState('')
   const [mosqueName, setMosqueName] = useState('Masjid Al-Hidayah')
   const [reportState, setReportState] = useState({ report: null, loading: true, error: '' })
@@ -64,6 +65,11 @@ export default function FinancialReportPage() {
         if (controller.signal.aborted) return
         setAccessState('granted')
         setReportState({ report, loading: false, error: '' })
+        if (report?.range?.startDate && report?.range?.endDate) {
+          setDraft((previous) => (
+            previous.startDate && previous.endDate ? previous : { ...report.range }
+          ))
+        }
       })
       .catch((cause) => {
         if (controller.signal.aborted) return
@@ -88,14 +94,13 @@ export default function FinancialReportPage() {
     setAccessState('granted')
   }
 
-  function applyRange(nextRange, preset, showCustom) {
+  function applyRange(nextRange, preset) {
     try {
       validateReportRange(nextRange)
       setReportState((previous) => ({ ...previous, loading: true, error: '' }))
       setRange(nextRange)
-      setDraft(preset === 'custom' ? nextRange : { startDate: '', endDate: '' })
+      setDraft({ ...nextRange })
       setActivePreset(preset)
-      setShowCustomRange(showCustom)
       setFilterError('')
     } catch (cause) { setFilterError(cause.message) }
   }
@@ -163,17 +168,51 @@ export default function FinancialReportPage() {
 
         <section className="financial-filters" aria-labelledby="financial-detail-heading">
           <div className="financial-filters-top"><div><h2 id="financial-detail-heading">Detail {period}</h2><p>Rincian pemasukan, pengeluaran, dan resume saldo bulan berjalan</p></div><div className="financial-presets" aria-label="Pilihan periode">
-            {[['1w', '1 minggu terakhir'], ['1m', '1 bulan terakhir'], ['3m', '3 bulan terakhir']].map(([id, label]) => <button key={id} type="button" className={activePreset === id ? 'is-active' : ''} aria-pressed={activePreset === id} disabled={!presetAnchorEnd} onClick={() => applyRange(getPresetRange(id, presetAnchorEnd), id, false)}>{label}</button>)}
-            <button type="button" className={activePreset === 'custom' ? 'is-active' : ''} aria-pressed={activePreset === 'custom'} onClick={() => { setActivePreset('custom'); setShowCustomRange(true) }}><CalendarDays aria-hidden="true" />Pilih Tanggal</button>
+            {[['1w', '1 minggu terakhir'], ['1m', '1 bulan terakhir'], ['3m', '3 bulan terakhir']].map(([id, label]) => <button key={id} type="button" className={activePreset === id ? 'is-active' : ''} aria-pressed={activePreset === id} disabled={!presetAnchorEnd} onClick={() => applyRange(getPresetRange(id, presetAnchorEnd), id)}>{label}</button>)}
           </div></div>
           <div className="financial-filters-bottom">
-            <form className="financial-custom-range" onSubmit={(event) => { event.preventDefault(); applyRange({ ...draft }, 'custom', true) }} noValidate>
-              {showCustomRange && <><span className="financial-range-label"><CalendarDays aria-hidden="true" />Rentang Kustom:</span>
-                <label className="financial-date-control"><CalendarDays aria-hidden="true" /><span><small>Tanggal Awal</small><input type="date" aria-label="Tanggal awal" value={draft.startDate} onChange={(event) => setDraft((previous) => ({ ...previous, startDate: event.target.value }))} /></span></label>
-                <label className="financial-date-control"><CalendarDays aria-hidden="true" /><span><small>Tanggal Akhir</small><input type="date" aria-label="Tanggal akhir" value={draft.endDate} onChange={(event) => setDraft((previous) => ({ ...previous, endDate: event.target.value }))} /></span></label>
-                <button type="submit" className="financial-apply">Terapkan</button></>}
+            <form className="financial-custom-range" onSubmit={(event) => { event.preventDefault(); applyRange({ ...draft }, 'custom') }} noValidate>
+              <span className="financial-range-label"><CalendarDays aria-hidden="true" />Rentang Tanggal:</span>
+              <div className="financial-date-field">
+                <span className="financial-date-field-label">Tanggal Awal</span>
+                <CustomDatePicker
+                  id="financial-start-date"
+                  name="startDate"
+                  compact
+                  value={draft.startDate}
+                  ariaLabel="Tanggal awal"
+                  onChange={(nextDate) => setDraft((previous) => ({ ...previous, startDate: nextDate }))}
+                />
+              </div>
+              <div className="financial-date-field">
+                <span className="financial-date-field-label">Tanggal Akhir</span>
+                <CustomDatePicker
+                  id="financial-end-date"
+                  name="endDate"
+                  compact
+                  value={draft.endDate}
+                  ariaLabel="Tanggal akhir"
+                  onChange={(nextDate) => setDraft((previous) => ({ ...previous, endDate: nextDate }))}
+                />
+              </div>
+              <button type="submit" className="financial-apply">Terapkan</button>
             </form>
-            <label className="financial-month">Pilih Bulan:<select aria-label="Pilih bulan laporan" disabled={!availableMonths.length} value={activeRange?.endDate?.slice(0, 7) ?? ''} onChange={(event) => event.target.value && applyRange(getMonthRange(event.target.value), 'month', false)}>{availableMonths.map((month) => <option key={month} value={month}>{formatReportMonth(month)}</option>)}</select></label>
+            <div className="financial-month">
+              <span>Pilih Bulan:</span>
+              <CustomSelect
+                id="financial-month-select"
+                name="reportMonth"
+                compact
+                disabled={!availableMonths.length}
+                ariaLabel="Pilih bulan laporan"
+                placeholder="Pilih bulan"
+                value={activeRange?.endDate?.slice(0, 7) ?? ''}
+                options={availableMonths.map((month) => ({ value: month, label: formatReportMonth(month) }))}
+                onChange={(nextMonth) => {
+                  if (nextMonth) applyRange(getMonthRange(nextMonth), 'month')
+                }}
+              />
+            </div>
           </div>
           {filterError && <p role="alert" className="financial-filter-error">{filterError}</p>}
         </section>

@@ -73,8 +73,6 @@ export async function saveAdminProfile(values, { signal } = {}) {
       capacityNote: toText(values.capacityNote),
       vision: toText(values.vision),
       managementPeriod: toText(values.managementPeriod),
-      address: toText(values.address),
-      contact: toText(values.contact),
     },
     signal,
   })
@@ -86,7 +84,7 @@ function validateOptionalInteger(value, label, min, max) {
   return Number.isInteger(number) && number >= min && number <= max ? '' : `${label} harus berupa bilangan bulat ${min}–${max}.`
 }
 
-export function validateAdminProfile({ name, contact, foundedYear, buildingArea, capacity, managementPeriod }) {
+export function validateAdminProfile({ name = '', contact = '', foundedYear, buildingArea, capacity, managementPeriod }) {
   const errors = {}
   if (!name.trim()) errors.name = 'Nama masjid wajib diisi.'
   else if (Array.from(name).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) errors.name = 'Nama masjid tidak boleh mengandung karakter kontrol.'

@@ -383,6 +383,57 @@ describe('Endpoint konten, profil, agenda, donasi, dan pengaturan website pengur
     assert.equal(data.location, 'Sorolaten')
   })
 
+  it('PUT /api/admin/profile tanpa address/contact mempertahankan alamat_lengkap & telepon di pengaturan website', async () => {
+    await fetch(`${baseUrl}/website-settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: '(0274) 765432',
+        phoneNote: 'Takmir Harian',
+        hours: 'Setiap hari, 08.00 – 17.00 WIB',
+        mapLabel: 'Masjid Al-Hidayah',
+      }),
+    })
+    const profileRes = await fetch(`${baseUrl}/profile`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Masjid Al-Hidayah Sorolaten',
+        tagline: 'Makmur Bersama',
+        vision: 'Visi masjid amanah dan transparan',
+        foundedYear: 1981,
+        buildingArea: 320,
+        capacity: 300,
+      }),
+    })
+    assert.equal(profileRes.status, 200)
+    const websiteRes = await fetch(`${baseUrl}/website-settings`)
+    const websiteData = (await websiteRes.json()).data
+    assert.equal(websiteData.phone, '(0274) 765432')
+  })
+
+  it('PUT /api/admin/donation-settings tanpa whatsappNumber memakai contactPhone untuk readiness', async () => {
+    const res = await fetch(`${baseUrl}/donation-settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        qrisEnabled: true,
+        bankName: 'BSI',
+        accountNumber: '7123456789',
+        accountName: 'Takmir Masjid Al-Hidayah',
+        bankEnabled: true,
+        whatsappEnabled: true,
+        messageTemplate: 'Assalamualaikum [Nama pemberi infaq] sebesar [Nominal]',
+        donationNote: 'Catatan infaq',
+      }),
+    })
+    assert.equal(res.status, 200)
+    const data = (await res.json()).data
+    assert.equal(data.contactPhone, '(0274) 765432')
+    assert.equal(data.readiness.whatsapp.complete, true)
+    assert.equal(data.readiness.whatsapp.enabled, true)
+  })
+
   it('PUT /api/admin/website-settings menyimpan telepon, keterangan telepon, jam operasional, dan label peta', async () => {
     const put = (body) => fetch(`${baseUrl}/website-settings`, {
       method: 'PUT',

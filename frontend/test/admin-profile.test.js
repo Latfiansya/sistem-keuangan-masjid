@@ -123,7 +123,7 @@ test('route profil langsung memakai layout dan menu aktif dengan loading serta t
     assert.match(html, /<h1>Profil Masjid<\/h1>/)
     assert.match(html, /aria-current="page"[^>]*href="\/admin\/profil-masjid"/)
     assert.match(html, /Memuat profil masjid/)
-    assert.match(html, /form="admin-profile-form" disabled=""/)
+    assert.doesNotMatch(html, /class="admin-profile-save"/)
     assert.doesNotMatch(html, /public-layout|public-footer|admin-login-form/)
   }
 })

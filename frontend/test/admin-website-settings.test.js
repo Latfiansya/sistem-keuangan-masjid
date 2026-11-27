@@ -94,7 +94,7 @@ test('route langsung/trailing slash memakai menu dan judul Topbar yang benar den
     assert.match(html, /<h1>Kontak &amp; Pengaturan Website<\/h1>/)
     assert.match(html, /aria-current="page"[^>]*href="\/admin\/kontak-pengaturan"/)
     assert.match(html, /Memuat kontak dan pengaturan website/)
-    assert.match(html, /form="admin-settings-form" disabled=""/)
+    assert.doesNotMatch(html, /class="admin-settings-save"/)
     assert.doesNotMatch(html, /public-layout|public-footer|admin-login-form/)
   }
 })

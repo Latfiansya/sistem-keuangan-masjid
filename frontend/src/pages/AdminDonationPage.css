@@ -63,6 +63,11 @@
 .admin-donation-notes > p { margin: 10px 0 12px; color: #758296; font-size: 12px; line-height: 1.5; }
 .admin-donation-field--donationNote label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .admin-donation-whatsapp-fields { gap: 20px; }
+.admin-donation-whatsapp-source { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid #d5eadb; border-radius: 12px; background: #f3faf5; color: #254434; font-size: 12px; line-height: 1.55; }
+.admin-donation-whatsapp-source svg { flex-shrink: 0; margin-top: 2px; color: #08752f; }
+.admin-donation-whatsapp-source strong { font-weight: 700; }
+.admin-donation-whatsapp-source p { margin: 2px 0 0; color: #476253; }
+.admin-donation-whatsapp-source a { color: #007500; font-weight: 700; text-decoration: underline; }
 .admin-donation-preview > header { padding-block: 22px; }
 .admin-donation-preview > header svg { flex-shrink: 0; color: #007500; }
 .admin-donation-preview .admin-donation-help:first-child { margin-top: 0; }

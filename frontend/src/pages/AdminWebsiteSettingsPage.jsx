@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Phone } from 'lucide-react'
+import OperatingHoursPicker from '../components/OperatingHoursPicker.jsx'
 import { getAdminWebsiteSettings, saveAdminWebsiteSettings, validateAdminWebsiteSettings } from '../services/adminWebsiteSettingsService.js'
+import { parseOperatingHours } from '../utils/operatingHours.js'
 import { dataSource } from '../utils/env.js'
 import './AdminWebsiteSettingsPage.css'
 
 export default function AdminWebsiteSettingsPage() {
   const [values, setValues] = useState(null)
+  const [hoursState, setHoursState] = useState(null)
   const [error, setError] = useState('')
   const [submitError, setSubmitError] = useState('')
   const [errors, setErrors] = useState({})
@@ -16,14 +19,18 @@ export default function AdminWebsiteSettingsPage() {
   useEffect(() => {
     const controller = new AbortController()
     getAdminWebsiteSettings({ signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted) setValues(data) })
+      .then((data) => {
+        if (controller.signal.aborted) return
+        setValues(data)
+        setHoursState(parseOperatingHours(data.hours || ''))
+      })
       .catch((cause) => { if (!controller.signal.aborted) setError(cause.message) })
     return () => controller.abort()
   }, [])
 
   useEffect(() => {
-    if (saved) feedback.current?.scrollIntoView({ block: 'nearest' })
-  }, [saved])
+    if (saved || submitError) feedback.current?.scrollIntoView({ block: 'nearest' })
+  }, [saved, submitError])
 
   function handleChange(event) {
     const { name, type, value, checked } = event.target
@@ -33,15 +40,28 @@ export default function AdminWebsiteSettingsPage() {
     setSubmitError('')
   }
 
+  function handleHoursChange(nextHoursString, nextHoursState) {
+    setValues((previous) => ({ ...previous, hours: nextHoursString }))
+    setHoursState(nextHoursState)
+    setErrors((previous) => ({ ...previous, hours: '' }))
+    setSaved(false)
+    setSubmitError('')
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
     if (saving) return
-    const validation = validateAdminWebsiteSettings(values)
+    const validation = validateAdminWebsiteSettings({ ...values, hoursState })
     setErrors(validation)
     setSaved(false)
     setSubmitError('')
     if (Object.keys(validation).length) {
-      event.currentTarget.elements.namedItem(Object.keys(validation)[0]).focus()
+      const firstKey = Object.keys(validation)[0]
+      if (firstKey === 'hours') {
+        document.getElementById('admin-settings-hours')?.focus()
+      } else {
+        event.currentTarget.elements.namedItem(firstKey)?.focus()
+      }
       return
     }
     if (dataSource === 'mock') {
@@ -52,6 +72,7 @@ export default function AdminWebsiteSettingsPage() {
     try {
       const updated = await saveAdminWebsiteSettings(values)
       setValues(updated)
+      setHoursState(parseOperatingHours(updated.hours || ''))
       setSaved(true)
     } catch (cause) {
       setSubmitError(cause.message)
@@ -64,16 +85,10 @@ export default function AdminWebsiteSettingsPage() {
     <div className="admin-settings">
       <header className="admin-settings-heading">
         <div><h2>Kontak &amp; Pengaturan Website</h2><p>Kelola informasi kontak dan pengaturan umum website</p></div>
-        <button className="admin-settings-save" type="submit" form="admin-settings-form" disabled={!values || Boolean(error) || saving}><Check size={16} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
       </header>
       {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !values ? <p className="admin-dashboard-state" role="status">Memuat kontak dan pengaturan website…</p> : (
         <form id="admin-settings-form" className="admin-panel admin-settings-form" noValidate onSubmit={handleSubmit} aria-label="Formulir kontak dan pengaturan website" aria-describedby={dataSource === 'mock' ? 'admin-settings-note' : undefined} aria-busy={saving}>
           <h3><Phone size={18} aria-hidden="true" />Informasi Kontak</h3>
-          <div className="admin-settings-field">
-            <label htmlFor="admin-settings-whatsapp">Nomor WhatsApp Pengurus</label>
-            <input id="admin-settings-whatsapp" name="whatsapp" type="tel" autoComplete="tel" maxLength={30} placeholder="Nomor WhatsApp belum dikonfirmasi" value={values.whatsapp} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.whatsapp)} aria-describedby={errors.whatsapp ? 'admin-settings-whatsapp-error' : undefined} />
-            {errors.whatsapp && <p id="admin-settings-whatsapp-error" className="admin-settings-error" role="alert">{errors.whatsapp}</p>}
-          </div>
           <div className="admin-settings-grid">
             <div className="admin-settings-field">
               <label htmlFor="admin-settings-phone">Nomor Telepon</label>
@@ -81,18 +96,21 @@ export default function AdminWebsiteSettingsPage() {
               {errors.phone && <p id="admin-settings-phone-error" className="admin-settings-error" role="alert">{errors.phone}</p>}
             </div>
             <div className="admin-settings-field">
-              <label htmlFor="admin-settings-phoneNote">Keterangan Telepon</label>
-              <input id="admin-settings-phoneNote" name="phoneNote" maxLength={100} placeholder="Contoh: Senin – Sabtu · 08.00–17.00 WIB" value={values.phoneNote ?? ''} disabled={saving} onChange={handleChange} />
+              <label htmlFor="admin-settings-phoneNote">Nama Kontak</label>
+              <input id="admin-settings-phoneNote" name="phoneNote" maxLength={100} placeholder="Contoh: Sekretariat Takmir / H. Ahmad" value={values.phoneNote ?? ''} disabled={saving} onChange={handleChange} />
             </div>
           </div>
           <div className="admin-settings-field">
-            <label htmlFor="admin-settings-email">Email Pengurus</label>
-            <input id="admin-settings-email" name="email" type="email" autoComplete="email" autoCapitalize="none" maxLength={254} placeholder="Email pengurus belum dikonfirmasi" value={values.email} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'admin-settings-email-error' : undefined} />
-            {errors.email && <p id="admin-settings-email-error" className="admin-settings-error" role="alert">{errors.email}</p>}
-          </div>
-          <div className="admin-settings-field">
             <label htmlFor="admin-settings-hours">Jam Operasional</label>
-            <input id="admin-settings-hours" name="hours" maxLength={150} placeholder="Contoh: Setiap hari · 04.30 – 21.00 WIB" value={values.hours ?? ''} disabled={saving} onChange={handleChange} />
+            <OperatingHoursPicker
+              id="admin-settings-hours"
+              value={values.hours ?? ''}
+              disabled={saving}
+              error={errors.hours}
+              ariaDescribedBy={errors.hours ? 'admin-settings-hours-error' : undefined}
+              onChange={handleHoursChange}
+            />
+            {errors.hours && <p id="admin-settings-hours-error" className="admin-settings-error" role="alert">{errors.hours}</p>}
           </div>
           <div className="admin-settings-field">
             <label htmlFor="admin-settings-address">Alamat Lengkap</label>
@@ -113,7 +131,11 @@ export default function AdminWebsiteSettingsPage() {
             <span className="admin-settings-switch"><input id="admin-settings-publicReportEnabled" name="publicReportEnabled" type="checkbox" role="switch" checked={values.publicReportEnabled} disabled={saving} onChange={handleChange} aria-describedby={dataSource === 'mock' ? 'admin-settings-report-description admin-settings-note' : 'admin-settings-report-description'} /><span className="admin-settings-switch-track" aria-hidden="true" /></span>
           </label>
           {dataSource === 'mock' && <p id="admin-settings-note" className="admin-settings-note">Mode simulasi. Perubahan hilang saat keluar atau memuat ulang halaman. Kontak dan akses laporan publik tidak berubah; toggle ini bukan pengaman laporan.</p>}
-          {submitError && <p className="admin-settings-error" role="alert">{submitError}</p>}
+          <footer className="admin-settings-footer">
+            <p>{dataSource === 'mock' ? 'Simpan untuk menguji validasi di sesi lokal.' : 'Simpan seluruh perubahan kontak dan pengaturan website.'}</p>
+            <button className="admin-settings-save" type="submit" disabled={saving}><Check size={16} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
+          </footer>
+          {submitError && <p className="admin-settings-error" ref={feedback} role="alert">{submitError}</p>}
           {saved && <p className="admin-settings-feedback" ref={feedback} role="status">{dataSource === 'mock' ? 'Simulasi berhasil. Pengaturan tersimpan sementara di halaman ini, belum tersimpan permanen ke server. Kontak dan akses laporan publik tidak berubah.' : 'Pengaturan kontak dan website berhasil disimpan ke database.'}</p>}
         </form>
       )}

@@ -102,8 +102,9 @@ test('route/menu aktif dan copy riwayat permanen jelas, tanpa tombol atau form m
   assert.match(html, /RIWAYAT PERMANEN · TIDAK DAPAT DIHAPUS/)
   assert.match(html, /Saat ini hanya data contoh; integritas dan kelengkapan pencatatan belum ditegakkan/)
   assert.doesNotMatch(html, /APPEND-ONLY|PostgreSQL/)
-  assert.equal((html.match(/<select\b/g) || []).length, 3)
-  assert.doesNotMatch(html, /<button|<form|<dialog|type="password"/)
+  assert.equal((html.match(/role="combobox"/g) || []).length, 3)
+  assert.equal((html.match(/aria-haspopup="dialog"/g) || []).length, 1)
+  assert.doesNotMatch(html, /<select\b|type="date"|<form|<dialog|type="password"|Tambah|Ubah|Hapus/)
 
   const api = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { middlewareMode: true, ws: false, hmr: false }, appType: 'custom', define: { 'import.meta.env.VITE_DATA_SOURCE': '"api"' } })
   try {

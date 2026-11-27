@@ -161,6 +161,7 @@ export async function getAdminDonationSettings({ signal } = {}) {
     bankAccounts: verifiedMock,
     bankEnabled: false,
     whatsappNumber: '',
+    contactPhone: '',
     whatsappEnabled: false,
     messageTemplate: 'Assalamu’alaikum Takmir Masjid Al-Hidayah, saya ingin mengonfirmasi infaq.\nNama: [Nama pemberi infaq];\nNomor WhatsApp: [Nomor WhatsApp];\nTanggal infaq: [Tanggal];\nNominal: [Nominal];\nMetode pembayaran: [Metode pembayaran];\nTerima kasih.',
     donationNote: 'Periksa nama penerima sebelum transfer dan simpan bukti infaq.',
@@ -194,7 +195,6 @@ export async function saveAdminDonationSettings(values, { signal } = {}) {
       accountName2: second.accountName,
       qrisEnabled: values.qrisEnabled === true,
       bankEnabled: values.bankEnabled === true,
-      whatsappNumber: values.whatsappNumber || '',
       whatsappEnabled: values.whatsappEnabled === true,
       messageTemplate: values.messageTemplate || '',
       donationNote: values.donationNote || '',
@@ -258,7 +258,7 @@ function hasForbiddenControlChars(text, allowMultiline = false) {
   })
 }
 
-export function validateAdminDonationSettings(values) {
+export function validateAdminDonationSettings(values, { includeWhatsapp = true } = {}) {
   const errors = {}
   const slots = getDonationBankSlots(values)
 
@@ -312,15 +312,23 @@ export function validateAdminDonationSettings(values) {
     }
   }
 
-  const whatsappNumber = String(values?.whatsappNumber ?? '').trim()
-  if (whatsappNumber && !/^[1-9]\d{7,14}$/.test(whatsappNumber)) {
-    errors.whatsappNumber = 'Gunakan nomor internasional 8–15 digit, tanpa +, spasi atau tanda baca; misalnya berawalan 628.'
+  if (includeWhatsapp) {
+    const whatsappNumber = String(values?.whatsappNumber ?? '').trim()
+    if (whatsappNumber && !/^[1-9]\d{7,14}$/.test(whatsappNumber)) {
+      errors.whatsappNumber = 'Gunakan nomor internasional 8–15 digit, tanpa +, spasi atau tanda baca; misalnya berawalan 628.'
+    }
   }
   return errors
 }
 
-export function getAdminDonationReadiness(values) {
-  const errors = validateAdminDonationSettings(values)
+export function resolveEffectiveDonationWhatsapp(values) {
+  const contactPhone = String(values?.contactPhone ?? '').trim()
+  if (contactPhone) return contactPhone
+  return String(values?.whatsappNumber ?? '').trim()
+}
+
+export function getAdminDonationReadiness(values, { includeWhatsappValidation = true } = {}) {
+  const errors = validateAdminDonationSettings(values, { includeWhatsapp: includeWhatsappValidation })
   const qrisComplete = Boolean(values?.qrisFile)
   const slots = getDonationBankSlots(values)
 
@@ -347,7 +355,9 @@ export function getAdminDonationReadiness(values) {
     : []
   const bankComplete = accounts.length > 0
 
-  const whatsappComplete = Boolean(String(values?.whatsappNumber ?? '').trim() && String(values?.messageTemplate ?? '').trim() && !errors.whatsappNumber && !errors.messageTemplate)
+  const effectiveWhatsapp = resolveEffectiveDonationWhatsapp(values)
+  const whatsappFormatError = !String(values?.contactPhone ?? '').trim() && includeWhatsappValidation ? errors.whatsappNumber : ''
+  const whatsappComplete = Boolean(effectiveWhatsapp && String(values?.messageTemplate ?? '').trim() && !whatsappFormatError && !errors.messageTemplate)
   const method = (complete, enabled, missing, readyReason, draftReason) => ({
     complete,
     enabled: complete && enabled === true,
@@ -376,11 +386,11 @@ export function getAdminDonationReadiness(values) {
     hasPartialSlot: partialExtraSlots.length > 0,
     partialSlotNumbers: partialExtraSlots.map((slot) => slot.index + 1),
   }
-  const whatsapp = method(whatsappComplete, values?.whatsappEnabled, 'Lengkapi nomor WhatsApp internasional yang valid dan template pesan konfirmasi.')
+  const whatsapp = method(whatsappComplete, values?.whatsappEnabled, 'Atur Nomor Telepon pada menu Kontak & Pengaturan dan lengkapi template pesan konfirmasi.')
   return { qris, bank, whatsapp, paymentReadyCount: Number(qris.enabled) + Number(bank.enabled) }
 }
 
-export function normalizeAdminDonationSettings(values) {
-  const readiness = getAdminDonationReadiness(values)
+export function normalizeAdminDonationSettings(values, options = {}) {
+  const readiness = getAdminDonationReadiness(values, options)
   return { ...values, qrisEnabled: readiness.qris.enabled, bankEnabled: readiness.bank.enabled, whatsappEnabled: readiness.whatsapp.enabled }
 }

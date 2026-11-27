@@ -233,7 +233,8 @@ function computeDonationReadiness(values) {
         recipient: acc.accountName,
       }))
     : []
-  const whatsappComplete = Boolean(String(values.whatsappNumber ?? '').trim() && String(values.messageTemplate ?? '').trim())
+  const effectiveWhatsapp = String(values.whatsappNumber ?? '').trim() || String(values.contactPhone ?? '').trim()
+  const whatsappComplete = Boolean(effectiveWhatsapp && String(values.messageTemplate ?? '').trim())
 
   const buildMethodStatus = (complete, enabled, missingReason, readyReason = 'Aktif dan siap ditampilkan pada halaman Kontak.') => ({
     complete,
@@ -264,7 +265,7 @@ function computeDonationReadiness(values) {
   const whatsapp = buildMethodStatus(
     whatsappComplete,
     values.whatsappEnabled,
-    'Lengkapi nomor WhatsApp internasional yang valid dan template pesan konfirmasi.'
+    'Atur Nomor Telepon pada menu Kontak & Pengaturan dan lengkapi template pesan konfirmasi.'
   )
 
   return {
@@ -322,22 +323,32 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
         throw createHttpError(400, 'BAD_REQUEST', 'Deskripsi singkat tidak valid atau melebihi 1000 karakter.')
       }
 
-      const address = pick('address') ?? ''
-      if (typeof address !== 'string' || address.length > 255 || hasControlChars(address, true)) {
-        throw createHttpError(400, 'BAD_REQUEST', 'Alamat tidak valid atau melebihi 255 karakter.')
+      const addressProvided = payload.address !== undefined
+      let nextAddress
+      if (addressProvided) {
+        const rawAddress = payload.address ?? ''
+        if (typeof rawAddress !== 'string' || rawAddress.length > 255 || hasControlChars(rawAddress, true)) {
+          throw createHttpError(400, 'BAD_REQUEST', 'Alamat tidak valid atau melebihi 255 karakter.')
+        }
+        nextAddress = rawAddress.trim()
       }
 
-      const contact = pick('contact') ?? ''
-      if (typeof contact !== 'string' || contact.length > 20 || hasControlChars(contact, false)) {
-        throw createHttpError(400, 'BAD_REQUEST', 'Kontak tidak valid atau melebihi 20 karakter.')
-      }
-      const trimmedContact = contact.trim()
-      if (trimmedContact && !isValidPhoneFormat(trimmedContact)) {
-        throw createHttpError(
-          400,
-          'BAD_REQUEST',
-          'Masukkan nomor telepon dengan 8–15 digit; tanda + di awal, spasi, kurung, titik atau tanda hubung diperbolehkan.'
-        )
+      const contactProvided = payload.contact !== undefined
+      let nextContact
+      if (contactProvided) {
+        const rawContact = payload.contact ?? ''
+        if (typeof rawContact !== 'string' || rawContact.length > 20 || hasControlChars(rawContact, false)) {
+          throw createHttpError(400, 'BAD_REQUEST', 'Kontak tidak valid atau melebihi 20 karakter.')
+        }
+        const trimmedContact = rawContact.trim()
+        if (trimmedContact && !isValidPhoneFormat(trimmedContact)) {
+          throw createHttpError(
+            400,
+            'BAD_REQUEST',
+            'Masukkan nomor telepon dengan 8–15 digit; tanda + di awal, spasi, kurung, titik atau tanda hubung diperbolehkan.'
+          )
+        }
+        nextContact = trimmedContact
       }
 
       return repository.saveProfile({
@@ -352,8 +363,8 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
         capacityNote: validateOptionalText(pick('capacityNote'), 'Keterangan kapasitas', 255, true),
         vision: validateOptionalText(pick('vision'), 'Visi', 255, true),
         managementPeriod: validateOptionalText(pick('managementPeriod'), 'Periode pengurus', 20),
-        address: address.trim(),
-        contact: trimmedContact,
+        ...(addressProvided ? { address: nextAddress } : {}),
+        ...(contactProvided ? { contact: nextContact } : {}),
       }, auditUserId)
     },
 
@@ -541,7 +552,8 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
           : []
       }
 
-      if (payload.whatsappNumber !== undefined) {
+      const whatsappProvided = payload.whatsappNumber !== undefined
+      if (whatsappProvided) {
         if (typeof payload.whatsappNumber !== 'string') {
           throw createHttpError(400, 'BAD_REQUEST', 'Nomor WhatsApp harus berupa string.')
         }
@@ -569,15 +581,21 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
       const readiness = computeDonationReadiness(nextValues)
       const normalized = {
         ...nextValues,
+        skipWhatsappUpdate: !whatsappProvided,
         qrisEnabled: readiness.qris.enabled,
         bankEnabled: readiness.bank.enabled,
         whatsappEnabled: readiness.whatsapp.enabled,
       }
 
       const saved = await repository.saveDonationSettings(normalized, auditUserId)
-      return {
+      const result = {
         ...saved,
-        readiness: computeDonationReadiness(saved),
+        contactPhone: saved.contactPhone ?? current.contactPhone ?? '',
+      }
+      delete result.skipWhatsappUpdate
+      return {
+        ...result,
+        readiness: computeDonationReadiness(result),
       }
     },
 

@@ -69,7 +69,7 @@ test('jumlah halaman berubah untuk data kosong, batas kapasitas dan transaksi pa
 test('PDF dan PNG memakai lembar identik dengan semua nominal dan total dari service', async () => {
   const report = await getReport()
   const pages = paginateReport(report)
-  const html = ['pdf', 'png'].map((format) => renderToStaticMarkup(h(ReportPreview, { report, pages, format })))
+  const html = ['pdf', 'png'].map((format) => renderToStaticMarkup(h(ReportPreview, { report, pages, format, onBack: () => {} })))
   const sheets = html.map((markup) => markup.match(/<article class="report-sheet"[\s\S]*?<\/article>/g))
   assert.equal(sheets[0].length, pages.length)
   assert.deepEqual(sheets[0], sheets[1])
@@ -80,7 +80,8 @@ test('PDF dan PNG memakai lembar identik dengan semua nominal dan total dari ser
     assert.doesNotMatch(markup, /Data contoh pengembangan|bukan laporan produksi|simulasi|mock/i)
     assert.match(markup, /aria-describedby="report-export-status"/)
     assert.doesNotMatch(markup, /Ubah format/)
-    assert.match(markup, /Kembali ke pilihan format/)
+    assert.match(markup, /class="financial-navigation report-export-back"[^>]*>.*Kembali<\/button>/)
+    assert.doesNotMatch(markup, /Kembali ke pilihan format|Kembali ke laporan/)
     const toolbar = markup.match(/class="report-preview-toolbar-actions"[\s\S]*?<\/div>/)?.[0]
     assert.equal((toolbar.match(/<button\b/g) || []).length, 1)
     assert.doesNotMatch(markup, /disabled=""/)

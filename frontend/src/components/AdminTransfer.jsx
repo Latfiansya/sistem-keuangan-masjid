@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowRightLeft, Check, Trash2, TriangleAlert, X } from 'lucide-react'
 import AdminRupiahInput from './AdminRupiahInput.jsx'
+import CustomDatePicker from './CustomDatePicker.jsx'
+import CustomSelect from './CustomSelect.jsx'
 import { getLocalTransactionDate } from '../services/adminTransactionService.js'
 import { createAdminTransfer, deleteAdminTransfer, getCategoryBalance, validateAdminTransfer } from '../services/adminTransferService.js'
 import { formatReportDate, formatRupiah } from '../utils/reportFormatters.js'
@@ -44,7 +46,7 @@ export function AdminTransferDialog({ mode, transfer, categories, onDone, onClos
       setErrors(validation)
       const firstInvalid = Object.keys(validation)[0]
       if (firstInvalid) {
-        dialogRef.current.querySelector(`[name="${firstInvalid}"]`)?.focus()
+        dialogRef.current.querySelector(`[data-field-focus="${firstInvalid}"], [name="${firstInvalid}"]:not([type="hidden"])`)?.focus()
         return
       }
     }
@@ -87,23 +89,56 @@ export function AdminTransferDialog({ mode, transfer, categories, onDone, onClos
           <>
             <div className="admin-crud-field">
               <label htmlFor="admin-transfer-date">Tanggal Transfer *</label>
-              <input {...field('date')} type="date" />
+              <CustomDatePicker
+                id="admin-transfer-date"
+                name="date"
+                required
+                disabled={submitting}
+                value={values.date}
+                ariaLabel="Tanggal Transfer"
+                ariaInvalid={Boolean(errors.date)}
+                ariaDescribedBy={errors.date ? 'admin-transfer-date-error' : undefined}
+                onChange={(nextDate) => change('date', nextDate)}
+              />
               {error('date')}
             </div>
             <div className="admin-crud-field">
               <label htmlFor="admin-transfer-fromCategoryId">Dari Kategori *</label>
-              <select {...field('fromCategoryId')}>
-                <option value="">Pilih kategori asal</option>
-                {categories.map((category) => <option key={category.id} value={category.id}>{category.label} · {formatRupiah(getCategoryBalance(category))}</option>)}
-              </select>
+              <CustomSelect
+                id="admin-transfer-fromCategoryId"
+                name="fromCategoryId"
+                required
+                disabled={submitting}
+                value={values.fromCategoryId}
+                placeholder="Pilih kategori asal"
+                ariaLabel="Dari Kategori"
+                ariaInvalid={Boolean(errors.fromCategoryId)}
+                ariaDescribedBy={errors.fromCategoryId ? 'admin-transfer-fromCategoryId-error' : undefined}
+                options={categories.map((category) => ({
+                  value: category.id,
+                  label: `${category.label} · ${formatRupiah(getCategoryBalance(category))}`,
+                }))}
+                onChange={(nextValue) => change('fromCategoryId', nextValue)}
+              />
               {error('fromCategoryId')}
             </div>
             <div className="admin-crud-field">
               <label htmlFor="admin-transfer-toCategoryId">Ke Kategori *</label>
-              <select {...field('toCategoryId')}>
-                <option value="">Pilih kategori tujuan</option>
-                {categories.filter((category) => category.id !== values.fromCategoryId).map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
-              </select>
+              <CustomSelect
+                id="admin-transfer-toCategoryId"
+                name="toCategoryId"
+                required
+                disabled={submitting}
+                value={values.toCategoryId}
+                placeholder="Pilih kategori tujuan"
+                ariaLabel="Ke Kategori"
+                ariaInvalid={Boolean(errors.toCategoryId)}
+                ariaDescribedBy={errors.toCategoryId ? 'admin-transfer-toCategoryId-error' : undefined}
+                options={categories
+                  .filter((category) => category.id !== values.fromCategoryId)
+                  .map((category) => ({ value: category.id, label: category.label }))}
+                onChange={(nextValue) => change('toCategoryId', nextValue)}
+              />
               {error('toCategoryId')}
             </div>
             <div className="admin-crud-field">

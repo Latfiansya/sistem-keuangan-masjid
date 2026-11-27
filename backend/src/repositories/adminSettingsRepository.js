@@ -120,17 +120,39 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
             ]
           )
 
-          const settingsRes = await client.query(
-            `INSERT INTO keu_masjid.m_pengaturan_website (id, alamat_lengkap, telepon, created_by)
-             VALUES (1, $1, $2, $3)
-             ON CONFLICT (id) DO UPDATE
-             SET alamat_lengkap = EXCLUDED.alamat_lengkap,
-                 telepon = EXCLUDED.telepon,
-                 updated_at = CURRENT_TIMESTAMP,
-                 updated_by = $3
-             RETURNING alamat_lengkap, telepon`,
-            [nextProfile.address || null, nextProfile.contact || null, userId]
-          )
+          let settingsRes
+          if (nextProfile.address !== undefined || nextProfile.contact !== undefined) {
+            const currentSettings = await client.query(
+              `SELECT alamat_lengkap, telepon
+               FROM keu_masjid.m_pengaturan_website
+               WHERE id = 1
+               LIMIT 1`
+            )
+            const existingRow = currentSettings.rows[0] ?? {}
+            const nextAddress =
+              nextProfile.address !== undefined ? (nextProfile.address || null) : (existingRow.alamat_lengkap ?? null)
+            const nextPhone =
+              nextProfile.contact !== undefined ? (nextProfile.contact || null) : (existingRow.telepon ?? null)
+
+            settingsRes = await client.query(
+              `INSERT INTO keu_masjid.m_pengaturan_website (id, alamat_lengkap, telepon, created_by)
+               VALUES (1, $1, $2, $3)
+               ON CONFLICT (id) DO UPDATE
+               SET alamat_lengkap = EXCLUDED.alamat_lengkap,
+                   telepon = EXCLUDED.telepon,
+                   updated_at = CURRENT_TIMESTAMP,
+                   updated_by = $3
+               RETURNING alamat_lengkap, telepon`,
+              [nextAddress, nextPhone, userId]
+            )
+          } else {
+            settingsRes = await client.query(
+              `SELECT alamat_lengkap, telepon
+               FROM keu_masjid.m_pengaturan_website
+               WHERE id = 1
+               LIMIT 1`
+            )
+          }
 
           return formatProfile(profilRes.rows[0], settingsRes.rows[0])
         })
@@ -162,7 +184,7 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
     async getDonationSettings() {
       const { row, accounts } = await withDatabaseClient(db, async (client) => {
         const settingsRes = await client.query(
-          `SELECT id, qris_path, nomor_whatsapp
+          `SELECT id, qris_path, nomor_whatsapp, telepon
            FROM keu_masjid.m_pengaturan_website
            WHERE id = 1
            LIMIT 1`
@@ -176,6 +198,7 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
 
       const qrisPath = row?.qris_path?.trim() || null
       const whatsappNumber = row?.nomor_whatsapp?.trim() || ''
+      const contactPhone = row?.telepon?.trim() || ''
       const first = accounts[0] ?? { bankName: '', accountNumber: '', accountName: '' }
       const second = accounts[1] ?? { bankName: '', accountNumber: '', accountName: '' }
 
@@ -196,7 +219,8 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
         accountName2: second.accountName,
         bankEnabled: accounts.length > 0,
         whatsappNumber,
-        whatsappEnabled: Boolean(whatsappNumber),
+        contactPhone,
+        whatsappEnabled: Boolean(whatsappNumber || contactPhone),
         messageTemplate:
           'Assalamu’alaikum Takmir Masjid Al-Hidayah, saya ingin mengonfirmasi donasi.\nNama: [Nama donatur];\nNomor WhatsApp: [Nomor WhatsApp];\nTanggal donasi: [Tanggal];\nNominal: [Nominal];\nMetode pembayaran: [Metode pembayaran];\nTerima kasih.',
         donationNote: 'Periksa nama penerima sebelum transfer dan simpan bukti donasi.',
@@ -218,16 +242,23 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
 
           if (bankTable) {
             savedAccounts = await syncDonationBankTable(client, bankTable, targetAccounts, userId)
-            const settingsRes = await client.query(
-              `INSERT INTO keu_masjid.m_pengaturan_website (id, nomor_whatsapp, created_by)
-               VALUES (1, $1, $2)
-               ON CONFLICT (id) DO UPDATE
-               SET nomor_whatsapp = EXCLUDED.nomor_whatsapp,
-                   updated_at = CURRENT_TIMESTAMP,
-                   updated_by = $2
-               RETURNING qris_path, nomor_whatsapp`,
-              [nextSettings.whatsappNumber || null, userId]
-            )
+            const settingsRes = nextSettings.skipWhatsappUpdate
+              ? await client.query(
+                  `SELECT qris_path, nomor_whatsapp, telepon
+                   FROM keu_masjid.m_pengaturan_website
+                   WHERE id = 1
+                   LIMIT 1`
+                )
+              : await client.query(
+                  `INSERT INTO keu_masjid.m_pengaturan_website (id, nomor_whatsapp, created_by)
+                   VALUES (1, $1, $2)
+                   ON CONFLICT (id) DO UPDATE
+                   SET nomor_whatsapp = EXCLUDED.nomor_whatsapp,
+                       updated_at = CURRENT_TIMESTAMP,
+                       updated_by = $2
+                   RETURNING qris_path, nomor_whatsapp, telepon`,
+                  [nextSettings.whatsappNumber || null, userId]
+                )
             const row = settingsRes.rows[0]
             const first = savedAccounts[0] ?? { bankName: '', accountNumber: '', accountName: '' }
             const second = savedAccounts[1] ?? { bankName: '', accountNumber: '', accountName: '' }
@@ -247,6 +278,7 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
               accountNumber2: second.accountNumber,
               accountName2: second.accountName,
               whatsappNumber: row?.nomor_whatsapp || '',
+              contactPhone: row?.telepon?.trim() || '',
             }
           }
 
@@ -267,27 +299,47 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
           }
 
           const firstInput = targetAccounts[0] ?? { bankName: '', accountNumber: '', accountName: '' }
-          const res = await client.query(
-            `INSERT INTO keu_masjid.m_pengaturan_website (
-               id, bank_nama, bank_no_rekening, bank_atas_nama, nomor_whatsapp, created_by
-             )
-             VALUES (1, $1, $2, $3, $4, $5)
-             ON CONFLICT (id) DO UPDATE
-             SET bank_nama = EXCLUDED.bank_nama,
-                 bank_no_rekening = EXCLUDED.bank_no_rekening,
-                 bank_atas_nama = EXCLUDED.bank_atas_nama,
-                 nomor_whatsapp = EXCLUDED.nomor_whatsapp,
-                 updated_at = CURRENT_TIMESTAMP,
-                 updated_by = $5
-             RETURNING qris_path, bank_nama, bank_no_rekening, bank_atas_nama, nomor_whatsapp`,
-            [
-              firstInput.bankName || null,
-              firstInput.accountNumber || null,
-              firstInput.accountName || null,
-              nextSettings.whatsappNumber || null,
-              userId,
-            ]
-          )
+          const res = nextSettings.skipWhatsappUpdate
+            ? await client.query(
+                `INSERT INTO keu_masjid.m_pengaturan_website (
+                   id, bank_nama, bank_no_rekening, bank_atas_nama, created_by
+                 )
+                 VALUES (1, $1, $2, $3, $4)
+                 ON CONFLICT (id) DO UPDATE
+                 SET bank_nama = EXCLUDED.bank_nama,
+                     bank_no_rekening = EXCLUDED.bank_no_rekening,
+                     bank_atas_nama = EXCLUDED.bank_atas_nama,
+                     updated_at = CURRENT_TIMESTAMP,
+                     updated_by = $4
+                 RETURNING qris_path, bank_nama, bank_no_rekening, bank_atas_nama, nomor_whatsapp, telepon`,
+                [
+                  firstInput.bankName || null,
+                  firstInput.accountNumber || null,
+                  firstInput.accountName || null,
+                  userId,
+                ]
+              )
+            : await client.query(
+                `INSERT INTO keu_masjid.m_pengaturan_website (
+                   id, bank_nama, bank_no_rekening, bank_atas_nama, nomor_whatsapp, created_by
+                 )
+                 VALUES (1, $1, $2, $3, $4, $5)
+                 ON CONFLICT (id) DO UPDATE
+                 SET bank_nama = EXCLUDED.bank_nama,
+                     bank_no_rekening = EXCLUDED.bank_no_rekening,
+                     bank_atas_nama = EXCLUDED.bank_atas_nama,
+                     nomor_whatsapp = EXCLUDED.nomor_whatsapp,
+                     updated_at = CURRENT_TIMESTAMP,
+                     updated_by = $5
+                 RETURNING qris_path, bank_nama, bank_no_rekening, bank_atas_nama, nomor_whatsapp, telepon`,
+                [
+                  firstInput.bankName || null,
+                  firstInput.accountNumber || null,
+                  firstInput.accountName || null,
+                  nextSettings.whatsappNumber || null,
+                  userId,
+                ]
+              )
 
           const row = res.rows[0]
           const legacyAccount =
@@ -310,6 +362,7 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
             accountNumber2: '',
             accountName2: '',
             whatsappNumber: row?.nomor_whatsapp || '',
+            contactPhone: row?.telepon?.trim() || '',
           }
         })
       } catch (error) {

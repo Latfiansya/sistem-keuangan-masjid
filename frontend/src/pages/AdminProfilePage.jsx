@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Check, Phone } from 'lucide-react'
+import { Camera, Check } from 'lucide-react'
 import { adminProfilePhotoAccept, getAdminProfile, saveAdminProfile, validateAdminProfile, validateAdminProfileLogo, validateAdminProfilePhoto } from '../services/adminProfileService.js'
 import { removeAdminFile, resolveUploadedImage, uploadAdminFile } from '../services/adminFileService.js'
 import { dataSource } from '../utils/env.js'
 import './AdminProfilePage.css'
 
 export default function AdminProfilePage() {
-  const [values, setValues] = useState({ name: '', tagline: '', description: '', location: '', foundedYear: '', buildingArea: '', buildingAreaNote: '', capacity: '', capacityNote: '', vision: '', managementPeriod: '', address: '', contact: '', photoPath: null })
+  const [values, setValues] = useState({ name: '', tagline: '', description: '', location: '', foundedYear: '', buildingArea: '', buildingAreaNote: '', capacity: '', capacityNote: '', vision: '', managementPeriod: '', photoPath: null })
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [submitError, setSubmitError] = useState('')
@@ -45,8 +45,8 @@ export default function AdminProfilePage() {
   }, [photoPreview])
 
   useEffect(() => {
-    if (saved) feedback.current?.scrollIntoView({ block: 'nearest' })
-  }, [saved])
+    if (saved || submitError) feedback.current?.scrollIntoView({ block: 'nearest' })
+  }, [saved, submitError])
 
   function handlePhotoChange(event) {
     const files = Array.from(event.target.files || [])
@@ -169,7 +169,6 @@ export default function AdminProfilePage() {
     <div className="admin-profile">
       <header className="admin-profile-heading">
         <div><h2>Profil Masjid</h2><p>Kelola informasi profil Masjid Al Hidayah Sorolaten</p></div>
-        <button className="admin-profile-save" type="submit" form="admin-profile-form" disabled={!ready || Boolean(error) || saving}><Check size={16} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
       </header>
       {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !ready ? <p className="admin-dashboard-state" role="status">Memuat profil masjid…</p> : (
         <form id="admin-profile-form" className="admin-panel admin-profile-form" noValidate onSubmit={handleSubmit} aria-label="Formulir profil masjid" aria-describedby={dataSource === 'mock' ? 'admin-profile-note' : undefined} aria-busy={saving}>
@@ -252,18 +251,12 @@ export default function AdminProfilePage() {
               <textarea id="admin-profile-capacityNote" name="capacityNote" rows={2} maxLength={255} value={values.capacityNote ?? ''} disabled={saving} onChange={handleChange} />
             </div>
           </div>
-          <div className="admin-profile-field">
-            <label htmlFor="admin-profile-address">Alamat</label>
-            <textarea id="admin-profile-address" name="address" rows={2} maxLength={500} value={values.address} disabled={saving} onChange={handleChange} autoComplete="street-address" />
-          </div>
-          <div className="admin-profile-field admin-profile-contact">
-            <label htmlFor="admin-profile-contact"><Phone size={16} aria-hidden="true" />Telepon</label>
-            <input id="admin-profile-contact" name="contact" type="tel" autoComplete="tel" maxLength={30} value={values.contact} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.contact)} aria-describedby={`admin-profile-contact-help${errors.contact ? ' admin-profile-contact-error' : ''}`} />
-            {errors.contact && <p id="admin-profile-contact-error" className="admin-profile-error" role="alert">{errors.contact}</p>}
-            <p id="admin-profile-contact-help" className="admin-profile-help">Opsional.{dataSource === 'mock' ? ' Nomor telepon resmi belum tersedia.' : ''}</p>
-          </div>
           {dataSource === 'mock' && <p id="admin-profile-note" className="admin-profile-note">Mode simulasi: perubahan hanya berlaku di halaman ini dan akan hilang saat halaman ditinggalkan atau dimuat ulang. Profil publik tidak berubah.</p>}
-          {submitError && <p className="admin-profile-error" role="alert">{submitError}</p>}
+          <footer className="admin-profile-footer">
+            <p>{dataSource === 'mock' ? 'Simpan untuk menguji validasi profil di sesi lokal.' : 'Simpan seluruh perubahan profil, foto, dan logo masjid.'}</p>
+            <button className="admin-profile-save" type="submit" disabled={saving}><Check size={16} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
+          </footer>
+          {submitError && <p ref={feedback} className="admin-profile-error" role="alert">{submitError}</p>}
           {saved && <p ref={feedback} className="admin-profile-feedback" role="status">{dataSource === 'mock' ? `Simulasi berhasil. Perubahan tersimpan sementara di halaman ini, belum tersimpan permanen ke server.${photoFile || logoFile ? ' Foto/logo baru hanya dipratinjau dan belum tersimpan ke server.' : ''}` : `Perubahan profil masjid berhasil disimpan ke database.${uploadNote}`}</p>}
         </form>
       )}

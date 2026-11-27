@@ -10,6 +10,7 @@ import {
   MAX_DONATION_BANKS,
   normalizeAdminDonationSettings,
   readAdminDonationQris,
+  resolveEffectiveDonationWhatsapp,
   saveAdminDonationSettings,
   validateAdminDonationSettings,
   withUpdatedDonationBankSlots,
@@ -69,8 +70,14 @@ export default function AdminDonationPage() {
 
   useEffect(() => () => { imageRequest.current++ }, [])
 
+  const feedbackRef = useRef(null)
+
+  useEffect(() => {
+    if (message) feedbackRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [message])
+
   function change(name, value) {
-    setValues((previous) => normalizeAdminDonationSettings({ ...previous, [name]: value }))
+    setValues((previous) => normalizeAdminDonationSettings({ ...previous, [name]: value }, { includeWhatsappValidation: false }))
     setErrors((previous) => ({ ...previous, [name]: '' }))
     setMessage('')
   }
@@ -79,7 +86,7 @@ export default function AdminDonationPage() {
     setValues((previous) => {
       const currentSlots = getDonationBankSlots(previous)
       const nextSlots = typeof updater === 'function' ? updater(currentSlots) : updater
-      return normalizeAdminDonationSettings(withUpdatedDonationBankSlots(previous, nextSlots))
+      return normalizeAdminDonationSettings(withUpdatedDonationBankSlots(previous, nextSlots), { includeWhatsappValidation: false })
     })
     setMessage('')
   }
@@ -139,7 +146,7 @@ export default function AdminDonationPage() {
   async function save(event) {
     event.preventDefault()
     if (imageBusy || saving) return
-    const validation = validateAdminDonationSettings(values)
+    const validation = validateAdminDonationSettings(values, { includeWhatsapp: false })
     setErrors(validation)
     if (Object.keys(validation).length) {
       const firstKey = Object.keys(validation)[0]
@@ -147,7 +154,7 @@ export default function AdminDonationPage() {
       setMessage('Periksa kembali kolom yang ditandai. Pastikan setiap rekening yang diisi memiliki 3 kolom lengkap dan maksimal 4 rekening.')
       return
     }
-    const normalized = normalizeAdminDonationSettings({ ...values })
+    const normalized = normalizeAdminDonationSettings({ ...values }, { includeWhatsappValidation: false })
     if (dataSource === 'mock') {
       setDonationDraft(normalized)
       setMessage('Draf tersimpan sementara dalam sesi admin. Belum tersimpan ke server dan belum dipublikasikan. Refresh akan menghapus draf ini.')
@@ -191,8 +198,9 @@ export default function AdminDonationPage() {
       : 'Perubahan yang belum disimpan dibatalkan. Form kembali ke data tersimpan terakhir.')
   }
 
-  const readiness = values ? getAdminDonationReadiness(values) : null
-  const validation = values ? validateAdminDonationSettings(values) : {}
+  const readiness = values ? getAdminDonationReadiness(values, { includeWhatsappValidation: false }) : null
+  const validation = values ? validateAdminDonationSettings(values, { includeWhatsapp: false }) : {}
+  const activeWhatsappNumber = values ? resolveEffectiveDonationWhatsapp(values) : ''
   const bankSlots = values ? getDonationBankSlots(values) : []
   const bankSlotsFull = bankSlots.length >= MAX_DONATION_BANKS
   function field(name, label, placeholder, help, maxLength, multiline = false, inputMode) {
@@ -287,14 +295,14 @@ export default function AdminDonationPage() {
             <VisibilityToggle id="admin-donation-bankEnabled" title="Tampilkan transfer bank kepada user" description={readiness.bank.hasPartialSlot ? `Lengkapi ketiga kolom Rekening ${readiness.bank.partialSlotNumbers.join(', ')} atau hapus slot tersebut sebelum metode ini dapat ditampilkan.` : readiness.bank.complete ? `${readiness.bank.accountCount} rekening lengkap dan siap ditampilkan.` : 'Lengkapi ketiga kolom Rekening 1 sebelum metode ini dapat ditampilkan. Anda dapat menambah hingga 4 rekening.'} method={readiness.bank} checked={values.bankEnabled} onChange={(value) => change('bankEnabled', value)} />
           </div></section>
           <section className="admin-panel admin-donation-card admin-donation-notes" aria-labelledby="admin-donation-notes-title"><h3 id="admin-donation-notes-title">Catatan infaq</h3><p>Pesan pengingat yang ditampilkan bersama metode infaq.</p>{field('donationNote', 'Catatan infaq', 'Contoh: Periksa nama penerima sebelum transfer dan simpan bukti infaq.', '', 1000, true)}</section>
-          <section className="admin-panel admin-donation-card" aria-labelledby="admin-donation-whatsapp-title"><header><span className="admin-donation-icon"><MessageCircle size={20} aria-hidden="true" /></span><div><h3 id="admin-donation-whatsapp-title">Konfirmasi Infaq (WhatsApp)</h3><p>Tambahkan nomor WhatsApp Takmir dan template pesan untuk konfirmasi manual.</p></div><StatusBadge complete={readiness.whatsapp.complete} /></header><div className="admin-donation-card-body admin-donation-whatsapp-fields">{field('whatsappNumber', 'Nomor WhatsApp Takmir', '628xxxxxxxxxx', 'Gunakan format internasional tanpa +, spasi atau tanda baca. Nomor ini khusus konfirmasi infaq.', 15, false, 'numeric')}{field('messageTemplate', 'Template pesan konfirmasi', '', 'Placeholder seperti [Nama pemberi infaq], [Nomor WhatsApp], [Tanggal], [Nominal] dan [Metode pembayaran] dapat diubah. Tidak ada pesan yang dikirim dari pratinjau.', 2000, true)}<VisibilityToggle id="admin-donation-whatsappEnabled" title="Tampilkan konfirmasi WhatsApp kepada user" description="Isi nomor internasional yang valid dan template pesan untuk mengaktifkan konfirmasi pada pratinjau." method={readiness.whatsapp} checked={values.whatsappEnabled} onChange={(value) => change('whatsappEnabled', value)} /></div></section>
+          <section className="admin-panel admin-donation-card" aria-labelledby="admin-donation-whatsapp-title"><header><span className="admin-donation-icon"><MessageCircle size={20} aria-hidden="true" /></span><div><h3 id="admin-donation-whatsapp-title">Konfirmasi Infaq (WhatsApp)</h3><p>Nomor WhatsApp konfirmasi mengikuti Nomor Telepon pada menu Kontak &amp; Pengaturan.</p></div><StatusBadge complete={readiness.whatsapp.complete} /></header><div className="admin-donation-card-body admin-donation-whatsapp-fields"><div className="admin-donation-whatsapp-source"><Info size={16} aria-hidden="true" /><div><strong>Nomor Telepon / WhatsApp Rujukan</strong><p>{activeWhatsappNumber ? <>Nomor aktif saat ini: <strong>{activeWhatsappNumber}</strong>. Ubah di <Link to="/admin/kontak-pengaturan">Kontak &amp; Pengaturan</Link>.</> : <>Belum ada Nomor Telepon aktif. Atur terlebih dahulu di <Link to="/admin/kontak-pengaturan">Kontak &amp; Pengaturan</Link>.</>}</p></div></div>{field('messageTemplate', 'Template pesan konfirmasi', '', 'Placeholder seperti [Nama pemberi infaq], [Nomor WhatsApp], [Tanggal], [Nominal] dan [Metode pembayaran] dapat diubah. Tidak ada pesan yang dikirim dari pratinjau.', 2000, true)}<VisibilityToggle id="admin-donation-whatsappEnabled" title="Tampilkan konfirmasi WhatsApp kepada user" description="Lengkapi Nomor Telepon di Kontak &amp; Pengaturan dan template pesan untuk mengaktifkan konfirmasi pada pratinjau." method={readiness.whatsapp} checked={values.whatsappEnabled} onChange={(value) => change('whatsappEnabled', value)} /></div></section>
         </div><aside className="admin-donation-sidebar">
-          <section className="admin-panel admin-donation-card admin-donation-preview" aria-labelledby="admin-donation-preview-title"><header><Monitor size={19} aria-hidden="true" /><h3 id="admin-donation-preview-title">Pratinjau tampilan user</h3></header><div className="admin-donation-card-body"><p className="admin-donation-help">Tampilan bagian Infaq di halaman Kontak, sesuai pengaturan saat ini.</p><div className="admin-donation-mini-site"><header><strong>MASJID AL-HIDAYAH</strong><span>Kontak</span></header><div><h4>Infaq</h4>{!readiness.qris.enabled && !readiness.bank.enabled && <div className="admin-donation-empty"><HandHeart size={22} aria-hidden="true" /><strong>Metode infaq belum tersedia</strong><p>Informasi infaq sedang disiapkan. Silakan hubungi pengurus takmir untuk informasi lebih lanjut.</p></div>}{readiness.qris.enabled && <section className="admin-donation-preview-qris"><h5>Pindai QRIS</h5><img ref={userQrisImage} alt="Pratinjau QRIS yang ditampilkan kepada pengunjung" /></section>}{readiness.bank.enabled && <section className="admin-donation-preview-bank"><h5>Transfer Bank</h5>{readiness.bank.accounts.length === 2 ? <div className="admin-donation-preview-bank-list"><dl>{[['Nama Bank', readiness.bank.accounts[0].name], ['Nomor Rekening', readiness.bank.accounts[0].number], ['Atas Nama', readiness.bank.accounts[0].recipient]].map(([label, value]) => <div key={`b1-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><span className="admin-donation-preview-bank-divider" aria-hidden="true" /><dl>{[['Nama Bank', readiness.bank.accounts[1].name], ['Nomor Rekening', readiness.bank.accounts[1].number], ['Atas Nama', readiness.bank.accounts[1].recipient]].map(([label, value]) => <div key={`b2-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div> : readiness.bank.accounts.length > 2 ? <div className="admin-donation-preview-bank-grid">{readiness.bank.accounts.map((acc, index) => <dl className="admin-donation-preview-bank-card" key={`prev-bank-${index + 1}`}>{[['Nama Bank', acc.name], ['Nomor Rekening', acc.number], ['Atas Nama', acc.recipient]].map(([label, value]) => <div key={`b${index + 1}-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>)}</div> : <dl>{[['Nama Bank', readiness.bank.accounts[0].name], ['Nomor Rekening', readiness.bank.accounts[0].number], ['Atas Nama', readiness.bank.accounts[0].recipient]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}</section>}{readiness.whatsapp.enabled && <section className="admin-donation-preview-whatsapp"><button type="button" disabled title="Pratinjau saja; tidak membuka atau mengirim pesan WhatsApp"><MessageCircle size={16} aria-hidden="true" />Konfirmasi via WhatsApp</button><small>{values.whatsappNumber.trim()} · pratinjau tautan WhatsApp</small><p className="admin-donation-preview-template">{values.messageTemplate}</p></section>}{values.donationNote?.trim() && <p className="admin-donation-preview-note"><Info size={14} aria-hidden="true" />{values.donationNote}</p>}</div></div><p className="admin-donation-help">• Pratinjau tampilan halaman Kontak saat ini.</p></div></section>
+          <section className="admin-panel admin-donation-card admin-donation-preview" aria-labelledby="admin-donation-preview-title"><header><Monitor size={19} aria-hidden="true" /><h3 id="admin-donation-preview-title">Pratinjau tampilan user</h3></header><div className="admin-donation-card-body"><p className="admin-donation-help">Tampilan bagian Infaq di halaman Kontak, sesuai pengaturan saat ini.</p><div className="admin-donation-mini-site"><header><strong>MASJID AL-HIDAYAH</strong><span>Kontak</span></header><div><h4>Infaq</h4>{!readiness.qris.enabled && !readiness.bank.enabled && <div className="admin-donation-empty"><HandHeart size={22} aria-hidden="true" /><strong>Metode infaq belum tersedia</strong><p>Informasi infaq sedang disiapkan. Silakan hubungi pengurus takmir untuk informasi lebih lanjut.</p></div>}{readiness.qris.enabled && <section className="admin-donation-preview-qris"><h5>Pindai QRIS</h5><img ref={userQrisImage} alt="Pratinjau QRIS yang ditampilkan kepada pengunjung" /></section>}{readiness.bank.enabled && <section className="admin-donation-preview-bank"><h5>Transfer Bank</h5>{readiness.bank.accounts.length === 2 ? <div className="admin-donation-preview-bank-list"><dl>{[['Nama Bank', readiness.bank.accounts[0].name], ['Nomor Rekening', readiness.bank.accounts[0].number], ['Atas Nama', readiness.bank.accounts[0].recipient]].map(([label, value]) => <div key={`b1-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><span className="admin-donation-preview-bank-divider" aria-hidden="true" /><dl>{[['Nama Bank', readiness.bank.accounts[1].name], ['Nomor Rekening', readiness.bank.accounts[1].number], ['Atas Nama', readiness.bank.accounts[1].recipient]].map(([label, value]) => <div key={`b2-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div> : readiness.bank.accounts.length > 2 ? <div className="admin-donation-preview-bank-grid">{readiness.bank.accounts.map((acc, index) => <dl className="admin-donation-preview-bank-card" key={`prev-bank-${index + 1}`}>{[['Nama Bank', acc.name], ['Nomor Rekening', acc.number], ['Atas Nama', acc.recipient]].map(([label, value]) => <div key={`b${index + 1}-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>)}</div> : <dl>{[['Nama Bank', readiness.bank.accounts[0].name], ['Nomor Rekening', readiness.bank.accounts[0].number], ['Atas Nama', readiness.bank.accounts[0].recipient]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}</section>}{readiness.whatsapp.enabled && <section className="admin-donation-preview-whatsapp"><button type="button" disabled title="Pratinjau saja; tidak membuka atau mengirim pesan WhatsApp"><MessageCircle size={16} aria-hidden="true" />Konfirmasi via WhatsApp</button><small>{activeWhatsappNumber} · pratinjau tautan WhatsApp</small><p className="admin-donation-preview-template">{values.messageTemplate}</p></section>}{values.donationNote?.trim() && <p className="admin-donation-preview-note"><Info size={14} aria-hidden="true" />{values.donationNote}</p>}</div></div><p className="admin-donation-help">• Pratinjau tampilan halaman Kontak saat ini.</p></div></section>
           <section className="admin-panel admin-donation-readiness" aria-labelledby="admin-donation-readiness-title" aria-live="polite"><header><h3 id="admin-donation-readiness-title">Kesiapan metode infaq</h3><strong>{readiness.paymentReadyCount} dari 2 siap</strong></header>{[['qris', 'Pindai QRIS'], ['bank', 'Transfer Bank'], ['whatsapp', 'Konfirmasi WhatsApp']].map(([key, label]) => { const method = readiness[key]; const Icon = method.enabled ? Eye : EyeOff; return <div key={key} data-donation-method={key}><h4><Icon size={15} aria-hidden="true" />{label}<span>{method.enabled ? 'Aktif' : 'Disembunyikan'}</span></h4><p>{method.reason}</p></div> })}</section>
           <aside className="admin-donation-safety"><ShieldCheck size={19} aria-hidden="true" /><div><strong>Pastikan tujuan infaq benar</strong><p>Gunakan QRIS dan rekening resmi masjid. Periksa kembali nama penerima sebelum menampilkan metode kepada user.</p></div></aside>
         </aside></div>
         <footer className="admin-panel admin-donation-footer"><div><strong>{dataSource === 'mock' ? 'Simpan pengaturan sebagai draf' : 'Simpan pengaturan infaq'}</strong><p id="admin-donation-draft-note">{dataSource === 'mock' ? 'Simulasi sesi admin, belum tersimpan ke server atau dipublikasikan. Metode yang belum lengkap tetap boleh disimpan sebagai draf.' : 'Simpan perubahan metode dan informasi infaq.'}</p></div><div><button type="button" onClick={cancel} disabled={saving}>Batal</button><button type="submit" className="admin-donation-primary" disabled={imageBusy || saving}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button></div></footer>
-        {message && <p className={Object.keys(errors).some((key) => errors[key]) ? 'admin-donation-feedback admin-donation-feedback--error' : 'admin-donation-feedback'} role="status"><CircleAlert size={17} aria-hidden="true" />{message}</p>}
+        {message && <p ref={feedbackRef} className={Object.keys(errors).some((key) => errors[key]) ? 'admin-donation-feedback admin-donation-feedback--error' : 'admin-donation-feedback'} role="status"><CircleAlert size={17} aria-hidden="true" />{message}</p>}
       </form>
     </>}
   </div>

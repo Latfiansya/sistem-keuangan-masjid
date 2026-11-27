@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import AdminRupiahInput from './AdminRupiahInput.jsx'
+import CustomDatePicker from './CustomDatePicker.jsx'
+import CustomSelect from './CustomSelect.jsx'
 import { validateReceiptCategory } from '../services/adminReceiptService.js'
 import { emptyReceipt, getLocalReceiptDate, receiptDateFromIso, receiptDateToIso, receiptMethods, receiptTextLimits, validateReceipt } from '../utils/adminReceipt.js'
 
@@ -50,7 +52,10 @@ export default function AdminReceiptForm({ receipt, mode = 'create', categories 
     const validation = { ...validateReceipt(values), ...(apiMode ? validateReceiptCategory(values, categories) : {}) }
     setErrors(validation)
     const firstInvalid = Object.keys(validation)[0]
-    if (firstInvalid) { event.currentTarget.elements.namedItem(firstInvalid)?.focus(); return }
+    if (firstInvalid) {
+      dialogRef.current.querySelector(`[data-field-focus="${firstInvalid}"], [name="${firstInvalid}"]:not([type="hidden"])`)?.focus()
+      return
+    }
     setSubmitting(true)
     try {
       await onSave({ ...values, payer: values.payer.trim(), purpose: values.purpose.trim(), amount: String(Number(values.amount)) })
@@ -63,7 +68,7 @@ export default function AdminReceiptForm({ receipt, mode = 'create', categories 
 
   function handleKeyDown(event) {
     if (event.key !== 'Tab') return
-    const controls = [...dialogRef.current.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')]
+    const controls = [...dialogRef.current.querySelectorAll('button:not(:disabled), input:not([type="hidden"]):not(:disabled)')]
     const boundary = event.shiftKey ? controls[0] : controls.at(-1)
     if (document.activeElement === boundary) {
       event.preventDefault()
@@ -84,9 +89,66 @@ export default function AdminReceiptForm({ receipt, mode = 'create', categories 
       {field('payer', 'Telah terima dari', 'Contoh: H. Ahmad Fauzi', receiptTextLimits.payer)}
       <div className="admin-receipt-field"><label htmlFor="admin-receipt-amount">Nominal<span aria-hidden="true">*</span></label><AdminRupiahInput id="admin-receipt-amount" name="amount" required value={values.amount} disabled={submitting} onChange={handleChange} aria-invalid={Boolean(errors.amount)} aria-describedby={describedBy('amount')} />{error('amount')}</div>
       {field('purpose', 'Untuk Pembayaran', 'Contoh: Infaq pembangunan masjid', receiptTextLimits.purpose)}
-      <div className="admin-receipt-field"><label htmlFor="admin-receipt-method">Metode Pembayaran<span aria-hidden="true">*</span></label><select id="admin-receipt-method" name="method" required value={values.method} disabled={submitting} onChange={handleChange} aria-invalid={Boolean(errors.method)} aria-describedby={describedBy('method')}><option value="">Pilih Metode Pembayaran</option>{receiptMethods.map((method) => <option key={method}>{method}</option>)}</select>{error('method')}</div>
-      {apiMode && <div className="admin-receipt-field"><label htmlFor="admin-receipt-categoryId">Masuk ke Kategori Dana<span aria-hidden="true">*</span></label><select id="admin-receipt-categoryId" name="categoryId" required value={values.categoryId || ''} disabled={submitting} onChange={handleChange} aria-invalid={Boolean(errors.categoryId)} aria-describedby={describedBy('categoryId')}><option value="">Pilih Kategori Dana</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}</select>{error('categoryId')}</div>}
-      <div className="admin-receipt-field"><label htmlFor="admin-receipt-date">Tanggal<span aria-hidden="true">*</span></label><input id="admin-receipt-date" name="date" type="date" required value={receiptDateToIso(values.date)} disabled={submitting} onChange={handleChange} aria-invalid={Boolean(errors.date)} aria-describedby={describedBy('date')} />{error('date')}</div>
+      <div className="admin-receipt-field">
+        <label htmlFor="admin-receipt-method">Metode Pembayaran<span aria-hidden="true">*</span></label>
+        <CustomSelect
+          id="admin-receipt-method"
+          name="method"
+          required
+          value={values.method}
+          placeholder="Pilih Metode Pembayaran"
+          disabled={submitting}
+          ariaLabel="Metode Pembayaran"
+          ariaInvalid={Boolean(errors.method)}
+          ariaDescribedBy={describedBy('method')}
+          options={receiptMethods.map((method) => ({ value: method, label: method }))}
+          onChange={(nextMethod) => {
+            setValues((previous) => ({ ...previous, method: nextMethod }))
+            setErrors((previous) => ({ ...previous, method: '', form: '' }))
+          }}
+        />
+        {error('method')}
+      </div>
+      {apiMode && (
+        <div className="admin-receipt-field">
+          <label htmlFor="admin-receipt-categoryId">Masuk ke Kategori Dana<span aria-hidden="true">*</span></label>
+          <CustomSelect
+            id="admin-receipt-categoryId"
+            name="categoryId"
+            required
+            value={values.categoryId || ''}
+            placeholder="Pilih Kategori Dana"
+            disabled={submitting}
+            ariaLabel="Masuk ke Kategori Dana"
+            ariaInvalid={Boolean(errors.categoryId)}
+            ariaDescribedBy={describedBy('categoryId')}
+            options={categories.map((category) => ({ value: category.id, label: category.label }))}
+            onChange={(nextCategory) => {
+              setValues((previous) => ({ ...previous, categoryId: nextCategory }))
+              setErrors((previous) => ({ ...previous, categoryId: '', form: '' }))
+            }}
+          />
+          {error('categoryId')}
+        </div>
+      )}
+      <div className="admin-receipt-field">
+        <label htmlFor="admin-receipt-date">Tanggal<span aria-hidden="true">*</span></label>
+        <CustomDatePicker
+          id="admin-receipt-date"
+          name="date"
+          required
+          value={receiptDateToIso(values.date)}
+          disabled={submitting}
+          ariaLabel="Tanggal kwitansi"
+          ariaInvalid={Boolean(errors.date)}
+          ariaDescribedBy={describedBy('date')}
+          onChange={(nextIso) => {
+            setValues((previous) => ({ ...previous, date: receiptDateFromIso(nextIso) }))
+            setErrors((previous) => ({ ...previous, date: '', form: '' }))
+          }}
+        />
+        {error('date')}
+      </div>
       <p id="admin-receipt-form-note" className="admin-receipt-note">{editing ? 'Perubahan nominal, tanggal, dan kategori dana ikut memperbarui transaksi pemasukannya. Nomor kwitansi tidak berubah.' : apiMode ? 'Simpan akan mencatat pemasukan pada kategori dana terpilih sekaligus menerbitkan kwitansi bernomor. Nominal dan tanggal mengikuti transaksi tersebut.' : 'Simpan hanya memperbarui pratinjau lokal. Draft belum tersimpan ke server dan akan hilang saat halaman dimuat ulang atau ditinggalkan.'}</p>
       {error('form')}
       <footer><button type="button" disabled={submitting} onClick={onClose}>Batal</button><button type="submit" className="admin-receipt-confirm" disabled={submitting}>{submitting ? 'Menyimpan…' : editing ? 'Simpan Perubahan' : 'Simpan Kwitansi'}</button></footer>

@@ -141,6 +141,11 @@ export default function AdminProfileContentPage() {
   const [feedback, setFeedback] = useState('')
   const [dialog, setDialog] = useState(null)
   const returnFocusRef = useRef(null)
+  const feedbackRef = useRef(null)
+
+  useEffect(() => {
+    if (feedback) feedbackRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [feedback])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -169,7 +174,7 @@ export default function AdminProfileContentPage() {
       <header className="admin-content-heading">
         <div><h2>Konten Profil</h2><p>Kelola misi, program, sejarah, dan pengurus yang tampil di website</p></div>
       </header>
-      {feedback && <p className="admin-crud-feedback" role="status">{feedback}</p>}
+      {feedback && <p ref={feedbackRef} className="admin-crud-feedback" role="status">{feedback}</p>}
       {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !content ? <p className="admin-dashboard-state" role="status">Memuat konten profil…</p> : (
         <>
           {profileContentSections.map((section) => {

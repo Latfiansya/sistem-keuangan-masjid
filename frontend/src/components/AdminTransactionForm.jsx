@@ -47,7 +47,8 @@ export default function AdminTransactionForm({ type, categories, onSave, onClose
     const validation = validateAdminTransaction(values, categories, type)
     setErrors(validation)
     if (Object.keys(validation).length) {
-      event.currentTarget.elements.namedItem(Object.keys(validation)[0])?.focus()
+      const firstInvalid = Object.keys(validation)[0]
+      dialogRef.current.querySelector(`[data-field-focus="${firstInvalid}"], [name="${firstInvalid}"]:not([type="hidden"])`)?.focus()
       return
     }
     setSubmitting(true)
@@ -62,7 +63,7 @@ export default function AdminTransactionForm({ type, categories, onSave, onClose
 
   function trapFocus(event) {
     if (event.key !== 'Tab') return
-    const controls = [...dialogRef.current.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')]
+    const controls = [...dialogRef.current.querySelectorAll('button:not(:disabled), input:not([type="hidden"]):not(:disabled), textarea:not(:disabled)')]
     if (document.activeElement === (event.shiftKey ? controls[0] : controls.at(-1))) {
       event.preventDefault()
       ;(event.shiftKey ? controls.at(-1) : controls[0]).focus()

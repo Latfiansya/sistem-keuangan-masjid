@@ -35,6 +35,8 @@
 .admin-profile-note { margin: 0; }
 .admin-profile-error { color: #b81c30; }
 .admin-profile-feedback { margin: 0; padding: 12px 16px; border: 1px solid #a8d8ba; border-radius: 12px; color: #08612b; background: #f0fbf3; font-size: 14px; }
+.admin-profile-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 4px; padding-top: 16px; border-top: 1px solid #e8eef5; }
+.admin-profile-footer p { margin: 0; color: #61748e; font-size: 12px; line-height: 1.5; }
 @media (max-width: 1023px) {
   .admin-profile-save { min-height: 44px; }
   .admin-profile-photo-cancel { min-height: 44px; }
@@ -46,6 +48,7 @@
   .admin-profile { gap: 20px; }
   .admin-profile-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
   .admin-profile-heading h2 { font-size: 28px; }
+  .admin-profile-footer { align-items: stretch; flex-direction: column; }
   .admin-profile-save { width: 100%; }
   .admin-profile-form { padding: 20px; }
   .admin-profile-field textarea { min-height: 132px; }
