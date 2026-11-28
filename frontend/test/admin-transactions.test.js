@@ -126,3 +126,70 @@ test('detail/edit URL langsung merender transaksi sebenarnya; pengeluaran tanpa 
   assert.doesNotMatch(render('admin-trx-02', true), /Tampilkan nama pemberi infaq/)
   assert.match(render('unknown'), /Transaksi tidak ditemukan.*Kembali ke Laporan/)
 })
+
+test('opsi Buat kwitansi tampil pada Tambah Pemasukan & Tambah Pengeluaran manual dan mengirim flag API', async () => {
+  const { default: AdminTransactionFields } = await server.ssrLoadModule('/src/components/AdminTransactionFields.jsx')
+  const categories = [{ id: 'mosque', label: 'Kas Masjid' }]
+
+  const incomeFields = renderToStaticMarkup(h(AdminTransactionFields, {
+    values: { ...values, createReceipt: true, receiptPaymentMethod: 'Transfer Bank' },
+    errors: {},
+    categories,
+    type: 'income',
+    change: () => {},
+    allowCreateReceipt: true,
+  }))
+  assert.match(incomeFields, /Buat kwitansi/)
+  assert.match(incomeFields, /Metode Pembayaran/)
+  assert.match(incomeFields, /Hamba Allah/)
+
+  const expenseFields = renderToStaticMarkup(h(AdminTransactionFields, {
+    values: { ...values, createReceipt: true, receiptPaymentMethod: 'QRIS' },
+    errors: {},
+    categories,
+    type: 'expense',
+    change: () => {},
+    allowCreateReceipt: true,
+  }))
+  assert.match(expenseFields, /Buat kwitansi/)
+  assert.match(expenseFields, /Metode Pembayaran/)
+  assert.match(expenseFields, /Penerima/)
+
+  const editIncomeFields = renderToStaticMarkup(h(AdminTransactionFields, {
+    values: { ...values, createReceipt: false },
+    errors: {},
+    categories,
+    type: 'income',
+    change: () => {},
+  }))
+  assert.doesNotMatch(editIncomeFields, /Buat kwitansi/)
+
+  const apiServer = await createServer({
+    root: fileURLToPath(new URL('../', import.meta.url)),
+    server: { middlewareMode: true, ws: false, hmr: false },
+    appType: 'custom',
+    define: { 'import.meta.env.VITE_DATA_SOURCE': '"api"' },
+  })
+  const originalFetch = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, init) => {
+    const parsed = JSON.parse(init.body)
+    calls.push({ url, body: parsed })
+    return new Response(JSON.stringify({ success: true, data: { id: '77', type: parsed.type, receipt: { id: '88', number: '4', type: parsed.type === 'expense' ? 'pengeluaran' : 'pemasukan' } } }), { status: 201 })
+  }
+  try {
+    const apiService = await apiServer.ssrLoadModule('/src/services/adminTransactionService.js')
+    const createdIncome = await apiService.createApiAdminTransaction({ ...values, createReceipt: true, receiptPaymentMethod: 'Transfer Bank' }, 'income')
+    assert.equal(createdIncome.receipt.number, '4')
+    assert.equal(calls[0].body.createReceipt, true)
+    assert.equal(calls[0].body.receiptPaymentMethod, 'Transfer')
+
+    const createdExpense = await apiService.createApiAdminTransaction({ ...values, createReceipt: true, receiptPaymentMethod: 'QRIS' }, 'expense')
+    assert.equal(createdExpense.receipt.type, 'pengeluaran')
+    assert.equal(calls[1].body.createReceipt, true)
+    assert.equal(calls[1].body.receiptPaymentMethod, 'QRIS')
+  } finally {
+    globalThis.fetch = originalFetch
+    await apiServer.close()
+  }
+})

@@ -107,10 +107,6 @@
 .admin-donation-readiness h4 svg { color: #758296; }
 .admin-donation-readiness h4 span { margin-left: auto; color: #758296; font-size: 10px; font-weight: 400; }
 .admin-donation-readiness p { margin: 0; color: #758296; font-size: 11px; line-height: 1.6; }
-.admin-donation-safety { display: flex; align-items: flex-start; gap: 10px; padding: 16px; border-radius: 14px; color: #007500; background: #f0f8ef; }
-.admin-donation-safety svg { flex-shrink: 0; }
-.admin-donation-safety strong { font-size: 12px; }
-.admin-donation-safety p { margin: 6px 0 0; color: #758296; font-size: 11px; line-height: 1.6; }
 .admin-donation-footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 20px; border: 1px solid #e1e9f4; border-radius: 14px; }
 .admin-donation-footer strong { font-size: 13px; }
 .admin-donation-footer p { margin: 4px 0 0; color: #758296; font-size: 11px; line-height: 1.6; }

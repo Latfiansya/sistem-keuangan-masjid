@@ -6,10 +6,13 @@ import { dataSource } from '../utils/env.js'
 import './AdminProfilePage.css'
 
 export default function AdminProfilePage() {
-  const [values, setValues] = useState({ name: '', tagline: '', description: '', location: '', foundedYear: '', buildingArea: '', buildingAreaNote: '', capacity: '', capacityNote: '', vision: '', managementPeriod: '', photoPath: null })
+  const emptyProfile = { name: '', tagline: '', description: '', location: '', foundedYear: '', buildingArea: '', buildingAreaNote: '', capacity: '', capacityNote: '', vision: '', managementPeriod: '', photoPath: null }
+  const [values, setValues] = useState(emptyProfile)
+  const [initialValues, setInitialValues] = useState(emptyProfile)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [submitError, setSubmitError] = useState('')
+  const [cancelMessage, setCancelMessage] = useState('')
   const [errors, setErrors] = useState({})
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -32,7 +35,11 @@ export default function AdminProfilePage() {
     getAdminProfile({ signal: controller.signal })
       .then((profile) => {
         if (!controller.signal.aborted) {
-          setValues((previous) => ({ ...previous, ...profile }))
+          setValues((previous) => {
+            const merged = { ...previous, ...profile }
+            setInitialValues(merged)
+            return merged
+          })
           setReady(true)
         }
       })
@@ -45,8 +52,8 @@ export default function AdminProfilePage() {
   }, [photoPreview])
 
   useEffect(() => {
-    if (saved || submitError) feedback.current?.scrollIntoView({ block: 'nearest' })
-  }, [saved, submitError])
+    if (saved || submitError || cancelMessage) feedback.current?.scrollIntoView({ block: 'nearest' })
+  }, [saved, submitError, cancelMessage])
 
   function handlePhotoChange(event) {
     const files = Array.from(event.target.files || [])
@@ -123,6 +130,21 @@ export default function AdminProfilePage() {
     setErrors((previous) => ({ ...previous, [name]: '' }))
     setSaved(false)
     setSubmitError('')
+    setCancelMessage('')
+  }
+
+  function handleCancel() {
+    setValues({ ...initialValues })
+    setErrors({})
+    setPhoto(null)
+    setPhotoError('')
+    setPhotoReset(false)
+    setLogo(null)
+    setLogoError('')
+    setLogoReset(false)
+    setSaved(false)
+    setSubmitError('')
+    setCancelMessage('Perubahan yang belum disimpan dibatalkan. Form kembali ke data tersimpan terakhir.')
   }
 
   async function handleSubmit(event) {
@@ -132,11 +154,13 @@ export default function AdminProfilePage() {
     setErrors(validation)
     setSaved(false)
     setSubmitError('')
+    setCancelMessage('')
     if (Object.keys(validation).length) {
       event.currentTarget.elements.namedItem(Object.keys(validation)[0]).focus()
       return
     }
     if (dataSource === 'mock') {
+      setInitialValues({ ...values })
       setSaved(true)
       return
     }
@@ -149,7 +173,11 @@ export default function AdminProfilePage() {
       setPhotoReset(false)
       setLogoReset(false)
       const updated = await saveAdminProfile(values)
-      setValues((previous) => ({ ...previous, ...updated }))
+      setValues((previous) => {
+        const merged = { ...previous, ...changes, ...updated }
+        setInitialValues(merged)
+        return merged
+      })
       setUploadNote(notes.length ? ` Berkas: ${notes.join(', ')}.` : '')
       setSaved(true)
     } catch (cause) {
@@ -252,11 +280,18 @@ export default function AdminProfilePage() {
             </div>
           </div>
           {dataSource === 'mock' && <p id="admin-profile-note" className="admin-profile-note">Mode simulasi: perubahan hanya berlaku di halaman ini dan akan hilang saat halaman ditinggalkan atau dimuat ulang. Profil publik tidak berubah.</p>}
-          <footer className="admin-profile-footer">
-            <p>{dataSource === 'mock' ? 'Simpan untuk menguji validasi profil di sesi lokal.' : 'Simpan seluruh perubahan profil, foto, dan logo masjid.'}</p>
-            <button className="admin-profile-save" type="submit" disabled={saving}><Check size={16} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
+          <footer className="admin-content-footer">
+            <div>
+              <strong>{dataSource === 'mock' ? 'Simpan profil (simulasi)' : 'Simpan profil masjid'}</strong>
+              <p>{dataSource === 'mock' ? 'Simpan untuk menguji validasi profil di sesi lokal.' : 'Simpan seluruh perubahan profil, foto, dan logo masjid.'}</p>
+            </div>
+            <div className="admin-content-footer-actions">
+              <button type="button" className="admin-content-footer-cancel" onClick={handleCancel} disabled={saving}>Batal</button>
+              <button className="admin-content-footer-save" type="submit" disabled={saving}><Check size={15} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
+            </div>
           </footer>
           {submitError && <p ref={feedback} className="admin-profile-error" role="alert">{submitError}</p>}
+          {cancelMessage && <p ref={feedback} className="admin-profile-feedback" role="status">{cancelMessage}</p>}
           {saved && <p ref={feedback} className="admin-profile-feedback" role="status">{dataSource === 'mock' ? `Simulasi berhasil. Perubahan tersimpan sementara di halaman ini, belum tersimpan permanen ke server.${photoFile || logoFile ? ' Foto/logo baru hanya dipratinjau dan belum tersimpan ke server.' : ''}` : `Perubahan profil masjid berhasil disimpan ke database.${uploadNote}`}</p>}
         </form>
       )}

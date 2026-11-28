@@ -1,9 +1,9 @@
 import { defaultReceiptRepository } from '../repositories/receiptRepository.js'
-import { resolveCategoryDbId } from '../utils/financeMapping.js'
 import { createHttpError } from '../utils/httpError.js'
 import { hasControlChars, parseIsoCalendarDate, parseTransactionAmount } from './adminFinanceService.js'
 
-// Nilai metode mengikuti check constraint ck_t_kwitansi_metode (maks 10 karakter).
+// Nilai jenis dan metode mengikuti check constraint ck_t_kwitansi_jenis & ck_t_kwitansi_metode.
+export const RECEIPT_TYPES = ['pemasukan', 'pengeluaran']
 export const RECEIPT_METHODS = ['Tunai', 'Transfer', 'QRIS']
 
 function badRequest(message) {
@@ -20,22 +20,27 @@ function validateText(value, label, max) {
 
 function validateReceiptPayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw badRequest('Payload kwitansi tidak valid.')
-  if (!resolveCategoryDbId(payload.categoryId)) throw badRequest('Pilih kategori dana untuk pemasukan ini.')
+  const rawType = payload.type ?? payload.jenis ?? 'pemasukan'
+  if (typeof rawType !== 'string' || !RECEIPT_TYPES.includes(rawType)) {
+    throw badRequest('Jenis kwitansi harus pemasukan atau pengeluaran.')
+  }
   if (!RECEIPT_METHODS.includes(payload.method)) throw badRequest('Metode pembayaran harus Tunai, Transfer, atau QRIS.')
   if (parseIsoCalendarDate(payload.date) === null) throw badRequest('Tanggal kwitansi harus berupa tanggal kalender yang valid (YYYY-MM-DD).')
   const amount = parseTransactionAmount(payload.amount)
   if (amount === null) throw badRequest('Nominal harus berupa bilangan bulat Rupiah lebih dari 0.')
+  const payerLabel = rawType === 'pengeluaran' ? 'Nama penerima dana' : 'Nama pemberi infaq'
+  const purposeLabel = rawType === 'pengeluaran' ? 'Keterangan pengeluaran' : 'Keterangan pembayaran'
   return {
-    categoryId: payload.categoryId,
-    payer: validateText(payload.payer, 'Nama pemberi pembayaran', 150),
-    purpose: validateText(payload.purpose, 'Keterangan pembayaran', 255),
+    type: rawType,
+    payer: validateText(payload.payer, payerLabel, 150),
+    purpose: validateText(payload.purpose, purposeLabel, 255),
     method: payload.method,
     amount,
     date: payload.date,
   }
 }
 
-// Business logic layer kwitansi jamaah; setiap kwitansi sekaligus mencatat satu transaksi pemasukan.
+// Business logic layer kwitansi mandiri (tidak otomatis membuat transaksi di t_transaksi).
 export function createReceiptService(repository = defaultReceiptRepository) {
   return {
     async list() {
@@ -44,11 +49,11 @@ export function createReceiptService(repository = defaultReceiptRepository) {
     },
 
     async create(payload, auditUserId = null) {
-      return repository.createWithIncome(validateReceiptPayload(payload), auditUserId)
+      return repository.create(validateReceiptPayload(payload), auditUserId)
     },
 
     async update(id, payload, auditUserId = null) {
-      const updated = await repository.updateWithIncome(id, validateReceiptPayload(payload), auditUserId)
+      const updated = await repository.update(id, validateReceiptPayload(payload), auditUserId)
       if (!updated) throw createHttpError(404, 'NOT_FOUND', 'Kwitansi tidak ditemukan.')
       return updated
     },

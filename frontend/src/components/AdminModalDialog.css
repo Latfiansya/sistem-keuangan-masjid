@@ -1,6 +1,6 @@
 .admin-crud-feedback { margin: 0; padding: 10px 14px; border-radius: 12px; background: #ecfdf5; color: #087c32; font-size: 13px; line-height: 1.5; }
 .admin-crud-feedback--error { background: #fff2f4; color: #b81b35; }
-.admin-crud-dialog { width: min(600px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; overflow-y: auto; border: 0; border-radius: 28px; color: #253247; background: #e5f0e5; box-shadow: 0 20px 64px #0b201a40; font-family: "Plus Jakarta Sans", Arial, sans-serif; }
+.admin-crud-dialog { inset: 0; width: min(560px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; overflow-x: hidden; overflow-y: auto; border: 0; border-radius: 24px; color: #253247; background: #e5f0e5; box-shadow: 0 20px 64px #0b201a40; font-family: "Plus Jakarta Sans", Arial, sans-serif; }
 .admin-crud-dialog::backdrop { background: #14281e80; }
 .admin-crud-dialog *, .admin-crud-dialog *::before, .admin-crud-dialog *::after { box-sizing: border-box; }
 .admin-crud-dialog :focus-visible { outline: 3px solid #d58b00; outline-offset: 3px; }

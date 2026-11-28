@@ -401,6 +401,7 @@ export function createTestRepositories() {
         return found ? structuredClone(found) : null
       },
       async insertTransaction(payload) {
+        const labels = { mosque: 'Kas Masjid', maintenance: 'Kotak Pembangunan & Pemeliharaan', friday: "Kotak Jum'at Berkah" }
         const created = {
           id: String(++nextTrxSeq),
           date: payload.date,
@@ -413,6 +414,30 @@ export function createTestRepositories() {
           showDonorNamePublic: payload.showDonorNamePublic === true,
         }
         adminTransactions = [created, ...adminTransactions]
+        if (payload.createReceipt === true) {
+          const isExpense = payload.type === 'expense'
+          const prefix = getReceiptNumberPrefix(payload.date)
+          const number = buildReceiptNumber(payload.date, nextReceiptSequence(receipts.map((item) => item.number), prefix))
+          const receipt = {
+            id: String(receipts.length + 1),
+            number,
+            type: isExpense ? 'pengeluaran' : 'pemasukan',
+            payer: payload.receiptPayer || (isExpense ? 'Penerima' : 'Hamba Allah'),
+            purpose: payload.description,
+            method: payload.receiptPaymentMethod || 'Tunai',
+            amount: payload.amount,
+            date: payload.date,
+            status: 'Aktif',
+            cancelledAt: null,
+            transactionId: created.id,
+            categoryId: payload.categoryId,
+            categoryLabel: labels[payload.categoryId] || '',
+            createdBy: 'Super Admin',
+            createdAt: `${payload.date}T09:00:00`,
+          }
+          receipts.push(receipt)
+          return { ...structuredClone(created), receipt: structuredClone(receipt) }
+        }
         return structuredClone(created)
       },
       async updateTransactionById(id, changes) {
@@ -527,41 +552,40 @@ export function createTestRepositories() {
         return structuredClone(websiteSettings)
       },
     },
-    // Meniru pencatatan pemasukan + kwitansi dalam satu transaksi, dengan penomoran urut resmi (1, 2, 3, ...).
+    // Meniru kwitansi mandiri (transaksi_id null) maupun kwitansi terhubung transaksi, penomoran urut resmi (1, 2, 3, ...).
     receiptRepository: {
       async findAll() {
         return structuredClone([...receipts].reverse())
       },
-      async createWithIncome({ categoryId, payer, purpose, method, amount, date }) {
-        const labels = { mosque: 'Kas Masjid', maintenance: 'Kotak Pembangunan & Pemeliharaan', friday: "Kotak Jum'at Berkah" }
-        if (!labels[categoryId]) throw createHttpError(400, 'BAD_REQUEST', 'Kategori dana tidak ditemukan atau tidak aktif.')
+      async create({ type = 'pemasukan', payer, purpose, method, amount, date }) {
         const prefix = getReceiptNumberPrefix(date)
         const number = buildReceiptNumber(date, nextReceiptSequence(receipts.map((item) => item.number), prefix))
         const id = String(receipts.length + 1)
-        const created = { id, number, payer, purpose, method, amount, date, status: 'Aktif', cancelledAt: null, transactionId: String(900 + receipts.length), categoryId, categoryLabel: labels[categoryId], createdBy: 'Super Admin', createdAt: `${date}T09:00:00` }
+        const created = { id, number, type, payer, purpose, method, amount, date, status: 'Aktif', cancelledAt: null, transactionId: null, categoryId: null, categoryLabel: '', createdBy: 'Super Admin', createdAt: `${date}T09:00:00` }
         receipts.push(created)
         return structuredClone(created)
       },
-      async updateWithIncome(id, { categoryId, payer, purpose, method, amount, date }) {
-        const labels = { mosque: 'Kas Masjid', maintenance: 'Kotak Pembangunan & Pemeliharaan', friday: "Kotak Jum'at Berkah" }
+      async update(id, { type = 'pemasukan', payer, purpose, method, amount, date }) {
         const target = receipts.find((item) => item.id === String(id))
         if (!target) return null
         if (target.status !== 'Aktif') throw createHttpError(409, 'CONFLICT', 'Kwitansi sudah dibatalkan sehingga tidak dapat diubah.')
-        if (!labels[categoryId]) throw createHttpError(400, 'BAD_REQUEST', 'Kategori dana tidak ditemukan atau tidak aktif.')
-        Object.assign(target, { payer, purpose, method, amount, date, categoryId, categoryLabel: labels[categoryId] })
+        Object.assign(target, { type, payer, purpose, method, amount, date })
         return structuredClone(target)
       },
-      // Kwitansi tetap tersimpan (berstatus Dibatalkan) sehingga nomornya tidak dipakai ulang.
+      // Kwitansi tetap tersimpan (berstatus Dibatalkan berdasarkan dibatalkan_at) sehingga nomornya tidak dipakai ulang.
       async cancelById(id, { withTransaction = false } = {}) {
         const target = receipts.find((item) => item.id === String(id))
         if (!target) return null
         if (target.status !== 'Aktif') throw createHttpError(409, 'CONFLICT', 'Kwitansi sudah dibatalkan sehingga tidak dapat diubah.')
         // Meniru trigger saldo: pemasukan bertanda "saldo-terpakai" tidak boleh dihapus.
-        if (withTransaction && target.purpose === 'saldo-terpakai') {
+        if (withTransaction && target.transactionId !== null && target.purpose === 'saldo-terpakai') {
           throw createHttpError(400, 'BAD_REQUEST', 'Saldo kategori dana "Kas Masjid" tidak mencukupi.')
         }
-        const deletedTransactionId = withTransaction ? target.transactionId : null
-        Object.assign(target, { status: 'Dibatalkan', cancelledAt: `${target.date}T10:00:00` }, withTransaction ? { transactionId: null, categoryId: null, categoryLabel: '' } : {})
+        const deletedTransactionId = withTransaction && target.transactionId !== null ? target.transactionId : null
+        if (deletedTransactionId) {
+          adminTransactions = adminTransactions.filter((trx) => trx.id !== deletedTransactionId)
+        }
+        Object.assign(target, { status: 'Dibatalkan', cancelledAt: `${target.date}T10:00:00` }, deletedTransactionId ? { transactionId: null, categoryId: null, categoryLabel: '' } : {})
         return { receipt: structuredClone(target), deletedTransactionId }
       },
     },

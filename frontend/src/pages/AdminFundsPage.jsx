@@ -59,11 +59,13 @@ export default function AdminFundsPage() {
     setTransactionType(type)
   }
   async function save(values, type) {
-    await addTransaction(values, type)
+    const created = await addTransaction(values, type)
     setTransactionType(null)
     setMessage(dataSource === 'mock'
       ? `${type === 'income' ? 'Pemasukan' : 'Pengeluaran'} ditambahkan ke daftar sesi mock. Belum tersimpan ke server; snapshot saldo tetap; laporan simulasi ikut diperbarui.`
-      : `${type === 'income' ? 'Pemasukan' : 'Pengeluaran'} berhasil disimpan ke database dan saldo diperbarui.`)
+      : created?.receipt?.number
+        ? `${type === 'income' ? 'Pemasukan' : 'Pengeluaran'} berhasil disimpan ke database, saldo diperbarui, dan Kwitansi No. ${created.receipt.number} telah diterbitkan.`
+        : `${type === 'income' ? 'Pemasukan' : 'Pengeluaran'} berhasil disimpan ke database dan saldo diperbarui.`)
   }
   if (error) return <p className="admin-dashboard-state" role="alert">{error}</p>
   if (!dashboard) return <p className="admin-dashboard-state" role="status">Memuat data kelola dana…</p>

@@ -8,9 +8,11 @@ import './AdminWebsiteSettingsPage.css'
 
 export default function AdminWebsiteSettingsPage() {
   const [values, setValues] = useState(null)
+  const [initialValues, setInitialValues] = useState(null)
   const [hoursState, setHoursState] = useState(null)
   const [error, setError] = useState('')
   const [submitError, setSubmitError] = useState('')
+  const [cancelMessage, setCancelMessage] = useState('')
   const [errors, setErrors] = useState({})
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -22,6 +24,7 @@ export default function AdminWebsiteSettingsPage() {
       .then((data) => {
         if (controller.signal.aborted) return
         setValues(data)
+        setInitialValues(data)
         setHoursState(parseOperatingHours(data.hours || ''))
       })
       .catch((cause) => { if (!controller.signal.aborted) setError(cause.message) })
@@ -29,8 +32,8 @@ export default function AdminWebsiteSettingsPage() {
   }, [])
 
   useEffect(() => {
-    if (saved || submitError) feedback.current?.scrollIntoView({ block: 'nearest' })
-  }, [saved, submitError])
+    if (saved || submitError || cancelMessage) feedback.current?.scrollIntoView({ block: 'nearest' })
+  }, [saved, submitError, cancelMessage])
 
   function handleChange(event) {
     const { name, type, value, checked } = event.target
@@ -38,6 +41,7 @@ export default function AdminWebsiteSettingsPage() {
     setErrors((previous) => ({ ...previous, [name]: '' }))
     setSaved(false)
     setSubmitError('')
+    setCancelMessage('')
   }
 
   function handleHoursChange(nextHoursString, nextHoursState) {
@@ -46,6 +50,17 @@ export default function AdminWebsiteSettingsPage() {
     setErrors((previous) => ({ ...previous, hours: '' }))
     setSaved(false)
     setSubmitError('')
+    setCancelMessage('')
+  }
+
+  function handleCancel() {
+    if (!initialValues) return
+    setValues({ ...initialValues })
+    setHoursState(parseOperatingHours(initialValues.hours || ''))
+    setErrors({})
+    setSaved(false)
+    setSubmitError('')
+    setCancelMessage('Perubahan yang belum disimpan dibatalkan. Form kembali ke data tersimpan terakhir.')
   }
 
   async function handleSubmit(event) {
@@ -55,6 +70,7 @@ export default function AdminWebsiteSettingsPage() {
     setErrors(validation)
     setSaved(false)
     setSubmitError('')
+    setCancelMessage('')
     if (Object.keys(validation).length) {
       const firstKey = Object.keys(validation)[0]
       if (firstKey === 'hours') {
@@ -65,6 +81,7 @@ export default function AdminWebsiteSettingsPage() {
       return
     }
     if (dataSource === 'mock') {
+      setInitialValues({ ...values })
       setSaved(true)
       return
     }
@@ -72,6 +89,7 @@ export default function AdminWebsiteSettingsPage() {
     try {
       const updated = await saveAdminWebsiteSettings(values)
       setValues(updated)
+      setInitialValues(updated)
       setHoursState(parseOperatingHours(updated.hours || ''))
       setSaved(true)
     } catch (cause) {
@@ -131,11 +149,18 @@ export default function AdminWebsiteSettingsPage() {
             <span className="admin-settings-switch"><input id="admin-settings-publicReportEnabled" name="publicReportEnabled" type="checkbox" role="switch" checked={values.publicReportEnabled} disabled={saving} onChange={handleChange} aria-describedby={dataSource === 'mock' ? 'admin-settings-report-description admin-settings-note' : 'admin-settings-report-description'} /><span className="admin-settings-switch-track" aria-hidden="true" /></span>
           </label>
           {dataSource === 'mock' && <p id="admin-settings-note" className="admin-settings-note">Mode simulasi. Perubahan hilang saat keluar atau memuat ulang halaman. Kontak dan akses laporan publik tidak berubah; toggle ini bukan pengaman laporan.</p>}
-          <footer className="admin-settings-footer">
-            <p>{dataSource === 'mock' ? 'Simpan untuk menguji validasi di sesi lokal.' : 'Simpan seluruh perubahan kontak dan pengaturan website.'}</p>
-            <button className="admin-settings-save" type="submit" disabled={saving}><Check size={16} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
+          <footer className="admin-content-footer">
+            <div>
+              <strong>{dataSource === 'mock' ? 'Simpan pengaturan (simulasi)' : 'Simpan kontak & pengaturan website'}</strong>
+              <p>{dataSource === 'mock' ? 'Simpan untuk menguji validasi di sesi lokal.' : 'Simpan seluruh perubahan kontak dan pengaturan website.'}</p>
+            </div>
+            <div className="admin-content-footer-actions">
+              <button type="button" className="admin-content-footer-cancel" onClick={handleCancel} disabled={saving}>Batal</button>
+              <button className="admin-content-footer-save" type="submit" disabled={saving}><Check size={15} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
+            </div>
           </footer>
           {submitError && <p className="admin-settings-error" ref={feedback} role="alert">{submitError}</p>}
+          {cancelMessage && <p className="admin-settings-feedback" ref={feedback} role="status">{cancelMessage}</p>}
           {saved && <p className="admin-settings-feedback" ref={feedback} role="status">{dataSource === 'mock' ? 'Simulasi berhasil. Pengaturan tersimpan sementara di halaman ini, belum tersimpan permanen ke server. Kontak dan akses laporan publik tidak berubah.' : 'Pengaturan kontak dan website berhasil disimpan ke database.'}</p>}
         </form>
       )}

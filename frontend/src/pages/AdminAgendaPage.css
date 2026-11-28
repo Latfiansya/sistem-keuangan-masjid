@@ -11,7 +11,7 @@
 .admin-agenda-card { display: flex; align-items: center; gap: 16px; min-height: 88px; padding: 20px; box-shadow: 0 8px 24px #345d8310; }
 .admin-agenda-icon { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 14px; color: #159447; background: #ecfdf5; }
 .admin-agenda-copy { flex: 1; min-width: 0; }
-.admin-agenda-copy h4 { margin: 0; color: #43546b; font-size: 16px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+.admin-agenda-copy h4 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; color: #43546b; font-size: 16px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
 .admin-agenda-details { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; color: #8091aa; font-size: 14px; line-height: 1.5; }
 .admin-agenda-details > span { display: inline-flex; align-items: flex-start; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
 .admin-agenda-details svg { flex-shrink: 0; margin-top: 3px; }

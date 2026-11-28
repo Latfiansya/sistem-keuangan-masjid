@@ -240,5 +240,85 @@ describe('Endpoint keuangan, kategori, dan transaksi pengurus (/api/admin)', () 
     })
     assert.equal(cleanCatDelete.status, 200)
   })
+
+  it('POST /api/admin/transactions dengan createReceipt membuat pemasukan dan kwitansi atomik serta fallback Hamba Allah', async () => {
+    const defaultRes = await fetch(`${baseUrl}/transactions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'income',
+        date: '2026-10-19',
+        categoryId: 'mosque',
+        description: 'Infaq tanpa kwitansi',
+        amount: 50000,
+      }),
+    })
+    assert.equal(defaultRes.status, 201)
+    const plainTrx = (await defaultRes.json()).data
+    assert.equal('receipt' in plainTrx, false)
+
+    const badMethodRes = await fetch(`${baseUrl}/transactions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'income',
+        date: '2026-10-19',
+        categoryId: 'mosque',
+        description: 'Infaq metode salah',
+        amount: 50000,
+        createReceipt: true,
+        receiptPaymentMethod: 'Cek',
+      }),
+    })
+    assert.equal(badMethodRes.status, 400)
+
+    const withReceiptRes = await fetch(`${baseUrl}/transactions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'income',
+        date: '2026-10-20',
+        categoryId: 'mosque',
+        description: 'Infaq Jumat Berjamaah',
+        amount: 750000,
+        personName: '',
+        createReceipt: true,
+        receiptPaymentMethod: 'Transfer Bank',
+      }),
+    })
+    assert.equal(withReceiptRes.status, 201)
+    const createdWithReceipt = (await withReceiptRes.json()).data
+    assert.equal(createdWithReceipt.amount, 750000)
+    assert.ok(createdWithReceipt.receipt)
+    assert.equal(createdWithReceipt.receipt.transactionId, createdWithReceipt.id)
+    assert.equal(createdWithReceipt.receipt.type, 'pemasukan')
+    assert.equal(createdWithReceipt.receipt.payer, 'Hamba Allah')
+    assert.equal(createdWithReceipt.receipt.method, 'Transfer')
+    assert.equal(createdWithReceipt.receipt.status, 'Aktif')
+
+    const expenseWithReceiptRes = await fetch(`${baseUrl}/transactions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'expense',
+        date: '2026-10-20',
+        categoryId: 'mosque',
+        description: 'Pencairan Dana Kajian',
+        amount: 320000,
+        personName: '',
+        createReceipt: true,
+        receiptPaymentMethod: 'QRIS',
+      }),
+    })
+    assert.equal(expenseWithReceiptRes.status, 201)
+    const createdExpenseWithReceipt = (await expenseWithReceiptRes.json()).data
+    assert.equal(createdExpenseWithReceipt.type, 'expense')
+    assert.ok(createdExpenseWithReceipt.receipt)
+    assert.equal(createdExpenseWithReceipt.receipt.transactionId, createdExpenseWithReceipt.id)
+    assert.equal(createdExpenseWithReceipt.receipt.type, 'pengeluaran')
+    assert.equal(createdExpenseWithReceipt.receipt.payer, 'Penerima')
+    assert.equal(createdExpenseWithReceipt.receipt.method, 'QRIS')
+    assert.equal(createdExpenseWithReceipt.receipt.status, 'Aktif')
+  })
 })
 

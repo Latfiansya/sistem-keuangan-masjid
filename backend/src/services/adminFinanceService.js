@@ -5,6 +5,7 @@ const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 const MAX_RANGE_DAYS = 366
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 const MAX_AMOUNT = 999_999_999_999
+const RECEIPT_PAYMENT_METHODS = ['Tunai', 'Transfer', 'QRIS']
 
 export function parseIsoCalendarDate(value) {
   if (typeof value !== 'string') return null
@@ -134,6 +135,34 @@ function validateTransactionPayload(payload, categories, fixedType) {
     )
   }
 
+  if (payload.createReceipt !== undefined && typeof payload.createReceipt !== 'boolean') {
+    throw createHttpError(400, 'BAD_REQUEST', 'Opsi pembuatan kwitansi harus berupa boolean.')
+  }
+
+  const createReceipt = fixedType === undefined && payload.createReceipt === true
+  let receiptPaymentMethod = 'Tunai'
+  let receiptPayer = ''
+  if (createReceipt) {
+    const rawMethod = payload.receiptPaymentMethod ?? 'Tunai'
+    const normalizedMethod = rawMethod === 'Transfer Bank' ? 'Transfer' : rawMethod
+    if (typeof normalizedMethod !== 'string' || !RECEIPT_PAYMENT_METHODS.includes(normalizedMethod)) {
+      throw createHttpError(400, 'BAD_REQUEST', 'Metode pembayaran kwitansi harus Tunai, Transfer, atau QRIS.')
+    }
+    receiptPaymentMethod = normalizedMethod
+
+    const rawParty = type === 'expense'
+      ? (payload.recipientName ?? payload.personName ?? '')
+      : (payload.donorName ?? payload.personName ?? '')
+    const partyLabel = type === 'expense' ? 'Nama penerima' : 'Nama pemberi infaq'
+    if (typeof rawParty !== 'string') {
+      throw createHttpError(400, 'BAD_REQUEST', `${partyLabel} tidak valid.`)
+    }
+    if (rawParty.trim().length > 150 || hasControlChars(rawParty, false)) {
+      throw createHttpError(400, 'BAD_REQUEST', `${partyLabel} tidak valid atau melebihi 150 karakter.`)
+    }
+    receiptPayer = rawParty.trim() || (type === 'expense' ? 'Penerima' : 'Hamba Allah')
+  }
+
   return {
     type,
     date: payload.date,
@@ -143,6 +172,9 @@ function validateTransactionPayload(payload, categories, fixedType) {
     personName: typeof payload.personName === 'string' ? payload.personName.trim() : '',
     notes: typeof payload.notes === 'string' ? payload.notes.trim() : '',
     showDonorNamePublic: type === 'income' && payload.showDonorNamePublic === true,
+    createReceipt,
+    receiptPaymentMethod,
+    receiptPayer,
   }
 }
 

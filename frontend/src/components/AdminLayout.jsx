@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { Menu, LogOut, X } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { Menu, LogOut, Receipt, X } from 'lucide-react'
 import { getAdminSession, logoutAdmin } from '../services/adminAuthService.js'
 import { deleteApiAdminCategory, deleteMockAdminCategory, saveApiAdminCategory, saveMockAdminCategory } from '../services/adminCategoryService.js'
 import { getAdminDashboard } from '../services/adminDashboardService.js'
@@ -31,6 +31,7 @@ export default function AdminLayout() {
   const [reportView, setReportView] = useState(null)
   const [reportDownload, setReportDownload] = useState(null)
   const [donationDraft, setDonationDraft] = useState(null)
+  const [receiptBanner, setReceiptBanner] = useState(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef(null)
   const navigationPanel = useRef(null)
@@ -116,10 +117,16 @@ export default function AdminLayout() {
   async function addTransaction(values, type) {
     if (dataSource === 'mock') {
       setDashboard(addMockAdminTransaction(dashboard, values, type))
-      return
+      return null
     }
-    await createApiAdminTransaction(values, type)
+    const created = await createApiAdminTransaction(values, type)
     setDashboard(await loadWorkspace())
+    if (created?.receipt?.id) {
+      setReceiptBanner({ id: created.receipt.id, number: created.receipt.number, type: created.type || type })
+    } else {
+      setReceiptBanner(null)
+    }
+    return created
   }
 
   async function editTransaction(id, values, type) {
@@ -155,6 +162,7 @@ export default function AdminLayout() {
 
   const account = dashboard?.account
   const visibleNavigation = getVisibleAdminNavigation(account?.role)
+  const showReceiptBanner = Boolean(receiptBanner && !pathname.startsWith('/admin/kwitansi'))
 
   return (
     <div className="admin-shell">
@@ -182,7 +190,34 @@ export default function AdminLayout() {
           <h1>{title}</h1>
           <AdminHeaderActions key={pathname} account={account} dashboard={dashboard} onOpen={() => setMenuOpen(false)} />
         </header>
-        <main id="admin-content" className="admin-content" tabIndex={-1}><Outlet context={{ dashboard, error, saveCategory, deleteCategory, addTransaction, editTransaction, deleteTransaction, reloadWorkspace, reportView, setReportView, reportDownload, setReportDownload, donationDraft, setDonationDraft }} /></main>
+        <main id="admin-content" className="admin-content" tabIndex={-1}>
+          {showReceiptBanner && (
+            <div className="admin-receipt-global-banner" role="status">
+              <Receipt size={18} aria-hidden="true" />
+              <p>
+                {receiptBanner.type === 'expense' ? 'Pengeluaran' : 'Pemasukan'} berhasil disimpan dan <strong>Kwitansi No. {receiptBanner.number}</strong> telah diterbitkan.
+              </p>
+              <div className="admin-receipt-global-actions">
+                <Link
+                  className="admin-receipt-global-link"
+                  to={`/admin/kwitansi?receipt=${encodeURIComponent(receiptBanner.id)}`}
+                  onClick={() => setReceiptBanner(null)}
+                >
+                  Lihat &amp; Unduh Kwitansi
+                </Link>
+                <button
+                  type="button"
+                  className="admin-receipt-global-close"
+                  aria-label="Tutup notifikasi kwitansi"
+                  onClick={() => setReceiptBanner(null)}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+          <Outlet context={{ dashboard, error, saveCategory, deleteCategory, addTransaction, editTransaction, deleteTransaction, reloadWorkspace, reportView, setReportView, reportDownload, setReportDownload, donationDraft, setDonationDraft }} />
+        </main>
       </div>
     </div>
   )

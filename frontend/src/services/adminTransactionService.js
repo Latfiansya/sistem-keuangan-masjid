@@ -1,7 +1,9 @@
 import { apiRequest } from '../utils/apiClient.js'
 import { getActiveAdminTransactions } from './adminTransactionData.js'
 import { dataSource } from '../utils/env.js'
-import { getLocalReceiptDate, receiptDateFromIso, receiptDateToIso } from '../utils/adminReceipt.js'
+import { getLocalReceiptDate, receiptDateFromIso, receiptDateToIso, receiptMethods } from '../utils/adminReceipt.js'
+
+const RECEIPT_METHOD_TO_API = { Tunai: 'Tunai', 'Transfer Bank': 'Transfer', Transfer: 'Transfer', QRIS: 'QRIS' }
 
 export function getLocalTransactionDate(date = new Date()) {
   return receiptDateToIso(getLocalReceiptDate(date))
@@ -22,6 +24,10 @@ export function validateAdminTransaction(values, categories, type) {
     })) errors[field] = `${label} tidak valid atau melebihi ${limit} karakter.`
   }
   if (!/^\d{1,12}$/.test(values.amount) || Number(values.amount) <= 0) errors.amount = 'Masukkan rupiah bulat positif, maksimal 999.999.999.999, tanpa desimal.'
+  if (values.createReceipt === true) {
+    const method = values.receiptPaymentMethod || 'Tunai'
+    if (!receiptMethods.includes(method)) errors.receiptPaymentMethod = 'Pilih metode pembayaran kwitansi.'
+  }
   return errors
 }
 
@@ -69,6 +75,7 @@ export function deleteMockAdminTransaction(dashboard, id) {
 
 export async function createApiAdminTransaction(values, type, { signal } = {}) {
   if (dataSource === 'mock') throw new Error('Operasi API transaksi hanya tersedia pada mode API.')
+  const createReceipt = values.createReceipt === true
   return apiRequest('/admin/transactions', {
     method: 'POST',
     body: {
@@ -80,6 +87,12 @@ export async function createApiAdminTransaction(values, type, { signal } = {}) {
       personName: (values.personName || '').trim(),
       notes: (values.notes || '').trim(),
       showDonorNamePublic: type === 'income' && values.showDonorNamePublic === true,
+      ...(createReceipt
+        ? {
+            createReceipt: true,
+            receiptPaymentMethod: RECEIPT_METHOD_TO_API[values.receiptPaymentMethod || 'Tunai'] || 'Tunai',
+          }
+        : {}),
     },
     signal,
   })

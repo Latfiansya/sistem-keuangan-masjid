@@ -4,28 +4,27 @@ import {
   mapCategoryApiId,
   mapPgErrorToHttpError,
   resolveAuditPenggunaId,
-  resolveCategoryDbId,
   toRupiahInteger,
 } from '../utils/financeMapping.js'
 import { buildReceiptNumber, getReceiptNumberPrefix, nextReceiptSequence } from '../utils/receiptNumber.js'
 
-// Kwitansi aktif memakai nilai transaksi terkini; kwitansi dibatalkan (atau transaksinya terhapus) memakai salinan di t_kwitansi.
-// Skema mengikuti docs/sql/2026-11-24-kwitansi-pembatalan.sql.
+// Data access layer kwitansi (keu_masjid.t_kwitansi); mendukung kwitansi mandiri & terhubung transaksi.
 const RECEIPT_SELECT = `
-  SELECT k.id, k.no_kwitansi, k.telah_terima_dari, k.untuk_pembayaran, k.metode_pembayaran,
+  SELECT k.id, k.no_kwitansi, k.jenis, k.telah_terima_dari, k.untuk_pembayaran, k.metode_pembayaran,
          k.created_by_nama, to_char(k.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at,
          to_char(k.dibatalkan_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS') AS dibatalkan_at,
-         k.transaksi_id, to_char(COALESCE(t.tanggal, k.tanggal), 'YYYY-MM-DD') AS tanggal,
-         COALESCE(t.nominal, k.nominal) AS nominal, t.kategori_dana_id, kd.nama_kategori
+         k.transaksi_id, to_char(k.tanggal, 'YYYY-MM-DD') AS tanggal,
+         k.nominal, t.kategori_dana_id, kd.nama_kategori
   FROM keu_masjid.t_kwitansi k
   LEFT JOIN keu_masjid.t_transaksi t ON t.id = k.transaksi_id
   LEFT JOIN keu_masjid.m_kategori_dana kd ON kd.id = t.kategori_dana_id`
 
 function mapReceiptRow(row) {
-  const cancelled = Boolean(row.dibatalkan_at) || row.transaksi_id === null
+  const cancelled = Boolean(row.dibatalkan_at)
   return {
     id: String(row.id),
     number: row.no_kwitansi,
+    type: row.jenis === 'pengeluaran' ? 'pengeluaran' : 'pemasukan',
     payer: row.telah_terima_dari,
     purpose: row.untuk_pembayaran,
     method: row.metode_pembayaran,
@@ -47,30 +46,49 @@ async function setAuditUser(client, auditUserId) {
   return userId
 }
 
-async function findActiveCategory(client, categoryDbId) {
-  const category = await client.query(
-    `SELECT id, nama_kategori FROM keu_masjid.m_kategori_dana WHERE id = $1 AND aktif = true LIMIT 1`,
-    [categoryDbId]
-  )
-  if (!category.rows[0]) throw createHttpError(400, 'BAD_REQUEST', 'Kategori dana tidak ditemukan atau tidak aktif.')
-  return category.rows[0]
-}
-
-// Mengunci baris kwitansi; kwitansi yang sudah dibatalkan tidak boleh diubah atau dibatalkan lagi.
+// Mengunci baris kwitansi; status dibatalkan hanya ditentukan oleh dibatalkan_at IS NOT NULL.
 async function lockActiveReceipt(client, id) {
   const found = await client.query(
-    `SELECT transaksi_id, dibatalkan_at FROM keu_masjid.t_kwitansi WHERE id = $1 FOR UPDATE`,
+    `SELECT id, jenis, transaksi_id, dibatalkan_at FROM keu_masjid.t_kwitansi WHERE id = $1 FOR UPDATE`,
     [id]
   )
   const row = found.rows[0]
   if (!row) return null
-  if (row.dibatalkan_at || row.transaksi_id === null) {
+  if (row.dibatalkan_at) {
     throw createHttpError(409, 'CONFLICT', 'Kwitansi sudah dibatalkan sehingga tidak dapat diubah.')
   }
   return row
 }
 
-// Data access layer kwitansi jamaah (keu_masjid.t_kwitansi) beserta transaksi pemasukannya.
+// Menyisipkan kwitansi bernomor urut berikutnya dalam transaksi DB aktif (dipakai kwitansi mandiri & transaksi pemasukan).
+export async function insertReceiptInTransaction(client, { transactionId = null, type = 'pemasukan', payer, purpose, method, amount, date, userId }) {
+  // Kunci antrean penomoran agar dua kwitansi yang dibuat bersamaan tidak mendapat nomor sama.
+  // Kwitansi dibatalkan tetap ikut dihitung sehingga nomornya tidak pernah dipakai ulang.
+  await client.query(`SELECT pg_advisory_xact_lock(hashtext('keu_masjid.t_kwitansi.no_kwitansi'))`)
+  const prefix = getReceiptNumberPrefix(date)
+  const existing = prefix
+    ? await client.query(
+        `SELECT no_kwitansi FROM keu_masjid.t_kwitansi WHERE no_kwitansi LIKE $1`,
+        [`${prefix}%`]
+      )
+    : await client.query(
+        `SELECT no_kwitansi FROM keu_masjid.t_kwitansi WHERE no_kwitansi ~ '^[0-9]+$'`
+      )
+  const number = buildReceiptNumber(date, nextReceiptSequence(existing.rows.map((row) => row.no_kwitansi), prefix))
+
+  const receipt = await client.query(
+    `INSERT INTO keu_masjid.t_kwitansi (
+       transaksi_id, jenis, no_kwitansi, telah_terima_dari, untuk_pembayaran, metode_pembayaran, nominal, tanggal, created_by
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9)
+     RETURNING id`,
+    [transactionId, type, number, payer, purpose, method, amount, date, userId]
+  )
+  const { rows } = await client.query(`${RECEIPT_SELECT} WHERE k.id = $1`, [receipt.rows[0].id])
+  return mapReceiptRow(rows[0])
+}
+
+// Data access layer kwitansi (keu_masjid.t_kwitansi).
 export function createReceiptRepository(db = getDefaultDatabasePool()) {
   return {
     async findAll() {
@@ -78,46 +96,21 @@ export function createReceiptRepository(db = getDefaultDatabasePool()) {
       return rows.map(mapReceiptRow)
     },
 
-    // Mencatat pemasukan dan kwitansinya dalam satu transaksi database: keduanya tersimpan atau tidak sama sekali.
-    async createWithIncome({ categoryId, payer, purpose, method, amount, date }, auditUserId = null) {
-      const categoryDbId = resolveCategoryDbId(categoryId)
+    // Menerbitkan kwitansi mandiri (transaksi_id NULL) tanpa menyisipkan baris ke t_transaksi.
+    async create({ type = 'pemasukan', payer, purpose, method, amount, date }, auditUserId = null) {
       try {
         return await withDatabaseTransaction(db, async (client) => {
           const userId = await setAuditUser(client, auditUserId)
-          const category = await findActiveCategory(client, categoryDbId)
-
-          // Kunci antrean penomoran agar dua kwitansi yang dibuat bersamaan tidak mendapat nomor sama.
-          // Kwitansi dibatalkan tetap ikut dihitung sehingga nomornya tidak pernah dipakai ulang.
-          await client.query(`SELECT pg_advisory_xact_lock(hashtext('keu_masjid.t_kwitansi.no_kwitansi'))`)
-          const prefix = getReceiptNumberPrefix(date)
-          const existing = prefix
-            ? await client.query(
-                `SELECT no_kwitansi FROM keu_masjid.t_kwitansi WHERE no_kwitansi LIKE $1`,
-                [`${prefix}%`]
-              )
-            : await client.query(
-                `SELECT no_kwitansi FROM keu_masjid.t_kwitansi WHERE no_kwitansi ~ '^[0-9]+$'`
-              )
-          const number = buildReceiptNumber(date, nextReceiptSequence(existing.rows.map((row) => row.no_kwitansi), prefix))
-
-          const transaction = await client.query(
-            `INSERT INTO keu_masjid.t_transaksi (
-               kategori_dana_id, pengguna_id, jenis, nama_kategori, uraian, nominal, tanggal, created_by
-             )
-             VALUES ($1, $2, 'MASUK', $3, $4, $5, $6::date, $2)
-             RETURNING id`,
-            [categoryDbId, userId, category.nama_kategori, purpose, amount, date]
-          )
-          const receipt = await client.query(
-            `INSERT INTO keu_masjid.t_kwitansi (
-               transaksi_id, no_kwitansi, telah_terima_dari, untuk_pembayaran, metode_pembayaran, nominal, tanggal, created_by
-             )
-             VALUES ($1, $2, $3, $4, $5, $6, $7::date, $8)
-             RETURNING id`,
-            [transaction.rows[0].id, number, payer, purpose, method, amount, date, userId]
-          )
-          const { rows } = await client.query(`${RECEIPT_SELECT} WHERE k.id = $1`, [receipt.rows[0].id])
-          return mapReceiptRow(rows[0])
+          return insertReceiptInTransaction(client, {
+            transactionId: null,
+            type,
+            payer,
+            purpose,
+            method,
+            amount,
+            date,
+            userId,
+          })
         })
       } catch (error) {
         if (error?.code === '23505') {
@@ -127,30 +120,21 @@ export function createReceiptRepository(db = getDefaultDatabasePool()) {
       }
     },
 
-    // Mengubah kwitansi aktif beserta transaksi pemasukannya; nomor kwitansi tidak pernah berubah setelah diterbitkan.
-    async updateWithIncome(rawId, { categoryId, payer, purpose, method, amount, date }, auditUserId = null) {
+    // Mengubah isi dokumen kwitansi tanpa mengubah nomor maupun transaksi terkait; saldo kas tidak berubah.
+    async update(rawId, { type = 'pemasukan', payer, purpose, method, amount, date }, auditUserId = null) {
       if (!/^\d+$/.test(String(rawId))) return null
-      const categoryDbId = resolveCategoryDbId(categoryId)
       try {
         return await withDatabaseTransaction(db, async (client) => {
           const userId = await setAuditUser(client, auditUserId)
           const found = await lockActiveReceipt(client, Number(rawId))
           if (!found) return null
-          const category = await findActiveCategory(client, categoryDbId)
 
           await client.query(
-            `UPDATE keu_masjid.t_transaksi
-             SET kategori_dana_id = $2, nama_kategori = $3, uraian = $4, nominal = $5, tanggal = $6::date,
-                 updated_at = CURRENT_TIMESTAMP, updated_by = $7
-             WHERE id = $1 AND jenis = 'MASUK'`,
-            [found.transaksi_id, categoryDbId, category.nama_kategori, purpose, amount, date, userId]
-          )
-          await client.query(
             `UPDATE keu_masjid.t_kwitansi
-             SET telah_terima_dari = $2, untuk_pembayaran = $3, metode_pembayaran = $4, nominal = $5, tanggal = $6::date,
-                 updated_at = CURRENT_TIMESTAMP, updated_by = $7
+             SET jenis = $2, telah_terima_dari = $3, untuk_pembayaran = $4, metode_pembayaran = $5,
+                 nominal = $6, tanggal = $7::date, updated_at = CURRENT_TIMESTAMP, updated_by = $8
              WHERE id = $1`,
-            [Number(rawId), payer, purpose, method, amount, date, userId]
+            [Number(rawId), type, payer, purpose, method, amount, date, userId]
           )
           const { rows } = await client.query(`${RECEIPT_SELECT} WHERE k.id = $1`, [Number(rawId)])
           return mapReceiptRow(rows[0])
@@ -160,7 +144,7 @@ export function createReceiptRepository(db = getDefaultDatabasePool()) {
       }
     },
 
-    // Membatalkan kwitansi (baris tetap tersimpan); opsional ikut menghapus transaksi pemasukannya.
+    // Membatalkan kwitansi (baris tetap tersimpan); untuk kwitansi terhubung, opsional ikut menghapus transaksinya.
     async cancelById(rawId, { withTransaction = false } = {}, auditUserId = null) {
       if (!/^\d+$/.test(String(rawId))) return null
       try {
@@ -169,21 +153,24 @@ export function createReceiptRepository(db = getDefaultDatabasePool()) {
           const found = await lockActiveReceipt(client, Number(rawId))
           if (!found) return null
 
-          // Salinan nominal/tanggal diperbarui dari transaksi terkini sebelum transaksi mungkin dihapus.
           await client.query(
-            `UPDATE keu_masjid.t_kwitansi k
-             SET dibatalkan_at = CURRENT_TIMESTAMP, nominal = t.nominal, tanggal = t.tanggal,
-                 updated_at = CURRENT_TIMESTAMP, updated_by = $2
-             FROM keu_masjid.t_transaksi t
-             WHERE k.id = $1 AND t.id = k.transaksi_id`,
+            `UPDATE keu_masjid.t_kwitansi
+             SET dibatalkan_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP, updated_by = $2
+             WHERE id = $1`,
             [Number(rawId), userId]
           )
-          if (withTransaction) {
+
+          let deletedTransactionId = null
+          if (withTransaction && found.transaksi_id !== null) {
             // FK ON DELETE SET NULL: kwitansi tetap tersimpan dengan transaksi_id NULL.
-            await client.query(`DELETE FROM keu_masjid.t_transaksi WHERE id = $1`, [found.transaksi_id])
+            const delRes = await client.query(
+              `DELETE FROM keu_masjid.t_transaksi WHERE id = $1 RETURNING id`,
+              [found.transaksi_id]
+            )
+            deletedTransactionId = delRes.rows[0] ? String(delRes.rows[0].id) : null
           }
           const { rows } = await client.query(`${RECEIPT_SELECT} WHERE k.id = $1`, [Number(rawId)])
-          return { receipt: mapReceiptRow(rows[0]), deletedTransactionId: withTransaction ? String(found.transaksi_id) : null }
+          return { receipt: mapReceiptRow(rows[0]), deletedTransactionId }
         })
       } catch (error) {
         throw mapPgErrorToHttpError(error)

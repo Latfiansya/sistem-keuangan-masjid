@@ -9,6 +9,7 @@ import {
   resolveCategoryDbId,
   toRupiahInteger,
 } from '../utils/financeMapping.js'
+import { insertReceiptInTransaction } from './receiptRepository.js'
 
 function buildInitials(name = '') {
   const parts = String(name).trim().split(/\s+/).filter(Boolean)
@@ -508,7 +509,7 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
           )
 
           const row = insertRes.rows[0]
-          return {
+          const transaction = {
             id: String(row.id),
             date: row.tanggal,
             categoryId: mapCategoryApiId(row.kategori_dana_id),
@@ -516,8 +517,28 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
             description: row.uraian,
             amount: toRupiahInteger(row.nominal, 'Nominal transaksi'),
           }
+
+          if (payload.createReceipt === true) {
+            const isExpense = payload.type === 'expense'
+            const receipt = await insertReceiptInTransaction(client, {
+              transactionId: row.id,
+              type: isExpense ? 'pengeluaran' : 'pemasukan',
+              payer: payload.receiptPayer || (isExpense ? 'Penerima' : 'Hamba Allah'),
+              purpose: payload.description,
+              method: payload.receiptPaymentMethod || 'Tunai',
+              amount: payload.amount,
+              date: payload.date,
+              userId,
+            })
+            return { ...transaction, receipt }
+          }
+
+          return transaction
         })
       } catch (error) {
+        if (error?.code === '23505') {
+          throw createHttpError(409, 'CONFLICT', 'Nomor kwitansi bentrok dengan kwitansi lain. Silakan simpan ulang.')
+        }
         throw mapPgErrorToHttpError(error)
       }
     },

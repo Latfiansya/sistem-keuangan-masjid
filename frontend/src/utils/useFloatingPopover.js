@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+function hasFixedContainingBlock(element) {
+  if (!element || typeof window === 'undefined') return false
+  const computed = window.getComputedStyle(element)
+  return (
+    computed.transform !== 'none' ||
+    computed.perspective !== 'none' ||
+    computed.filter !== 'none' ||
+    computed.backdropFilter !== 'none' ||
+    computed.contain === 'paint' ||
+    computed.contain === 'layout' ||
+    computed.contain === 'strict' ||
+    computed.contain === 'content'
+  )
+}
+
 // Mengelola posisi fixed, auto-flip, portal target (<dialog> atau document.body), serta keamanan scroll/Escape.
 export function useFloatingPopover({
   open,
@@ -10,7 +25,7 @@ export function useFloatingPopover({
 } = {}) {
   const triggerRef = useRef(null)
   const popoverRef = useRef(null)
-  const [style, setStyle] = useState(null)
+  const [positionStyle, setPositionStyle] = useState(null)
   const [portalTarget, setPortalTarget] = useState(null)
 
   const updatePosition = useCallback(() => {
@@ -25,47 +40,60 @@ export function useFloatingPopover({
     }
 
     const parentDialog = triggerRef.current.closest('dialog')
+    let originX = 0
+    let originY = 0
+    let minViewportX = 12
+    let maxViewportX = viewportWidth - 12
+
     if (parentDialog) {
       const dialogRect = parentDialog.getBoundingClientRect()
       if (rect.bottom < dialogRect.top || rect.top > dialogRect.bottom) {
         onClose?.()
         return
       }
+      if (hasFixedContainingBlock(parentDialog)) {
+        originX = dialogRect.left + parentDialog.clientLeft
+        originY = dialogRect.top + parentDialog.clientTop
+        minViewportX = Math.max(12, dialogRect.left + 8)
+        maxViewportX = Math.min(viewportWidth - 12, dialogRect.right - 8)
+      }
     }
 
     const gap = 6
     const measuredHeight = popoverRef.current?.offsetHeight || estimatedHeight
     const measuredWidth = popoverRef.current?.offsetWidth || 0
-    const width = matchTriggerWidth
+    const availableWidth = Math.max(160, maxViewportX - minViewportX)
+
+    const rawWidth = matchTriggerWidth
       ? Math.max(rect.width, minWidth)
-      : Math.max(minWidth, measuredWidth, rect.width)
-    const clampedWidth = Math.min(width, viewportWidth - 24)
+      : (measuredWidth > 0 ? measuredWidth : minWidth || 274)
+    const clampedWidth = Math.min(rawWidth, availableWidth)
 
     const spaceBelow = viewportHeight - rect.bottom - gap - 12
     const spaceAbove = rect.top - gap - 12
-    const placeAbove = spaceBelow < Math.min(measuredHeight, estimatedHeight) && spaceAbove > spaceBelow
+    const effectiveHeight = Math.min(measuredHeight, Math.max(estimatedHeight, measuredHeight))
+    const placeAbove = spaceBelow < effectiveHeight && spaceAbove > spaceBelow
 
-    const top = placeAbove
-      ? Math.max(12, rect.top - gap - Math.min(measuredHeight, spaceAbove))
-      : Math.min(viewportHeight - 12 - Math.min(measuredHeight, 220), rect.bottom + gap)
+    const viewportTop = placeAbove
+      ? Math.max(12, rect.top - gap - Math.min(effectiveHeight, spaceAbove))
+      : Math.min(viewportHeight - 12 - Math.min(effectiveHeight, 220), rect.bottom + gap)
 
-    const maxLeft = Math.max(12, viewportWidth - clampedWidth - 12)
-    const left = Math.min(Math.max(12, rect.left), maxLeft)
+    const maxLeft = Math.max(minViewportX, maxViewportX - clampedWidth)
+    const viewportLeft = Math.min(Math.max(minViewportX, rect.left), maxLeft)
 
-    setStyle({
-      top: `${Math.round(top)}px`,
-      left: `${Math.round(left)}px`,
-      ...(matchTriggerWidth ? { width: `${Math.round(clampedWidth)}px` } : { minWidth: `${Math.round(clampedWidth)}px` }),
+    setPositionStyle({
+      top: `${Math.round(viewportTop - originY)}px`,
+      left: `${Math.round(viewportLeft - originX)}px`,
+      ...(matchTriggerWidth ? { width: `${Math.round(clampedWidth)}px` } : {}),
     })
   }, [estimatedHeight, matchTriggerWidth, minWidth, onClose])
 
   useLayoutEffect(() => {
-    if (!open || typeof document === 'undefined') {
-      setStyle(null)
-      return
-    }
+    if (!open || typeof document === 'undefined') return undefined
     setPortalTarget(triggerRef.current?.closest('dialog') || document.body)
     updatePosition()
+    const rafId = window.requestAnimationFrame(() => updatePosition())
+    return () => window.cancelAnimationFrame(rafId)
   }, [open, updatePosition])
 
   useEffect(() => {
@@ -104,5 +132,6 @@ export function useFloatingPopover({
     }
   }, [open, onClose, updatePosition])
 
+  const style = open ? positionStyle : null
   return { triggerRef, popoverRef, style, portalTarget, updatePosition }
 }

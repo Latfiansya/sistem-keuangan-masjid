@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router'
 import { execFileSync } from 'node:child_process'
 import { emptyReceipt, receiptAmountInWords, receiptDateFromIso, receiptDateToIso, validateReceipt } from '../src/utils/adminReceipt.js'
 
-const valid = { payer: 'Hamba Allah', amount: '1250000', purpose: 'Donasi pembangunan', method: 'QRIS', date: '29/02/2024' }
+const valid = { type: 'pemasukan', payer: 'Hamba Allah', amount: '1250000', purpose: 'Donasi pembangunan', method: 'QRIS', date: '29/02/2024' }
 
 test('terbilang Indonesia tepat untuk satuan, belas, puluh, ratus, ribu, juta dan miliar', () => {
   for (const [number, words] of [[0, 'Nol'], [1, 'Satu'], [11, 'Sebelas'], [12, 'Dua belas'], [20, 'Dua puluh'], [21, 'Dua puluh satu'], [100, 'Seratus'], [111, 'Seratus sebelas'], [1000, 'Seribu'], [1011, 'Seribu sebelas'], [1250000, 'Satu juta dua ratus lima puluh ribu'], [1000000001, 'Satu miliar satu'], [999999999999, 'Sembilan ratus sembilan puluh sembilan miliar sembilan ratus sembilan puluh sembilan juta sembilan ratus sembilan puluh sembilan ribu sembilan ratus sembilan puluh sembilan']]) assert.equal(receiptAmountInWords(number), `${words} rupiah`)
@@ -47,7 +47,7 @@ test('tanggal hari ini memakai kalender lokal pada kedua sisi pergantian tanggal
   }
 })
 
-test('route/menu kwitansi dan pratinjau awal eksplisit draft, tanpa nomor resmi atau unduhan kosong', async () => {
+test('route/menu kwitansi dan pratinjau awal eksplisit draft, logo masjid, judul 1 baris, dan label dinamis', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { middlewareMode: true, ws: false, hmr: false }, appType: 'custom' })
   try {
     const { default: App } = await server.ssrLoadModule('/src/App.jsx')
@@ -56,12 +56,30 @@ test('route/menu kwitansi dan pratinjau awal eksplisit draft, tanpa nomor resmi 
       assert.match(html, /<h1>Kwitansi<\/h1>/)
       assert.match(html, /aria-current="page"[^>]*href="\/admin\/kwitansi"/)
       assert.match(html, /Pratinjau Draf · Belum Diterbitkan/)
+      assert.match(html, /<h3>KWITANSI<\/h3>/)
+      assert.doesNotMatch(html, /MASJID AL-HIDAYAH SOROLATEN/)
+      assert.match(html, /masjid-logo\.webp/)
+      assert.match(html, /Telah terima dari:/)
       assert.match(html, /Diterbitkan secara digital oleh Masjid Al-Hidayah/)
-      assert.match(html, /Buat, kelola, dan unduh kwitansi infaq \(PNG\)/)
+      assert.match(html, /Buat, kelola, dan unduh kwitansi infaq &amp; pengeluaran \(PNG\)/)
       assert.match(html, /Belum diterbitkan/)
       assert.match(html, /disabled=""[^>]*aria-describedby="admin-receipt-download-note"/)
-      assert.doesNotMatch(html, /generated dengan web|public-layout|public-footer|admin-login-form|<dialog/)
+      assert.doesNotMatch(html, /generated dengan web|public-layout|public-footer|admin-login-form|<dialog|<select\b|type="date"/)
     }
+    const { default: AdminReceiptForm } = await server.ssrLoadModule('/src/components/AdminReceiptForm.jsx')
+    const expenseFormHtml = renderToStaticMarkup(h(AdminReceiptForm, {
+      mode: 'create',
+      receipt: { ...emptyReceipt, type: 'pengeluaran', date: valid.date },
+      apiMode: true,
+      returnFocusRef: { current: null },
+      onSave: () => {},
+      onClose: () => {},
+    }))
+    assert.match(expenseFormHtml, /Jenis Kwitansi/)
+    assert.match(expenseFormHtml, /Telah diserahkan kepada/)
+    assert.match(expenseFormHtml, /Untuk Keperluan/)
+    assert.doesNotMatch(expenseFormHtml, /Masuk ke Kategori Dana|<select\b|type="date"/)
+
     const { createReceiptPng } = await server.ssrLoadModule('/src/services/adminReceiptExportService.js')
     await assert.rejects(createReceiptPng({ sheet: null, date: valid.date }), /belum siap/)
   } finally { await server.close() }

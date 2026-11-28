@@ -6,7 +6,17 @@ import { dataSource } from '../utils/env.js'
 
 export default function AdminTransactionForm({ type, categories, onSave, onClose, returnFocusRef }) {
   const dialogRef = useRef(null)
-  const [values, setValues] = useState(() => ({ date: getLocalTransactionDate(), categoryId: '', description: '', amount: '', personName: '', showDonorNamePublic: false, notes: '' }))
+  const [values, setValues] = useState(() => ({
+    date: getLocalTransactionDate(),
+    categoryId: '',
+    description: '',
+    amount: '',
+    personName: '',
+    showDonorNamePublic: false,
+    notes: '',
+    createReceipt: false,
+    receiptPaymentMethod: 'Tunai',
+  }))
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const income = type === 'income'
@@ -73,7 +83,7 @@ export default function AdminTransactionForm({ type, categories, onSave, onClose
   return <dialog ref={dialogRef} className={`admin-transaction-dialog admin-transaction-dialog--${type}`} aria-labelledby="admin-transaction-title" aria-describedby="admin-transaction-note" onCancel={(event) => { event.preventDefault(); if (!submitting) onClose() }} onKeyDown={trapFocus}>
     <header><button type="button" disabled={submitting} onClick={onClose} aria-label={`Tutup tambah ${label.toLowerCase()}`}><ChevronLeft size={22} aria-hidden="true" /></button><div><h2 id="admin-transaction-title">Tambah {label}</h2><p>Catat {label.toLowerCase()} dana masjid</p></div></header>
     <form noValidate onSubmit={submit} aria-busy={submitting}>
-      <AdminTransactionFields values={values} errors={errors} categories={categories} type={type} change={change} />
+      <AdminTransactionFields values={values} errors={errors} categories={categories} type={type} change={change} allowCreateReceipt />
       <p id="admin-transaction-note" className="admin-transaction-note">{dataSource === 'mock' ? `${income ? 'Transaksi dan pilihan nama publik hanya simulasi sesi admin, belum tersimpan ke server.' : 'Transaksi hanya simulasi sesi admin, belum tersimpan ke server.'} Daftar, laporan dan ekspor simulasi memakai data aktif; snapshot saldo Dashboard tetap.` : 'Transaksi akan langsung disimpan ke database dan memperbarui saldo kategori terkait.'}</p>
       {errors.form && <p className="admin-transaction-error" role="alert">{errors.form}</p>}
       <footer><button type="button" disabled={submitting} onClick={onClose}>Batal</button><button type="submit" className="admin-transaction-save" disabled={submitting}><Check size={16} aria-hidden="true" />{submitting ? 'Menyimpan…' : `Simpan ${label}`}</button></footer>

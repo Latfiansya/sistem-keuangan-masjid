@@ -11,20 +11,18 @@ export function toReceiptView(receipt) {
   return {
     id: receipt.id,
     number: receipt.number,
+    type: receipt.type === 'pengeluaran' ? 'pengeluaran' : 'pemasukan',
     payer: receipt.payer,
     purpose: receipt.purpose,
     method: METHOD_FROM_API[receipt.method] || receipt.method,
     amount: String(receipt.amount),
     date: receiptDateFromIso(receipt.date),
-    categoryId: receipt.categoryId,
-    categoryLabel: receipt.categoryLabel,
+    transactionId: receipt.transactionId || null,
+    categoryId: receipt.categoryId || null,
+    categoryLabel: receipt.categoryLabel || '',
     status: receipt.status,
     cancelledAt: receipt.cancelledAt,
   }
-}
-
-export function validateReceiptCategory(values, categories = []) {
-  return categories.some((category) => category.id === values.categoryId) ? {} : { categoryId: 'Pilih kategori dana tempat pemasukan ini dicatat.' }
 }
 
 export async function getAdminReceipts({ signal } = {}) {
@@ -37,7 +35,7 @@ export async function getAdminReceipts({ signal } = {}) {
 
 function toReceiptPayload(values) {
   return {
-    categoryId: values.categoryId,
+    type: values.type === 'pengeluaran' ? 'pengeluaran' : 'pemasukan',
     payer: String(values.payer || '').trim(),
     purpose: String(values.purpose || '').trim(),
     method: METHOD_TO_API[values.method] || values.method,
@@ -52,7 +50,7 @@ export async function createAdminReceipt(values, { signal } = {}) {
   return toReceiptView(created)
 }
 
-// Mengubah kwitansi beserta transaksi pemasukannya; nomor kwitansi tetap.
+// Mengubah isi dokumen kwitansi mandiri/terhubung tanpa mengubah nomor maupun saldo kas.
 export async function updateAdminReceipt(id, values, { signal } = {}) {
   if (dataSource === 'mock') throw new Error('Ubah kwitansi hanya tersedia pada mode API.')
   const updated = await apiRequest(`/admin/receipts/${encodeURIComponent(id)}`, { method: 'PUT', body: toReceiptPayload(values), signal })

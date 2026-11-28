@@ -1,6 +1,10 @@
+export const receiptTypes = [
+  { value: 'pemasukan', label: 'Pemasukan' },
+  { value: 'pengeluaran', label: 'Pengeluaran' },
+]
 export const receiptMethods = ['Tunai', 'Transfer Bank', 'QRIS']
-export const emptyReceipt = { payer: '', amount: '', purpose: '', method: '', date: '' }
-// Batas panjang mengikuti kolom t_kwitansi (telah_terima_dari 150) dan uraian t_transaksi (255).
+export const emptyReceipt = { type: 'pemasukan', payer: '', amount: '', purpose: '', method: '', date: '' }
+// Batas panjang mengikuti kolom t_kwitansi (telah_terima_dari 150) dan uraian (255).
 export const receiptTextLimits = { payer: 100, purpose: 255 }
 
 export function receiptDateToIso(value) {
@@ -23,9 +27,16 @@ export function getLocalReceiptDate(date = new Date()) {
 
 export function validateReceipt(values) {
   const errors = {}
-  for (const [field, label, limit] of [['payer', 'Nama pemberi pembayaran', receiptTextLimits.payer], ['purpose', 'Tujuan pembayaran', receiptTextLimits.purpose]]) {
-    if (!values[field].trim()) errors[field] = `${label} wajib diisi.`
-    else if (values[field].trim().length > limit || [...values[field]].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) errors[field] = `${label} tidak valid atau terlalu panjang.`
+  const type = values.type === 'pengeluaran' ? 'pengeluaran' : 'pemasukan'
+  if (values.type !== undefined && !['pemasukan', 'pengeluaran'].includes(values.type)) {
+    errors.type = 'Pilih jenis kwitansi yang valid.'
+  }
+  const payerLabel = type === 'pengeluaran' ? 'Nama penerima dana' : 'Nama pemberi infaq'
+  const purposeLabel = type === 'pengeluaran' ? 'Keperluan pengeluaran' : 'Tujuan pembayaran'
+  for (const [field, label, limit] of [['payer', payerLabel, receiptTextLimits.payer], ['purpose', purposeLabel, receiptTextLimits.purpose]]) {
+    const text = String(values[field] ?? '')
+    if (!text.trim()) errors[field] = `${label} wajib diisi.`
+    else if (text.trim().length > limit || [...text].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) errors[field] = `${label} tidak valid atau terlalu panjang.`
   }
   if (!/^\d{1,12}$/.test(values.amount) || Number(values.amount) <= 0) errors.amount = 'Masukkan rupiah bulat positif, maksimal 999.999.999.999, tanpa desimal.'
   if (!receiptMethods.includes(values.method)) errors.method = 'Pilih metode pembayaran.'

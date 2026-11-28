@@ -168,7 +168,7 @@ test('mode API memanggil /api/admin/donation-settings tanpa fallback mock; route
     assert.match(html, /<h1>Infaq<\/h1>/)
     assert.match(html, /Pengaturan Infaq/)
     assert.match(html, /aria-current="page"[^>]*href="\/admin\/donasi"/)
-    assert.doesNotMatch(html, /public-footer|public-layout|Pengaturan Donasi|Scan QRIS/)
+    assert.doesNotMatch(html, /public-footer|public-layout|Pengaturan Donasi|Scan QRIS|Pastikan tujuan infaq benar|admin-donation-safety/)
   }
   const api = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { middlewareMode: true, ws: false, hmr: false }, appType: 'custom', define: { 'import.meta.env.VITE_DATA_SOURCE': '"api"' } })
   const originalFetch = globalThis.fetch

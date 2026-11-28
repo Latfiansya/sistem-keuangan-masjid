@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, Check, History, ListChecks, Pencil, Plus, Trash2, TriangleAlert, Users, X } from 'lucide-react'
 import {
   createAdminProfileContent,
@@ -15,6 +15,16 @@ import './AdminProfileContentPage.css'
 
 const sectionIcons = { missions: ListChecks, programs: BookOpen, history: History, officers: Users }
 
+function cloneProfileContent(content) {
+  if (!content) return null
+  return Object.fromEntries(
+    profileContentSections.map((section) => [
+      section.id,
+      (content[section.id] || []).map((item) => ({ ...item })),
+    ])
+  )
+}
+
 // Judul dan keterangan singkat tiap kartu sesuai jenis konten.
 function describeItem(sectionId, item) {
   if (sectionId === 'missions') return { title: item.text, details: [`Urutan ${item.order}`] }
@@ -23,12 +33,11 @@ function describeItem(sectionId, item) {
   return { title: item.name, details: [item.role, item.note, `Urutan ${item.order}`].filter(Boolean) }
 }
 
-function ProfileContentDialog({ mode, section, item, onDone, onClose, returnFocusRef }) {
+function ProfileContentDialog({ mode, section, item, onStage, onClose, returnFocusRef }) {
   const dialogRef = useRef(null)
   const deleting = mode === 'delete'
   const [values, setValues] = useState(() => (item ? { ...item } : emptyProfileContentValues(section.id)))
   const [errors, setErrors] = useState({})
-  const [submitting, setSubmitting] = useState(false)
   const label = section.singular.toLowerCase()
 
   useEffect(() => {
@@ -50,9 +59,8 @@ function ProfileContentDialog({ mode, section, item, onDone, onClose, returnFocu
     setErrors((previous) => ({ ...previous, [key]: '', form: '' }))
   }
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault()
-    if (submitting) return
     if (!deleting) {
       const validation = validateProfileContent(section.id, values)
       setErrors(validation)
@@ -62,39 +70,29 @@ function ProfileContentDialog({ mode, section, item, onDone, onClose, returnFocu
         return
       }
     }
-    setSubmitting(true)
-    try {
-      if (deleting) await deleteAdminProfileContent(section.id, item.id)
-      else if (mode === 'edit') await updateAdminProfileContent(section.id, item.id, values)
-      else await createAdminProfileContent(section.id, values)
-      await onDone(mode)
-    } catch (cause) {
-      setErrors({ form: cause.message })
-    } finally {
-      setSubmitting(false)
-    }
+    onStage({ mode, section, item, values })
   }
 
   const titleId = 'admin-content-dialog-title'
   const heading = deleting ? `Hapus ${section.singular}?` : `${mode === 'edit' ? 'Ubah' : 'Tambah'} ${section.singular}`
   return (
-    <dialog ref={dialogRef} className={`admin-crud-dialog${deleting ? ' admin-crud-dialog--delete' : ''}`} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); if (!submitting) onClose() }}>
+    <dialog ref={dialogRef} className={`admin-crud-dialog${deleting ? ' admin-crud-dialog--delete' : ''}`} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose() }}>
       <header>
         <h2 id={titleId}>{heading}</h2>
-        <button type="button" disabled={submitting} aria-label={`Tutup dialog ${label}`} onClick={onClose}><X size={22} aria-hidden="true" /></button>
+        <button type="button" aria-label={`Tutup dialog ${label}`} onClick={onClose}><X size={22} aria-hidden="true" /></button>
       </header>
-      <form noValidate onSubmit={submit} aria-busy={submitting}>
+      <form noValidate onSubmit={submit}>
         {deleting ? (
           <div className="admin-crud-warning">
             <TriangleAlert size={22} aria-hidden="true" />
-            <p>Hapus {label} <strong>{describeItem(section.id, item).title}</strong>? Data akan hilang dari halaman publik.</p>
+            <p>Hapus {label} <strong>{describeItem(section.id, item).title}</strong> dari draf? Perubahan permanen berlaku setelah klik Simpan Perubahan.</p>
           </div>
         ) : section.fields.map((field) => {
           const id = `admin-content-${field.key}`
           if (field.type === 'boolean') {
             return (
               <label key={field.key} className="admin-crud-checkbox" htmlFor={id}>
-                <input id={id} name={field.key} type="checkbox" disabled={submitting} checked={values[field.key] !== false} onChange={(event) => change(field.key, event.target.checked)} />
+                <input id={id} name={field.key} type="checkbox" checked={values[field.key] !== false} onChange={(event) => change(field.key, event.target.checked)} />
                 {field.label}
               </label>
             )
@@ -102,7 +100,6 @@ function ProfileContentDialog({ mode, section, item, onDone, onClose, returnFocu
           const common = {
             id,
             name: field.key,
-            disabled: submitting,
             value: values[field.key] ?? '',
             placeholder: field.placeholder,
             'aria-invalid': Boolean(errors[field.key]),
@@ -123,10 +120,10 @@ function ProfileContentDialog({ mode, section, item, onDone, onClose, returnFocu
         })}
         {errors.form && <p className="admin-crud-error" role="alert">{errors.form}</p>}
         <footer>
-          <button type="button" className="admin-crud-cancel" disabled={submitting} onClick={onClose}>Batal</button>
-          <button type="submit" className={deleting ? 'admin-crud-delete-confirm' : 'admin-crud-save'} disabled={submitting}>
+          <button type="button" className="admin-crud-cancel" onClick={onClose}>Batal</button>
+          <button type="submit" className={deleting ? 'admin-crud-delete-confirm' : 'admin-crud-save'}>
             {deleting ? <Trash2 size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
-            {submitting ? 'Memproses…' : deleting ? `Ya, Hapus ${section.singular}` : `Simpan ${section.singular}`}
+            {deleting ? 'Hapus dari Draf' : 'Terapkan ke Draf'}
           </button>
         </footer>
       </form>
@@ -136,10 +133,15 @@ function ProfileContentDialog({ mode, section, item, onDone, onClose, returnFocu
 
 export default function AdminProfileContentPage() {
   const mock = dataSource === 'mock'
-  const [content, setContent] = useState(null)
+  const [savedContent, setSavedContent] = useState(null)
+  const [draftContent, setDraftContent] = useState(null)
+  const [deletedItems, setDeletedItems] = useState([])
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
+  const [feedbackError, setFeedbackError] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [dialog, setDialog] = useState(null)
+  const tempIdRef = useRef(1)
   const returnFocusRef = useRef(null)
   const feedbackRef = useRef(null)
 
@@ -147,26 +149,131 @@ export default function AdminProfileContentPage() {
     if (feedback) feedbackRef.current?.scrollIntoView({ block: 'nearest' })
   }, [feedback])
 
+  const reloadContent = useCallback(async ({ signal } = {}) => {
+    const data = await getAdminProfileContent({ signal })
+    setSavedContent(cloneProfileContent(data))
+    setDraftContent(cloneProfileContent(data))
+    setDeletedItems([])
+  }, [])
+
   useEffect(() => {
     const controller = new AbortController()
     getAdminProfileContent({ signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted) setContent(data) })
+      .then((data) => {
+        if (controller.signal.aborted) return
+        setSavedContent(cloneProfileContent(data))
+        setDraftContent(cloneProfileContent(data))
+      })
       .catch((cause) => { if (!controller.signal.aborted) setError(cause.message) })
     return () => controller.abort()
   }, [])
 
+  const pendingCount = useMemo(() => {
+    if (!draftContent) return 0
+    const stagedItems = profileContentSections.reduce(
+      (sum, section) => sum + (draftContent[section.id] || []).filter((item) => item._draftState).length,
+      0
+    )
+    return deletedItems.length + stagedItems
+  }, [draftContent, deletedItems])
+
   function openDialog(mode, section, item, event) {
+    if (saving) return
     returnFocusRef.current = event.currentTarget
     setFeedback('')
+    setFeedbackError(false)
     setDialog({ mode, section, item })
   }
 
-  async function handleDone(mode) {
-    const { section } = dialog
-    setContent(await getAdminProfileContent())
+  function handleStage({ mode, section, item, values }) {
+    setDraftContent((previous) => {
+      if (!previous) return previous
+      const next = cloneProfileContent(previous)
+      const list = next[section.id]
+      if (mode === 'delete') {
+        next[section.id] = list.filter((entry) => entry.id !== item.id)
+        return next
+      }
+
+      const normalized = {
+        ...values,
+        order: Number(values.order) || 0,
+        ...(section.id === 'history' ? { year: Number(values.year) || values.year } : {}),
+      }
+
+      if (mode === 'add') {
+        list.push({
+          ...normalized,
+          id: `__draft_${section.id}_${tempIdRef.current++}`,
+          _draftState: 'new',
+        })
+        list.sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+        return next
+      }
+
+      next[section.id] = list.map((entry) =>
+        entry.id === item.id
+          ? { ...entry, ...normalized, _draftState: entry._draftState === 'new' ? 'new' : 'edited' }
+          : entry
+      ).sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+      return next
+    })
+
+    if (mode === 'delete' && item._draftState !== 'new') {
+      setDeletedItems((previous) =>
+        previous.some((entry) => entry.sectionId === section.id && entry.id === item.id)
+          ? previous
+          : [...previous, { sectionId: section.id, id: item.id }]
+      )
+    }
+
     setDialog(null)
-    const action = mode === 'delete' ? 'dihapus' : mode === 'edit' ? 'diperbarui' : 'ditambahkan'
-    setFeedback(`${section.singular} berhasil ${action}${mock ? ' (simulasi, belum tersimpan ke server).' : ' di database.'}`)
+    setFeedbackError(false)
+    const action = mode === 'delete' ? 'ditandai untuk dihapus' : mode === 'edit' ? 'diperbarui di draf' : 'ditambahkan ke draf'
+    setFeedback(`${section.singular} ${action}. Klik Simpan Perubahan di bagian bawah untuk menyimpan.`)
+  }
+
+  function handleCancelAll() {
+    if (!savedContent || saving) return
+    setDraftContent(cloneProfileContent(savedContent))
+    setDeletedItems([])
+    setFeedbackError(false)
+    setFeedback('Perubahan konten profil yang belum disimpan dibatalkan. Daftar kembali ke data tersimpan terakhir.')
+  }
+
+  async function handleSaveAll() {
+    if (!draftContent || saving || pendingCount === 0) return
+    setSaving(true)
+    setFeedback('')
+    setFeedbackError(false)
+    try {
+      for (const removed of deletedItems) {
+        await deleteAdminProfileContent(removed.sectionId, removed.id)
+      }
+      for (const section of profileContentSections) {
+        const items = draftContent[section.id] || []
+        for (const item of items) {
+          if (item._draftState === 'edited') {
+            const payload = { ...item }
+            delete payload._draftState
+            await updateAdminProfileContent(section.id, item.id, payload)
+          } else if (item._draftState === 'new') {
+            const payload = { ...item }
+            delete payload._draftState
+            delete payload.id
+            await createAdminProfileContent(section.id, payload)
+          }
+        }
+      }
+      await reloadContent()
+      setFeedback(`Seluruh perubahan konten profil berhasil disimpan${mock ? ' (simulasi, belum tersimpan ke server).' : ' ke database.'}`)
+    } catch (cause) {
+      await reloadContent().catch(() => {})
+      setFeedbackError(true)
+      setFeedback(`Sebagian atau seluruh perubahan gagal disimpan: ${cause.message}`)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -174,12 +281,11 @@ export default function AdminProfileContentPage() {
       <header className="admin-content-heading">
         <div><h2>Konten Profil</h2><p>Kelola misi, program, sejarah, dan pengurus yang tampil di website</p></div>
       </header>
-      {feedback && <p ref={feedbackRef} className="admin-crud-feedback" role="status">{feedback}</p>}
-      {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !content ? <p className="admin-dashboard-state" role="status">Memuat konten profil…</p> : (
+      {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !draftContent ? <p className="admin-dashboard-state" role="status">Memuat konten profil…</p> : (
         <>
           {profileContentSections.map((section) => {
             const Icon = sectionIcons[section.id]
-            const items = content[section.id]
+            const items = draftContent[section.id]
             return (
               <section key={section.id} className="admin-panel admin-content-section" aria-labelledby={`admin-content-${section.id}`}>
                 <header className="admin-content-section-heading">
@@ -188,7 +294,7 @@ export default function AdminProfileContentPage() {
                     <h3 id={`admin-content-${section.id}`}>{section.title} <span className="admin-content-count">{items.length}</span></h3>
                     <p>{section.description}</p>
                   </div>
-                  <button className="admin-content-add" type="button" disabled={Boolean(dialog)} onClick={(event) => openDialog('add', section, null, event)}><Plus size={16} aria-hidden="true" />Tambah {section.singular}</button>
+                  <button className="admin-content-add" type="button" disabled={Boolean(dialog) || saving} onClick={(event) => openDialog('add', section, null, event)}><Plus size={16} aria-hidden="true" />Tambah {section.singular}</button>
                 </header>
                 {items.length ? (
                   <ul className="admin-content-list">
@@ -197,12 +303,17 @@ export default function AdminProfileContentPage() {
                       return (
                         <li key={item.id} className="admin-content-item">
                           <div className="admin-content-copy">
-                            <h4>{title}{item.active === false && <span className="admin-content-hidden">Disembunyikan</span>}</h4>
+                            <h4>
+                              {title}
+                              {item.active === false && <span className="admin-content-hidden">Disembunyikan</span>}
+                              {item._draftState === 'new' && <span className="admin-draft-badge admin-draft-badge--new">Draf baru</span>}
+                              {item._draftState === 'edited' && <span className="admin-draft-badge">Diubah</span>}
+                            </h4>
                             {details.length > 0 && <p>{details.join(' · ')}</p>}
                           </div>
                           <div className="admin-content-actions">
-                            <button type="button" aria-label={`Ubah ${section.singular.toLowerCase()} ${title}`} title={`Ubah ${section.singular.toLowerCase()}`} onClick={(event) => openDialog('edit', section, item, event)}><Pencil size={16} aria-hidden="true" /></button>
-                            <button type="button" aria-label={`Hapus ${section.singular.toLowerCase()} ${title}`} title={`Hapus ${section.singular.toLowerCase()}`} onClick={(event) => openDialog('delete', section, item, event)}><Trash2 size={16} aria-hidden="true" /></button>
+                            <button type="button" disabled={saving} aria-label={`Ubah ${section.singular.toLowerCase()} ${title}`} title={`Ubah ${section.singular.toLowerCase()}`} onClick={(event) => openDialog('edit', section, item, event)}><Pencil size={16} aria-hidden="true" /></button>
+                            <button type="button" disabled={saving} aria-label={`Hapus ${section.singular.toLowerCase()} ${title}`} title={`Hapus ${section.singular.toLowerCase()}`} onClick={(event) => openDialog('delete', section, item, event)}><Trash2 size={16} aria-hidden="true" /></button>
                           </div>
                         </li>
                       )
@@ -213,9 +324,31 @@ export default function AdminProfileContentPage() {
             )
           })}
           <p className="admin-content-note">{mock ? 'Mode simulasi: perubahan hanya berlaku selama halaman admin terbuka dan hilang saat dimuat ulang. Halaman publik tidak berubah.' : 'Visi diatur pada menu Profil Masjid.'}</p>
+          <footer className="admin-content-footer">
+            <div>
+              <strong>{mock ? 'Simpan konten profil (simulasi)' : 'Simpan perubahan konten profil'}</strong>
+              <p>
+                {pendingCount > 0
+                  ? `${pendingCount} perubahan belum disimpan. Klik Simpan Perubahan untuk menerapkan atau Batal untuk membatalkan.`
+                  : 'Belum ada perubahan tertunda. Tambah, ubah, atau hapus item lalu klik Simpan Perubahan.'}
+              </p>
+            </div>
+            <div className="admin-content-footer-actions">
+              <button type="button" className="admin-content-footer-cancel" onClick={handleCancelAll} disabled={saving || pendingCount === 0}>Batal</button>
+              <button type="button" className="admin-content-footer-save" onClick={handleSaveAll} disabled={saving || pendingCount === 0}>
+                <Check size={15} aria-hidden="true" />
+                {saving ? 'Menyimpan…' : 'Simpan Perubahan'}
+              </button>
+            </div>
+          </footer>
+          {feedback && (
+            <p ref={feedbackRef} className={feedbackError ? 'admin-crud-feedback admin-crud-feedback--error' : 'admin-crud-feedback'} role={feedbackError ? 'alert' : 'status'}>
+              {feedback}
+            </p>
+          )}
         </>
       )}
-      {dialog && <ProfileContentDialog {...dialog} onDone={handleDone} onClose={() => setDialog(null)} returnFocusRef={returnFocusRef} />}
+      {dialog && <ProfileContentDialog {...dialog} onStage={handleStage} onClose={() => setDialog(null)} returnFocusRef={returnFocusRef} />}
     </div>
   )
 }

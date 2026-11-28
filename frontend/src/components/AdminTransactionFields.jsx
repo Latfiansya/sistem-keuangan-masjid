@@ -1,8 +1,9 @@
 import AdminRupiahInput from './AdminRupiahInput.jsx'
 import CustomDatePicker from './CustomDatePicker.jsx'
 import CustomSelect from './CustomSelect.jsx'
+import { receiptMethods } from '../utils/adminReceipt.js'
 
-export default function AdminTransactionFields({ values, errors, categories, type, change, multilineDescription = false }) {
+export default function AdminTransactionFields({ values, errors, categories, type, change, multilineDescription = false, allowCreateReceipt = false }) {
   const income = type === 'income'
   const label = income ? 'Pemasukan' : 'Pengeluaran'
   const error = (name) => errors[name] && <p id={`admin-transaction-${name}-error`} className="admin-transaction-error" role="alert">{errors[name]}</p>
@@ -44,6 +45,44 @@ export default function AdminTransactionFields({ values, errors, categories, typ
       <div className="admin-transaction-field">{fieldLabel('amount', 'Nominal', true)}<AdminRupiahInput {...attributes('amount')} required />{error('amount')}</div>
       <div className="admin-transaction-field">{fieldLabel('personName', income ? 'Nama Pemberi Infaq' : 'Nama Penerima')}<input {...attributes('personName')} autoComplete="off" maxLength={100} placeholder={income ? 'Kosongkan untuk Hamba Allah' : 'Contoh: Toko Bangunan Maju'} />{error('personName')}</div>
       {income && <label className="admin-transaction-privacy"><input name="showDonorNamePublic" type="checkbox" checked={values.showDonorNamePublic} onChange={(event) => change('showDonorNamePublic', event.target.checked)} />Tampilkan nama pemberi infaq di laporan publik</label>}
+      {allowCreateReceipt && (
+        <>
+          <label className="admin-transaction-privacy">
+            <input
+              name="createReceipt"
+              type="checkbox"
+              checked={values.createReceipt === true}
+              onChange={(event) => change('createReceipt', event.target.checked)}
+            />
+            Buat kwitansi
+          </label>
+          {values.createReceipt === true && (
+            <div className="admin-transaction-receipt-box">
+              <div className="admin-transaction-field">
+                {fieldLabel('receiptPaymentMethod', 'Metode Pembayaran', true)}
+                <CustomSelect
+                  id="admin-transaction-receiptPaymentMethod"
+                  name="receiptPaymentMethod"
+                  required
+                  value={values.receiptPaymentMethod || 'Tunai'}
+                  placeholder="Pilih Metode Pembayaran"
+                  ariaLabel="Metode Pembayaran Kwitansi"
+                  ariaInvalid={Boolean(errors.receiptPaymentMethod)}
+                  ariaDescribedBy={errors.receiptPaymentMethod ? 'admin-transaction-receiptPaymentMethod-error' : undefined}
+                  options={receiptMethods.map((method) => ({ value: method, label: method }))}
+                  onChange={(nextMethod) => change('receiptPaymentMethod', nextMethod)}
+                />
+                {error('receiptPaymentMethod')}
+              </div>
+              <p className="admin-transaction-receipt-hint">
+                {income
+                  ? <>Bila Nama Pemberi Infaq dikosongkan, kwitansi otomatis diisi atas nama <strong>Hamba Allah</strong>.</>
+                  : <>Bila Nama Penerima dikosongkan, kwitansi otomatis diisi atas nama <strong>Penerima</strong>.</>}
+              </p>
+            </div>
+          )}
+        </>
+      )}
       <div className="admin-transaction-field">{fieldLabel('notes', 'Keterangan')}<textarea {...attributes('notes')} rows={3} maxLength={500} />{error('notes')}</div>
   </>
 }

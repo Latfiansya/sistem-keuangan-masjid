@@ -55,8 +55,8 @@ export default function CustomDatePicker({
   const { triggerRef, popoverRef, style, portalTarget } = useFloatingPopover({
     open,
     onClose: close,
-    estimatedHeight: 332,
-    minWidth: 300,
+    estimatedHeight: 280,
+    minWidth: 274,
     matchTriggerWidth: false,
   })
 
