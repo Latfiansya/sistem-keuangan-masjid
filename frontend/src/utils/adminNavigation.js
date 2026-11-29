@@ -10,6 +10,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LayoutList,
+  MessageCircleCheck,
   Receipt,
   Users,
 } from 'lucide-react'
@@ -23,6 +24,7 @@ export const adminNavigation = [
       { label: 'Kelola Dana', title: 'Kelola Dana Keuangan', icon: ArrowRightLeft, to: '/admin/kelola-dana' },
       { label: 'Kategori Dana', icon: Folder, to: '/admin/kategori-dana' },
       { label: 'Kwitansi', icon: Receipt, to: '/admin/kwitansi' },
+      { label: 'Konfirmasi Infaq', icon: MessageCircleCheck, to: '/admin/konfirmasi-infaq', badgeKey: 'pendingInfaqCount' },
       { label: 'Riwayat Aktivitas', icon: ClipboardList, to: '/admin/activity-log' },
     ]
   },

@@ -85,7 +85,7 @@ export async function createApiAdminTransaction(values, type, { signal } = {}) {
       categoryId: values.categoryId,
       description: values.description.trim(),
       amount: Number(values.amount),
-      ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+      notes: trimmedNotes,
       ...(createReceipt
         ? {
             createReceipt: true,
@@ -109,7 +109,7 @@ export async function updateApiAdminTransaction(id, values, type, { signal } = {
       categoryId: values.categoryId,
       description: values.description.trim(),
       amount: Number(values.amount),
-      ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+      notes: trimmedNotes,
     },
     signal,
   })

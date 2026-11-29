@@ -7,6 +7,7 @@ import { createAdminManagementController } from './controllers/adminManagementCo
 import { createAdminSettingsController } from './controllers/adminSettingsController.js'
 import { createFileController } from './controllers/fileController.js'
 import { createHealthController } from './controllers/healthController.js'
+import { createInfaqConfirmationController } from './controllers/infaqConfirmationController.js'
 import { createProfileContentController } from './controllers/profileContentController.js'
 import { createPublicController } from './controllers/publicController.js'
 import { createReceiptController } from './controllers/receiptController.js'
@@ -21,6 +22,7 @@ import { createAdminSettingsRepository } from './repositories/adminSettingsRepos
 import { createAgendaRepository } from './repositories/agendaRepository.js'
 import { createFileRepository } from './repositories/fileRepository.js'
 import { createFinanceReportRepository } from './repositories/financeReportRepository.js'
+import { createInfaqConfirmationRepository } from './repositories/infaqConfirmationRepository.js'
 import { createProfileContentRepository } from './repositories/profileContentRepository.js'
 import { createPublicContentRepository } from './repositories/publicContentRepository.js'
 import { createReceiptRepository } from './repositories/receiptRepository.js'
@@ -33,6 +35,7 @@ import { createAdminManagementService } from './services/adminManagementService.
 import { createAdminSettingsService } from './services/adminSettingsService.js'
 import { createAgendaService } from './services/agendaService.js'
 import { createFileService } from './services/fileService.js'
+import { createInfaqConfirmationService } from './services/infaqConfirmationService.js'
 import { createProfileContentService } from './services/profileContentService.js'
 import { createPublicContentService } from './services/publicContentService.js'
 import { createReceiptService } from './services/receiptService.js'
@@ -77,6 +80,8 @@ export function createApp(overrides = {}) {
   const fileRepository = repos.fileRepository ?? createFileRepository(dbPool)
   const receiptRepository = repos.receiptRepository ?? createReceiptRepository(dbPool)
   const transferRepository = repos.transferRepository ?? createTransferRepository(dbPool)
+  const infaqConfirmationRepository =
+    repos.infaqConfirmationRepository ?? createInfaqConfirmationRepository(dbPool)
 
   const app = express()
   app.set('trust proxy', trustProxy)
@@ -103,6 +108,10 @@ export function createApp(overrides = {}) {
     windowMs: rateLimitWindowMs,
     maxAttempts: rateLimitMax,
   })
+  const infaqRateLimiter = createRateLimiter({
+    windowMs: overrides.infaqRateLimitWindowMs ?? 5 * 60 * 1000,
+    maxAttempts: overrides.infaqRateLimitMax ?? 8,
+  })
 
   const adminFinanceService = createAdminFinanceService(adminFinanceRepository)
   const adminFinanceController = createAdminFinanceController(adminFinanceService)
@@ -112,6 +121,8 @@ export function createApp(overrides = {}) {
   const profileContentController = createProfileContentController(createProfileContentService(profileContentRepository))
   const fileController = createFileController(createFileService(fileRepository))
   const receiptController = createReceiptController(createReceiptService(receiptRepository))
+  const infaqConfirmationService = createInfaqConfirmationService(infaqConfirmationRepository)
+  const infaqConfirmationController = createInfaqConfirmationController(infaqConfirmationService)
   const adminManagementService = createAdminManagementService(adminManagementRepository, {
     authSecret,
     authTokenTtlMs,
@@ -139,7 +150,14 @@ export function createApp(overrides = {}) {
   app.use(apiBasePath || '/', createHealthRoutes(healthController))
   app.use(
     `${apiBasePath}/public`,
-    createPublicRoutes({ publicController, reportController, passwordRateLimiter, fileController })
+    createPublicRoutes({
+      publicController,
+      reportController,
+      passwordRateLimiter,
+      infaqConfirmationController,
+      infaqRateLimiter,
+      fileController,
+    })
   )
   app.use(
     `${apiBasePath}/admin`,
@@ -151,6 +169,7 @@ export function createApp(overrides = {}) {
       profileContentController,
       fileController,
       receiptController,
+      infaqConfirmationController,
       loginRateLimiter,
       requireAdminAuth,
     })

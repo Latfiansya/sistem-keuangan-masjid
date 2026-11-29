@@ -6,6 +6,7 @@ import { deleteApiAdminCategory, deleteMockAdminCategory, saveApiAdminCategory, 
 import { getAdminDashboard } from '../services/adminDashboardService.js'
 import { getAdminFinanceReport } from '../services/adminFinanceReportService.js'
 import { getAdminTransfers } from '../services/adminTransferService.js'
+import { listAdminInfaqConfirmations } from '../services/infaqConfirmationService.js'
 import { addMockAdminTransaction, createApiAdminTransaction, deleteApiAdminTransaction, deleteMockAdminTransaction, editMockAdminTransaction, updateApiAdminTransaction } from '../services/adminTransactionService.js'
 import { adminNavigation, getVisibleAdminNavigation } from '../utils/adminNavigation.js'
 import { dataSource } from '../utils/env.js'
@@ -32,6 +33,7 @@ export default function AdminLayout() {
   const [reportDownload, setReportDownload] = useState(null)
   const [donationDraft, setDonationDraft] = useState(null)
   const [receiptBanner, setReceiptBanner] = useState(null)
+  const [pendingInfaqCount, setPendingInfaqCount] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef(null)
   const navigationPanel = useRef(null)
@@ -40,11 +42,12 @@ export default function AdminLayout() {
     if (dataSource === 'mock') {
       return getAdminDashboard({ signal })
     }
-    const [summary, report, sessionUser, transfers] = await Promise.all([
+    const [summary, report, sessionUser, transfers, infaqSummary] = await Promise.all([
       getAdminDashboard({ signal }),
       getAdminFinanceReport({ signal }),
       getAdminSession({ signal }),
       getAdminTransfers({ signal }),
+      listAdminInfaqConfirmations({ status: 'menunggu' }, { signal }).catch(() => ({ pendingCount: 0 })),
     ])
     const account = sessionUser
       ? { name: sessionUser.name, email: sessionUser.email, role: sessionUser.role, initials: buildInitials(sessionUser.name) }
@@ -56,13 +59,19 @@ export default function AdminLayout() {
       apiTransfers: transfers,
       apiCoverage: report.coverage,
       historicalTransactionCount: report.historicalTransactionCount,
+      pendingInfaqCount: Number(infaqSummary?.pendingCount ?? 0),
     }
   }, [])
 
   useEffect(() => {
     const controller = new AbortController()
     loadWorkspace({ signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted) setDashboard(data) })
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setDashboard(data)
+          setPendingInfaqCount(Number(data?.pendingInfaqCount ?? 0))
+        }
+      })
       .catch((cause) => {
         if (controller.signal.aborted) return
         if (cause?.status === 401) {
@@ -150,7 +159,9 @@ export default function AdminLayout() {
   // Memuat ulang ringkasan saldo setelah perubahan di luar transaksi (misalnya transfer dana); mode mock memakai snapshot tetap.
   async function reloadWorkspace() {
     if (dataSource === 'mock') return
-    setDashboard(await loadWorkspace())
+    const next = await loadWorkspace()
+    setDashboard(next)
+    setPendingInfaqCount(Number(next?.pendingInfaqCount ?? 0))
   }
 
   async function handleLogout() {
@@ -173,9 +184,22 @@ export default function AdminLayout() {
         <nav className="admin-navigation" aria-label="Navigasi admin">
           {visibleNavigation.map((group) => <div className="admin-nav-group" key={group.label}>
             <p>{group.label}</p>
-            {group.items.map(({ label, icon: Icon, to }) => to
-              ? <NavLink className="admin-nav-link" key={label} to={to} onClick={() => setMenuOpen(false)}><Icon size={18} aria-hidden="true" />{label}</NavLink>
-              : <button className="admin-nav-link" key={label} type="button" disabled title={`${label} belum tersedia`}><Icon size={18} aria-hidden="true" />{label}</button>)}
+            {group.items.map(({ label, icon: Icon, to, badgeKey }) => {
+              const badgeCount = badgeKey === 'pendingInfaqCount' ? pendingInfaqCount : 0
+              return to
+                ? (
+                  <NavLink className="admin-nav-link" key={label} to={to} onClick={() => setMenuOpen(false)}>
+                    <Icon size={18} aria-hidden="true" />
+                    <span className="admin-nav-label">{label}</span>
+                    {badgeCount > 0 && (
+                      <span className="admin-nav-badge" aria-label={`${badgeCount} menunggu verifikasi`}>
+                        {badgeCount > 99 ? '99+' : badgeCount}
+                      </span>
+                    )}
+                  </NavLink>
+                )
+                : <button className="admin-nav-link" key={label} type="button" disabled title={`${label} belum tersedia`}><Icon size={18} aria-hidden="true" />{label}</button>
+            })}
           </div>)}
         </nav>
         <div className="admin-account">
@@ -216,7 +240,7 @@ export default function AdminLayout() {
               </div>
             </div>
           )}
-          <Outlet context={{ dashboard, error, saveCategory, deleteCategory, addTransaction, editTransaction, deleteTransaction, reloadWorkspace, reportView, setReportView, reportDownload, setReportDownload, donationDraft, setDonationDraft }} />
+          <Outlet context={{ dashboard, error, saveCategory, deleteCategory, addTransaction, editTransaction, deleteTransaction, reloadWorkspace, pendingInfaqCount, setPendingInfaqCount, reportView, setReportView, reportDownload, setReportDownload, donationDraft, setDonationDraft }} />
         </main>
       </div>
     </div>

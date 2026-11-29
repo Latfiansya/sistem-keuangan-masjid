@@ -12,7 +12,10 @@
 .admin-nav-group > p { margin: 0 8px 8px; color: #ffffff70; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
 .admin-nav-link { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 10px 12px; border: 0; border-radius: 13px; text-align: left; color: #d1e5cb; background: transparent; font-size: 14px; font-weight: 600; line-height: 1.45; }
 .admin-nav-link svg { flex-shrink: 0; }
+.admin-nav-label { flex: 1; min-width: 0; }
+.admin-nav-badge { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: #ffbc00; color: #523300; font-size: 11px; font-weight: 800; line-height: 1; }
 .admin-nav-link.active { color: #159447; background: #fff; box-shadow: 0 4px 8px #00390020; }
+.admin-nav-link.active .admin-nav-badge { background: #006b00; color: #fff; }
 .admin-nav-link:disabled { color: #b2ceaa; }
 .admin-account { display: flex; align-items: center; gap: 12px; min-height: 84px; padding: 18px 22px; border-top: 1px solid #ffffff15; }
 .admin-avatar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: #ffbc00; color: #694300; font-size: 12px; font-weight: 700; }

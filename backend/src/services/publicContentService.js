@@ -37,16 +37,29 @@ function sanitizePublicContact(contact) {
     locationVerified && isValidGoogleMapsEmbedUrl(contact.location?.embedUrl)
       ? contact.location.embedUrl.trim()
       : ''
-  const qrisVerified = contact.donation?.qris?.verified === true
+  const qrisEnabled = contact.donation?.qrisEnabled !== false
+  const bankEnabled = contact.donation?.bankEnabled !== false
+  const qrisVerified = qrisEnabled && contact.donation?.qris?.verified === true
 
-  const sanitizedBanks = Array.isArray(contact.donation?.banks)
+  const sanitizedBanks = bankEnabled && Array.isArray(contact.donation?.banks)
     ? contact.donation.banks.map(sanitizeBankAccount).filter((item) => item.verified).slice(0, 4)
     : []
-  const bank = sanitizedBanks[0] ?? sanitizeBankAccount(contact.donation?.bank)
-  const bank2 = sanitizedBanks[1] ?? sanitizeBankAccount(contact.donation?.bank2)
-  const banks = sanitizedBanks.length
-    ? sanitizedBanks
-    : [bank, bank2].filter((item) => item.verified)
+  const emptyBank = { verified: false, name: null, number: null, recipient: null }
+  const bank = bankEnabled ? (sanitizedBanks[0] ?? sanitizeBankAccount(contact.donation?.bank)) : { ...emptyBank }
+  const bank2 = bankEnabled ? (sanitizedBanks[1] ?? sanitizeBankAccount(contact.donation?.bank2)) : { ...emptyBank }
+  const banks = bankEnabled
+    ? (sanitizedBanks.length ? sanitizedBanks : [bank, bank2].filter((item) => item.verified))
+    : []
+
+  const contactPhone = typeof contact.donation?.contactPhone === 'string' && contact.donation.contactPhone.trim()
+    ? contact.donation.contactPhone.trim()
+    : null
+  const contactWhatsapp = typeof contact.donation?.contactWhatsapp === 'string' && /^62\d{7,13}$/.test(contact.donation.contactWhatsapp)
+    ? contact.donation.contactWhatsapp
+    : null
+  const whatsappEnabled = contact.donation?.whatsappEnabled === true && Boolean(contactWhatsapp)
+  const donationNote = typeof contact.donation?.donationNote === 'string' ? contact.donation.donationNote.trim() : ''
+  const messageTemplate = typeof contact.donation?.messageTemplate === 'string' ? contact.donation.messageTemplate.trim() : ''
 
   return {
     introduction: contact.introduction,
@@ -58,6 +71,13 @@ function sanitizePublicContact(contact) {
       ...(locationEmbedUrl ? { embedUrl: locationEmbedUrl } : {}),
     },
     donation: {
+      qrisEnabled,
+      bankEnabled,
+      whatsappEnabled,
+      ...(donationNote ? { donationNote } : {}),
+      ...(contactPhone ? { contactPhone } : {}),
+      ...(contactWhatsapp ? { contactWhatsapp } : {}),
+      ...(messageTemplate ? { messageTemplate } : {}),
       qris: {
         verified: qrisVerified,
         imageSrc: qrisVerified ? contact.donation?.qris?.imageSrc ?? null : null,

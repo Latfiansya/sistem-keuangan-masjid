@@ -490,5 +490,40 @@ describe('Endpoint keuangan, kategori, dan transaksi pengurus (/api/admin)', () 
     assert.ok(sqlTexts.some((sql) => sql.includes('WHERE id = $1') && sql.includes('keterangan')))
     assert.ok(sqlTexts.some((sql) => sql.includes('LIMIT') && sql.includes('keterangan')))
   })
+
+  it('adminFinanceRepository.deleteTransactionById melepas transaksi_id pada t_konfirmasi_infaq sebelum menghapus t_transaksi', async () => {
+    const executed = []
+    const mockClient = {
+      async query(sql, params = []) {
+        executed.push({ sql, params })
+        if (sql.includes('DELETE FROM keu_masjid.t_transaksi')) {
+          return { rows: [{ id: 389 }] }
+        }
+        return { rows: [] }
+      },
+      release() {},
+    }
+    const repo = createAdminFinanceRepository({
+      async connect() {
+        return mockClient
+      },
+    })
+
+    const deleted = await repo.deleteTransactionById('389', 1)
+    assert.equal(deleted, true)
+
+    const unlinkIdx = executed.findIndex(
+      (entry) =>
+        entry.sql.includes('UPDATE keu_masjid.t_konfirmasi_infaq') &&
+        entry.sql.includes('SET transaksi_id = NULL')
+    )
+    const deleteIdx = executed.findIndex((entry) =>
+      entry.sql.includes('DELETE FROM keu_masjid.t_transaksi')
+    )
+    assert.ok(unlinkIdx > 0, 'Harus menjalankan UPDATE unlink t_konfirmasi_infaq')
+    assert.ok(deleteIdx > unlinkIdx, 'UPDATE unlink harus dieksekusi sebelum DELETE t_transaksi')
+    assert.deepEqual(executed[unlinkIdx].params, [389, 1])
+    assert.deepEqual(executed[deleteIdx].params, [389])
+  })
 })
 

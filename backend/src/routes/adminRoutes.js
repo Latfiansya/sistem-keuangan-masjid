@@ -3,6 +3,7 @@ import { createAdminFinanceController } from '../controllers/adminFinanceControl
 import { createAdminManagementController } from '../controllers/adminManagementController.js'
 import { createAdminSettingsController } from '../controllers/adminSettingsController.js'
 import { createFileController } from '../controllers/fileController.js'
+import { createInfaqConfirmationController } from '../controllers/infaqConfirmationController.js'
 import { createProfileContentController } from '../controllers/profileContentController.js'
 import { createReceiptController } from '../controllers/receiptController.js'
 import { createRateLimiter } from '../middlewares/rateLimiter.js'
@@ -17,6 +18,7 @@ export function createAdminRoutes({
   profileContentController = createProfileContentController(),
   fileController = createFileController(),
   receiptController = createReceiptController(),
+  infaqConfirmationController = createInfaqConfirmationController(),
   loginRateLimiter = createRateLimiter(),
   requireAdminAuth = createRequireAdminAuth(),
 } = {}) {
@@ -41,6 +43,11 @@ export function createAdminRoutes({
   router.post('/receipts', receiptController.create)
   router.put('/receipts/:id', receiptController.update)
   router.post('/receipts/:id/cancel', receiptController.cancel)
+
+  router.get('/infaq-confirmations', infaqConfirmationController.listAdmin)
+  router.post('/infaq-confirmations/:id/verify', infaqConfirmationController.verifyAdmin)
+  router.post('/infaq-confirmations/:id/mark-unverified', infaqConfirmationController.markUnverifiedAdmin)
+
   router.get('/transfers', transferController.list)
   router.post('/transfers', transferController.create)
   router.delete('/transfers/:id', transferController.remove)

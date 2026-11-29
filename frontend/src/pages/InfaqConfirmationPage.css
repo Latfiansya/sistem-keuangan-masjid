@@ -1,0 +1,560 @@
+.infaq-confirm-page {
+  padding-bottom: clamp(64px, 6vw, 96px);
+}
+
+.infaq-confirm-container {
+  max-width: 1120px;
+}
+
+.infaq-confirm-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 8px 16px;
+  border: 1px solid #c6dfcc;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--color-mosque);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(8px);
+}
+
+.infaq-confirm-back:hover {
+  background: #edf7f0;
+}
+
+.infaq-confirm-header {
+  margin-bottom: clamp(32px, 3vw, 48px);
+}
+
+.infaq-confirm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.95fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.infaq-confirm-aside {
+  display: grid;
+  gap: 20px;
+}
+
+.infaq-confirm-card {
+  min-width: 0;
+  padding: clamp(22px, 2.4vw, 34px);
+  border: 1px solid #a5cbb0;
+  border-radius: 26px;
+  background: white;
+  box-shadow: 0 8px 24px #204a2610;
+  color: #172033;
+}
+
+.infaq-confirm-card h2 {
+  font-size: clamp(22px, 1.8vw, 28px);
+  font-weight: 750;
+  line-height: 1.25;
+  color: #10381e;
+}
+
+.infaq-confirm-card-subtitle {
+  margin-top: 6px;
+  color: #54657a;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.infaq-confirm-card-subtitle span,
+.infaq-confirm-field > label:not(.infaq-confirm-checkbox) > span {
+  color: #c90c45;
+  margin-left: 2px;
+}
+
+.infaq-confirm-form {
+  display: grid;
+  gap: 18px;
+  margin-top: 22px;
+}
+
+.infaq-confirm-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.infaq-confirm-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.infaq-confirm-field > label {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e2d3d;
+}
+
+.infaq-confirm-field input:not([type="checkbox"]),
+.infaq-confirm-field textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid #cbd7e6;
+  border-radius: 12px;
+  background: white;
+  color: #172033;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.infaq-confirm-field textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.infaq-confirm-field input:disabled,
+.infaq-confirm-field textarea:disabled {
+  background: #f1f5f9;
+  color: #475569;
+  cursor: not-allowed;
+}
+
+.infaq-confirm-field input:focus-visible,
+.infaq-confirm-field textarea:focus-visible {
+  outline: 3px solid #d58b00;
+  outline-offset: 2px;
+  border-color: var(--color-mosque);
+}
+
+.infaq-confirm-field .admin-rupiah-input > span {
+  color: #54657a;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.infaq-confirm-field .admin-rupiah-input > input[type="text"] {
+  padding-left: 42px;
+}
+
+.infaq-confirm-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 2px;
+  font-size: 14px;
+  color: #2f4558;
+  cursor: pointer;
+}
+
+.infaq-confirm-checkbox input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-mosque);
+  cursor: pointer;
+}
+
+.infaq-confirm-help {
+  color: #607085;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.infaq-confirm-error {
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.infaq-confirm-date-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #d4e8da;
+  border-radius: 12px;
+  background: #f3faf5;
+  color: #1f4d32;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.infaq-confirm-date-info svg {
+  flex-shrink: 0;
+  color: var(--color-mosque);
+}
+
+.infaq-confirm-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.infaq-confirm-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.infaq-confirm-alert svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.infaq-confirm-alert--error {
+  border: 1px solid #f2b4ba;
+  background: #fff2f3;
+  color: #a61c2f;
+}
+
+.infaq-confirm-primary-btn,
+.infaq-confirm-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 22px;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.infaq-confirm-primary-btn {
+  border: 1px solid var(--color-mosque);
+  background: var(--color-mosque);
+  color: white;
+  box-shadow: 0 6px 16px #006b0024;
+}
+
+.infaq-confirm-primary-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.infaq-confirm-primary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.infaq-confirm-secondary-btn {
+  border: 1px solid #c5d5e6;
+  background: white;
+  color: #1e2d3d;
+}
+
+.infaq-confirm-secondary-btn:hover {
+  background: #f4f8fc;
+}
+
+.infaq-confirm-submit {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.infaq-confirm-guide h3 {
+  font-size: 19px;
+  font-weight: 750;
+  color: #10381e;
+}
+
+.infaq-confirm-guide ol {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+  padding-left: 0;
+  list-style: none;
+  counter-reset: infaq-step;
+}
+
+.infaq-confirm-guide li {
+  position: relative;
+  padding-left: 40px;
+  counter-increment: infaq-step;
+}
+
+.infaq-confirm-guide li::before {
+  content: counter(infaq-step);
+  position: absolute;
+  top: 2px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #e6f5ea;
+  color: var(--color-mosque);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.infaq-confirm-guide li strong {
+  display: block;
+  font-size: 15px;
+  color: #172033;
+}
+
+.infaq-confirm-guide li p {
+  margin-top: 3px;
+  color: #54657a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.infaq-confirm-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  background: linear-gradient(145deg, #f3faf5, white);
+}
+
+.infaq-confirm-privacy svg {
+  flex-shrink: 0;
+  color: var(--color-mosque);
+  margin-top: 2px;
+}
+
+.infaq-confirm-privacy h3 {
+  font-size: 16px;
+  font-weight: 750;
+  color: #10381e;
+}
+
+.infaq-confirm-privacy p {
+  margin-top: 4px;
+  color: #466052;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.infaq-confirm-disabled {
+  max-width: 640px;
+  margin-inline: auto;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.infaq-confirm-disabled-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: #fffbeb;
+  color: #a94d0a;
+}
+
+.infaq-confirm-disabled p {
+  color: #54657a;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.infaq-confirm-success {
+  max-width: 760px;
+  margin-inline: auto;
+  display: grid;
+  gap: 20px;
+}
+
+.infaq-confirm-success-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.infaq-confirm-success-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: #e6f6eb;
+  color: #08752f;
+}
+
+.infaq-confirm-eyebrow {
+  color: #08752f;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.infaq-confirm-success-head p:last-child {
+  margin-top: 4px;
+  color: #54657a;
+  font-size: 14px;
+}
+
+.infaq-confirm-ref-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 20px;
+  border: 1px dashed #68b27e;
+  border-radius: 16px;
+  background: #f0faf3;
+}
+
+.infaq-confirm-ref-box span {
+  font-size: 13px;
+  font-weight: 700;
+  color: #2f5b3f;
+}
+
+.infaq-confirm-ref-box strong {
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  color: #086828;
+}
+
+.infaq-confirm-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #f8fafc;
+}
+
+.infaq-confirm-summary dt {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.infaq-confirm-summary dd {
+  margin-top: 3px;
+  color: #172033;
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.infaq-confirm-summary-full {
+  grid-column: 1 / -1;
+}
+
+.infaq-confirm-proof-reminder {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #f7d382;
+  border-radius: 14px;
+  background: #fffbeb;
+  color: #7c3f05;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.infaq-confirm-proof-reminder svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.infaq-confirm-proof-reminder p {
+  margin-top: 4px;
+}
+
+.infaq-confirm-success-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.infaq-confirm-success-actions .infaq-confirm-primary-btn {
+  flex: 1 1 240px;
+}
+
+.infaq-confirm-preview {
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.infaq-confirm-preview h3 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 8px;
+}
+
+.infaq-confirm-preview pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #1e293b;
+}
+
+.infaq-confirm-success-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.infaq-confirm-text-btn {
+  border: 0;
+  background: transparent;
+  padding: 6px 2px;
+  color: var(--color-mosque);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .infaq-confirm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .infaq-confirm-container {
+    width: calc(100% - 32px);
+  }
+  .infaq-confirm-card {
+    padding: 20px 18px;
+    border-radius: 20px;
+  }
+  .infaq-confirm-row,
+  .infaq-confirm-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .infaq-confirm-field input:not([type="checkbox"]),
+  .infaq-confirm-field textarea {
+    font-size: 16px;
+  }
+  .infaq-confirm-success-actions {
+    flex-direction: column;
+  }
+}

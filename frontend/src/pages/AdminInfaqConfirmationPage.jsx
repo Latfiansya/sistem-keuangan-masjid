@@ -1,0 +1,745 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useOutletContext } from 'react-router'
+import {
+  Check,
+  CheckCircle2,
+  CircleAlert,
+  Clock,
+  Copy,
+  ExternalLink,
+  FileText,
+  MessageCircle,
+  Receipt,
+  RefreshCw,
+  Search,
+  X,
+  XCircle,
+} from 'lucide-react'
+import AdminRupiahInput from '../components/AdminRupiahInput.jsx'
+import CustomSelect from '../components/CustomSelect.jsx'
+import {
+  INFAQ_PAYMENT_METHODS,
+  INFAQ_STATUS_META,
+  listAdminInfaqConfirmations,
+  markAdminInfaqUnverified,
+  verifyAdminInfaqConfirmation,
+} from '../services/infaqConfirmationService.js'
+import { dataSource } from '../utils/env.js'
+import { formatReportDate, formatRupiah } from '../utils/reportFormatters.js'
+import './AdminInfaqConfirmationPage.css'
+import '../components/AdminModalDialog.css'
+
+const STATUS_TABS = [
+  { id: 'all', label: 'Semua' },
+  { id: 'menunggu', label: 'Menunggu' },
+  { id: 'terverifikasi', label: 'Terverifikasi' },
+  { id: 'belum_terverifikasi', label: 'Belum Terverifikasi' },
+]
+
+function formatWibTimestamp(isoDateTime) {
+  if (!isoDateTime) return '—'
+  const [datePart, timePart] = String(isoDateTime).split('T')
+  const dateText = formatReportDate(datePart)
+  const shortTime = timePart ? timePart.slice(0, 5) : ''
+  return shortTime ? `${dateText}, ${shortTime} WIB` : dateText
+}
+
+function VerifyConfirmationDialog({ item, categories, onConfirm, onClose }) {
+  const dialogRef = useRef(null)
+  const [verifiedAmount, setVerifiedAmount] = useState(String(item.claimedAmount || ''))
+  const [categoryId, setCategoryId] = useState(categories[0]?.id || '')
+  const [paymentMethod, setPaymentMethod] = useState(item.paymentMethod || 'Transfer Bank')
+  const [adminNote, setAdminNote] = useState(item.adminNote || '')
+  const [errors, setErrors] = useState({})
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return undefined
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dialog.showModal()
+    return () => {
+      if (dialog.open) dialog.close()
+      document.body.style.overflow = overflow
+    }
+  }, [])
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    if (submitting) return
+    const nextErrors = {}
+    if (!/^\d{1,12}$/.test(String(verifiedAmount)) || Number(verifiedAmount) <= 0) {
+      nextErrors.verifiedAmount = 'Masukkan nominal terverifikasi berupa rupiah bulat positif.'
+    }
+    if (!categoryId || !categories.some((cat) => cat.id === categoryId)) {
+      nextErrors.categoryId = 'Pilih kategori dana yang tersedia.'
+    }
+    if (!INFAQ_PAYMENT_METHODS.includes(paymentMethod)) {
+      nextErrors.paymentMethod = 'Pilih metode pembayaran yang valid.'
+    }
+    if (adminNote.length > 500) {
+      nextErrors.adminNote = 'Catatan admin maksimal 500 karakter.'
+    }
+    setErrors(nextErrors)
+    if (Object.keys(nextErrors).length) return
+
+    setSubmitting(true)
+    try {
+      await onConfirm(item.id, {
+        verifiedAmount: Number(verifiedAmount),
+        categoryId,
+        paymentMethod,
+        adminNote,
+      })
+    } catch (cause) {
+      setErrors({ form: cause.message || 'Gagal memverifikasi konfirmasi infaq.' })
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="admin-infaq-dialog"
+      aria-labelledby="admin-infaq-verify-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!submitting) onClose()
+      }}
+    >
+      <header className="admin-infaq-dialog-header">
+        <div>
+          <h3 id="admin-infaq-verify-title">Verifikasi &amp; Catat Infaq</h3>
+          <p>{item.kodeReferensi} · {item.donorName}</p>
+        </div>
+        <button type="button" className="admin-infaq-dialog-close" disabled={submitting} onClick={onClose} aria-label="Tutup dialog verifikasi">
+          <X size={18} aria-hidden="true" />
+        </button>
+      </header>
+
+      <form className="admin-infaq-dialog-body" noValidate onSubmit={handleSubmit} aria-busy={submitting}>
+        <dl className="admin-infaq-dialog-summary">
+          <div>
+            <dt>Pemberi Infaq</dt>
+            <dd>{item.donorName}{item.isAnonymous ? ' (Anonim)' : ''}</dd>
+          </div>
+          <div>
+            <dt>Nominal Klaim</dt>
+            <dd>{formatRupiah(item.claimedAmount)}</dd>
+          </div>
+          <div>
+            <dt>Nomor WhatsApp</dt>
+            <dd>{item.whatsappNumber}</dd>
+          </div>
+          <div>
+            <dt>Metode Klaim</dt>
+            <dd>{item.paymentMethod}</dd>
+          </div>
+          {item.note && (
+            <div className="admin-infaq-dialog-summary-full">
+              <dt>Catatan Pemberi Infaq</dt>
+              <dd>{item.note}</dd>
+            </div>
+          )}
+        </dl>
+
+        <div className="admin-infaq-field">
+          <label htmlFor="admin-infaq-verified-amount">Nominal Terverifikasi<span aria-hidden="true">*</span></label>
+          <AdminRupiahInput
+            id="admin-infaq-verified-amount"
+            name="verifiedAmount"
+            value={verifiedAmount}
+            required
+            disabled={submitting}
+            onChange={(event) => {
+              setVerifiedAmount(event.target.value)
+              setErrors((prev) => ({ ...prev, verifiedAmount: '', form: '' }))
+            }}
+          />
+          <small>Sesuaikan jika nominal mutasi yang masuk berbeda dengan klaim awal.</small>
+          {errors.verifiedAmount && <p className="admin-infaq-error" role="alert">{errors.verifiedAmount}</p>}
+        </div>
+
+        <div className="admin-infaq-dialog-row">
+          <div className="admin-infaq-field">
+            <label htmlFor="admin-infaq-category">Kategori Dana<span aria-hidden="true">*</span></label>
+            <CustomSelect
+              id="admin-infaq-category"
+              name="categoryId"
+              required
+              disabled={submitting}
+              value={categoryId}
+              placeholder="Pilih Kategori Dana"
+              ariaLabel="Kategori Dana"
+              ariaInvalid={Boolean(errors.categoryId)}
+              options={categories.map((cat) => ({ value: cat.id, label: cat.label }))}
+              onChange={(nextVal) => {
+                setCategoryId(nextVal)
+                setErrors((prev) => ({ ...prev, categoryId: '', form: '' }))
+              }}
+            />
+            {errors.categoryId && <p className="admin-infaq-error" role="alert">{errors.categoryId}</p>}
+          </div>
+
+          <div className="admin-infaq-field">
+            <label htmlFor="admin-infaq-method">Metode Pembayaran<span aria-hidden="true">*</span></label>
+            <CustomSelect
+              id="admin-infaq-method"
+              name="paymentMethod"
+              required
+              disabled={submitting}
+              value={paymentMethod}
+              ariaLabel="Metode Pembayaran"
+              ariaInvalid={Boolean(errors.paymentMethod)}
+              options={INFAQ_PAYMENT_METHODS.map((method) => ({ value: method, label: method }))}
+              onChange={(nextVal) => {
+                setPaymentMethod(nextVal)
+                setErrors((prev) => ({ ...prev, paymentMethod: '', form: '' }))
+              }}
+            />
+            {errors.paymentMethod && <p className="admin-infaq-error" role="alert">{errors.paymentMethod}</p>}
+          </div>
+        </div>
+
+        <div className="admin-infaq-field">
+          <label htmlFor="admin-infaq-admin-note">Catatan Admin (Opsional)</label>
+          <textarea
+            id="admin-infaq-admin-note"
+            name="adminNote"
+            rows={3}
+            maxLength={500}
+            disabled={submitting}
+            value={adminNote}
+            placeholder="Catatan verifikasi internal (mis. mutasi BSI terkonfirmasi)"
+            onChange={(event) => {
+              setAdminNote(event.target.value)
+              setErrors((prev) => ({ ...prev, adminNote: '', form: '' }))
+            }}
+          />
+          {errors.adminNote && <p className="admin-infaq-error" role="alert">{errors.adminNote}</p>}
+        </div>
+
+        <p className="admin-infaq-dialog-hint">
+          Aksi ini akan mencatat transaksi pemasukan (<strong>Infaq dari {item.isAnonymous ? 'Hamba Allah' : item.donorName}</strong>) ke kas masjid serta menerbitkan kwitansi resmi secara atomik.
+        </p>
+
+        {errors.form && <p className="admin-infaq-error" role="alert">{errors.form}</p>}
+
+        <footer className="admin-infaq-dialog-footer">
+          <button type="button" className="admin-infaq-btn" disabled={submitting} onClick={onClose}>Batal</button>
+          <button type="submit" className="admin-infaq-btn admin-infaq-btn--primary" disabled={submitting}>
+            <CheckCircle2 size={16} aria-hidden="true" />
+            {submitting ? 'Memverifikasi…' : 'Verifikasi & Catat'}
+          </button>
+        </footer>
+      </form>
+    </dialog>
+  )
+}
+
+function UnverifiedConfirmationDialog({ item, onConfirm, onClose }) {
+  const dialogRef = useRef(null)
+  const [adminNote, setAdminNote] = useState(item.adminNote || '')
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return undefined
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dialog.showModal()
+    return () => {
+      if (dialog.open) dialog.close()
+      document.body.style.overflow = overflow
+    }
+  }, [])
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    if (submitting) return
+    if (adminNote.length > 500) {
+      setError('Catatan admin maksimal 500 karakter.')
+      return
+    }
+    setSubmitting(true)
+    setError('')
+    try {
+      await onConfirm(item.id, { adminNote })
+    } catch (cause) {
+      setError(cause.message || 'Gagal memperbarui status konfirmasi infaq.')
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="admin-infaq-dialog"
+      aria-labelledby="admin-infaq-unverified-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!submitting) onClose()
+      }}
+    >
+      <header className="admin-infaq-dialog-header">
+        <div>
+          <h3 id="admin-infaq-unverified-title">Tandai Belum Terverifikasi</h3>
+          <p>{item.kodeReferensi} · {item.donorName}</p>
+        </div>
+        <button type="button" className="admin-infaq-dialog-close" disabled={submitting} onClick={onClose} aria-label="Tutup dialog">
+          <X size={18} aria-hidden="true" />
+        </button>
+      </header>
+
+      <form className="admin-infaq-dialog-body" noValidate onSubmit={handleSubmit} aria-busy={submitting}>
+        <p className="admin-infaq-dialog-hint admin-infaq-dialog-hint--warning">
+          Status akan ditandai sebagai <strong>Belum Terverifikasi</strong>. Saldo kas dan daftar kwitansi tidak berubah. Anda dapat langsung mengirim pesan WhatsApp kepada pemberi infaq untuk meminta bukti transfer/QRIS.
+        </p>
+
+        <div className="admin-infaq-field">
+          <label htmlFor="admin-infaq-unverified-note">Catatan Admin (Opsional)</label>
+          <textarea
+            id="admin-infaq-unverified-note"
+            name="adminNote"
+            rows={3}
+            maxLength={500}
+            disabled={submitting}
+            value={adminNote}
+            placeholder="Contoh: Mutasi belum ditemukan di rekening BPD DIY, mohon kirim bukti transfer."
+            onChange={(event) => {
+              setAdminNote(event.target.value)
+              setError('')
+            }}
+          />
+        </div>
+
+        {error && <p className="admin-infaq-error" role="alert">{error}</p>}
+
+        <footer className="admin-infaq-dialog-footer">
+          <button type="button" className="admin-infaq-btn" disabled={submitting} onClick={onClose}>Batal</button>
+          <button type="submit" className="admin-infaq-btn admin-infaq-btn--warn" disabled={submitting}>
+            <XCircle size={16} aria-hidden="true" />
+            {submitting ? 'Menyimpan…' : 'Tandai Belum Terverifikasi'}
+          </button>
+        </footer>
+      </form>
+    </dialog>
+  )
+}
+
+export default function AdminInfaqConfirmationPage() {
+  const { dashboard, reloadWorkspace, setPendingInfaqCount } = useOutletContext()
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [items, setItems] = useState([])
+  const [counts, setCounts] = useState({ all: 0, menunggu: 0, terverifikasi: 0, belum_terverifikasi: 0 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [verifyingItem, setVerifyingItem] = useState(null)
+  const [unverifyingItem, setUnverifyingItem] = useState(null)
+  const [actionResult, setActionResult] = useState(null)
+  const [copiedBanner, setCopiedBanner] = useState(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchInput.trim()), 180)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  const [reloadTick, setReloadTick] = useState(0)
+
+  const refreshConfirmations = useCallback(async ({ signal } = {}) => {
+    const data = await listAdminInfaqConfirmations(
+      { status: statusFilter === 'all' ? '' : statusFilter, search: debouncedSearch },
+      { signal }
+    )
+    if (signal?.aborted) return null
+    setItems(data.items)
+    setCounts(data.counts)
+    setPendingInfaqCount?.(Number(data.pendingCount ?? data.counts?.menunggu ?? 0))
+    return data
+  }, [statusFilter, debouncedSearch, setPendingInfaqCount])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+    listAdminInfaqConfirmations(
+      { status: statusFilter === 'all' ? '' : statusFilter, search: debouncedSearch },
+      { signal: controller.signal }
+    )
+      .then((data) => {
+        if (!active || controller.signal.aborted) return
+        setError('')
+        setItems(data.items)
+        setCounts(data.counts)
+        setPendingInfaqCount?.(Number(data.pendingCount ?? data.counts?.menunggu ?? 0))
+        setLoading(false)
+      })
+      .catch((cause) => {
+        if (!active || controller.signal.aborted) return
+        setError(cause.message || 'Gagal memuat daftar konfirmasi infaq.')
+        setLoading(false)
+      })
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [statusFilter, debouncedSearch, reloadTick, setPendingInfaqCount])
+
+  const loadConfirmations = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      await refreshConfirmations()
+    } catch (cause) {
+      setError(cause.message || 'Gagal memuat daftar konfirmasi infaq.')
+    } finally {
+      setLoading(false)
+    }
+  }, [refreshConfirmations])
+
+  async function handleVerifyConfirm(id, payload) {
+    const res = await verifyAdminInfaqConfirmation(id, payload)
+    setVerifyingItem(null)
+    setCopiedBanner(false)
+    setActionResult({
+      kind: 'verified',
+      kodeReferensi: res.confirmation.kodeReferensi,
+      donorName: res.confirmation.donorName,
+      amount: res.confirmation.verifiedAmount,
+      receiptId: res.receipt?.id || res.confirmation.receiptId,
+      receiptNumber: res.receipt?.number || res.confirmation.receiptNumber,
+      transactionId: res.transaction?.id || res.confirmation.transactionId,
+      whatsappUrl: res.whatsappUrl,
+      whatsappMessage: res.whatsappMessage,
+    })
+    await Promise.all([loadConfirmations(), reloadWorkspace?.()])
+  }
+
+  async function handleUnverifiedConfirm(id, payload) {
+    const res = await markAdminInfaqUnverified(id, payload)
+    setUnverifyingItem(null)
+    setCopiedBanner(false)
+    setActionResult({
+      kind: 'unverified',
+      kodeReferensi: res.confirmation.kodeReferensi,
+      donorName: res.confirmation.donorName,
+      amount: res.confirmation.claimedAmount,
+      whatsappUrl: res.whatsappUrl,
+      whatsappMessage: res.whatsappMessage,
+    })
+    await loadConfirmations()
+  }
+
+  async function copyBannerMessage() {
+    if (!actionResult?.whatsappMessage) return
+    try {
+      await navigator.clipboard.writeText(actionResult.whatsappMessage)
+      setCopiedBanner(true)
+      setTimeout(() => setCopiedBanner(false), 2500)
+    } catch {
+      setCopiedBanner(false)
+    }
+  }
+
+  const categories = dashboard?.categories || []
+
+  return (
+    <div className="admin-infaq">
+      <header className="admin-infaq-header">
+        <div>
+          <h2>Konfirmasi Infaq</h2>
+          <p>
+            Kelola konfirmasi infaq masuk dari jamaah, verifikasi mutasi untuk pencatatan kas &amp; kwitansi, serta kirim balasan WhatsApp.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="admin-infaq-btn"
+          disabled={loading}
+          onClick={() => { setLoading(true); setReloadTick((tick) => tick + 1) }}
+        >
+          <RefreshCw size={15} aria-hidden="true" />
+          Muat Ulang
+        </button>
+      </header>
+
+      <section className="admin-infaq-stats" aria-label="Ringkasan status konfirmasi infaq">
+        <article className="admin-infaq-stat admin-infaq-stat--waiting">
+          <span className="admin-infaq-stat-icon"><Clock size={20} aria-hidden="true" /></span>
+          <div>
+            <small>Menunggu Verifikasi</small>
+            <strong>{counts.menunggu}</strong>
+          </div>
+        </article>
+        <article className="admin-infaq-stat admin-infaq-stat--verified">
+          <span className="admin-infaq-stat-icon"><CheckCircle2 size={20} aria-hidden="true" /></span>
+          <div>
+            <small>Terverifikasi</small>
+            <strong>{counts.terverifikasi}</strong>
+          </div>
+        </article>
+        <article className="admin-infaq-stat admin-infaq-stat--unverified">
+          <span className="admin-infaq-stat-icon"><XCircle size={20} aria-hidden="true" /></span>
+          <div>
+            <small>Belum Terverifikasi</small>
+            <strong>{counts.belum_terverifikasi}</strong>
+          </div>
+        </article>
+      </section>
+
+      {actionResult && (
+        <aside
+          className={`admin-infaq-result admin-infaq-result--${actionResult.kind}`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="admin-infaq-result-head">
+            <div>
+              <strong>
+                {actionResult.kind === 'verified'
+                  ? `Infaq ${actionResult.kodeReferensi} terverifikasi & tercatat (${formatRupiah(actionResult.amount)})`
+                  : `Infaq ${actionResult.kodeReferensi} ditandai Belum Terverifikasi`}
+              </strong>
+              <p>
+                {actionResult.kind === 'verified'
+                  ? `Pemasukan atas nama ${actionResult.donorName} sudah ditambahkan ke kas masjid dan Kwitansi No. ${actionResult.receiptNumber || '—'} telah diterbitkan.`
+                  : `Saldo kas tidak diubah. Kirim pesan WhatsApp ke ${actionResult.donorName} untuk meminta bukti transfer/QRIS.`}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="admin-infaq-dialog-close"
+              aria-label="Tutup panel hasil aksi"
+              onClick={() => setActionResult(null)}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="admin-infaq-result-actions">
+            {actionResult.kind === 'verified' && actionResult.receiptId && (
+              <Link
+                className="admin-infaq-btn admin-infaq-btn--primary"
+                to={`/admin/kwitansi?receipt=${encodeURIComponent(actionResult.receiptId)}`}
+              >
+                <Receipt size={15} aria-hidden="true" />
+                Lihat &amp; Unduh Kwitansi
+              </Link>
+            )}
+            {actionResult.whatsappUrl && (
+              <a
+                className="admin-infaq-btn"
+                href={actionResult.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <MessageCircle size={15} aria-hidden="true" />
+                {actionResult.kind === 'verified' ? 'Kirim WA Terverifikasi' : 'Kirim WA (Minta Bukti)'}
+                <ExternalLink size={13} aria-hidden="true" />
+              </a>
+            )}
+            {actionResult.whatsappMessage && (
+              <button type="button" className="admin-infaq-btn" onClick={copyBannerMessage}>
+                {copiedBanner ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                {copiedBanner ? 'Pesan Tersalin' : 'Salin Pesan WA'}
+              </button>
+            )}
+          </div>
+        </aside>
+      )}
+
+      <section className="admin-panel admin-infaq-panel" aria-label="Daftar konfirmasi infaq">
+        <div className="admin-infaq-toolbar">
+          <div className="admin-infaq-tabs" role="tablist" aria-label="Filter status konfirmasi infaq">
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === tab.id}
+                className={statusFilter === tab.id ? 'is-active' : undefined}
+                onClick={() => setStatusFilter(tab.id)}
+              >
+                {tab.label}
+                <span>{counts[tab.id] ?? 0}</span>
+              </button>
+            ))}
+          </div>
+
+          <label className="admin-infaq-search">
+            <Search size={16} aria-hidden="true" />
+            <span className="sr-only">Cari konfirmasi infaq</span>
+            <input
+              type="search"
+              maxLength={120}
+              placeholder="Cari kode INF, nama, nomor WA, atau catatan…"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+            />
+          </label>
+        </div>
+
+        {dataSource === 'mock' && (
+          <p className="admin-infaq-notice">
+            Mode simulasi aktif. Data konfirmasi infaq nyata hanya tersedia pada mode API dengan database PostgreSQL.
+          </p>
+        )}
+
+        {error ? (
+          <p className="admin-infaq-state admin-infaq-state--error" role="alert">
+            <CircleAlert size={18} aria-hidden="true" />
+            {error}
+          </p>
+        ) : loading ? (
+          <p className="admin-infaq-state" role="status">Memuat daftar konfirmasi infaq…</p>
+        ) : items.length === 0 ? (
+          <div className="admin-infaq-empty">
+            <strong>Belum ada data konfirmasi infaq</strong>
+            <p>
+              {debouncedSearch || statusFilter !== 'all'
+                ? 'Tidak ada konfirmasi infaq yang cocok dengan filter atau kata kunci saat ini.'
+                : 'Konfirmasi infaq yang dikirim jamaah melalui halaman publik akan tampil di sini.'}
+            </p>
+          </div>
+        ) : (
+          <ul className="admin-infaq-list">
+            {items.map((item) => {
+              const statusMeta = INFAQ_STATUS_META[item.status] || { label: item.status, tone: 'waiting' }
+              const isVerified = item.status === 'terverifikasi'
+              return (
+                <li key={item.id} className="admin-infaq-item" data-infaq-code={item.kodeReferensi}>
+                  <div className="admin-infaq-item-top">
+                    <div className="admin-infaq-item-identity">
+                      <span className="admin-infaq-code">{item.kodeReferensi}</span>
+                      <span className={`admin-infaq-status admin-infaq-status--${statusMeta.tone}`}>
+                        {statusMeta.label}
+                      </span>
+                      <span className="admin-infaq-method">{item.paymentMethod}</span>
+                    </div>
+                    <time className="admin-infaq-time" dateTime={item.createdAt}>
+                      {formatWibTimestamp(item.createdAt)}
+                    </time>
+                  </div>
+
+                  <div className="admin-infaq-item-main">
+                    <div className="admin-infaq-donor">
+                      <h3>
+                        {item.donorName}
+                        {item.isAnonymous && <span className="admin-infaq-anon-tag">Anonim</span>}
+                      </h3>
+                      <p>WhatsApp: <strong>{item.whatsappNumber}</strong></p>
+                      {item.note && <p className="admin-infaq-note">Catatan pemberi: {item.note}</p>}
+                      {item.adminNote && <p className="admin-infaq-note admin-infaq-note--admin">Catatan admin: {item.adminNote}</p>}
+                      {isVerified && (
+                        <p className="admin-infaq-verified-meta">
+                          Dicatat ke <strong>{item.categoryLabel || 'Kategori Dana'}</strong>
+                          {item.receiptNumber ? <> · Kwitansi <strong>{item.receiptNumber}</strong></> : null}
+                          {item.verifiedByName ? <> · oleh {item.verifiedByName}</> : null}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="admin-infaq-amount-block">
+                      <small>{isVerified ? 'Nominal Terverifikasi' : 'Nominal Klaim'}</small>
+                      <strong>{formatRupiah(isVerified && item.verifiedAmount ? item.verifiedAmount : item.claimedAmount)}</strong>
+                      {isVerified && item.verifiedAmount !== null && item.verifiedAmount !== item.claimedAmount && (
+                        <span>Klaim awal: {formatRupiah(item.claimedAmount)}</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="admin-infaq-item-actions">
+                    {!isVerified ? (
+                      <>
+                        <button
+                          type="button"
+                          className="admin-infaq-btn admin-infaq-btn--primary"
+                          onClick={() => setVerifyingItem(item)}
+                        >
+                          <CheckCircle2 size={15} aria-hidden="true" />
+                          Verifikasi &amp; Catat
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-infaq-btn admin-infaq-btn--warn"
+                          onClick={() => setUnverifyingItem(item)}
+                        >
+                          <XCircle size={15} aria-hidden="true" />
+                          Belum Terverifikasi
+                        </button>
+                        {item.status === 'belum_terverifikasi' && item.whatsappReplyUrl && (
+                          <a
+                            className="admin-infaq-btn"
+                            href={item.whatsappReplyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <MessageCircle size={15} aria-hidden="true" />
+                            Kirim WA (Minta Bukti)
+                            <ExternalLink size={13} aria-hidden="true" />
+                          </a>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {item.receiptId && (
+                          <Link
+                            className="admin-infaq-btn admin-infaq-btn--primary"
+                            to={`/admin/kwitansi?receipt=${encodeURIComponent(item.receiptId)}`}
+                          >
+                            <Receipt size={15} aria-hidden="true" />
+                            Lihat Kwitansi
+                          </Link>
+                        )}
+                        {item.transactionId && (
+                          <Link
+                            className="admin-infaq-btn"
+                            to={`/admin/laporan/transaksi/${encodeURIComponent(item.transactionId)}`}
+                          >
+                            <FileText size={15} aria-hidden="true" />
+                            Detail Transaksi
+                          </Link>
+                        )}
+                        {item.whatsappReplyUrl && (
+                          <a
+                            className="admin-infaq-btn"
+                            href={item.whatsappReplyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <MessageCircle size={15} aria-hidden="true" />
+                            Kirim WA Terverifikasi
+                            <ExternalLink size={13} aria-hidden="true" />
+                          </a>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      {verifyingItem && (
+        <VerifyConfirmationDialog
+          item={verifyingItem}
+          categories={categories}
+          onConfirm={handleVerifyConfirm}
+          onClose={() => setVerifyingItem(null)}
+        />
+      )}
+
+      {unverifyingItem && (
+        <UnverifiedConfirmationDialog
+          item={unverifyingItem}
+          onConfirm={handleUnverifiedConfirm}
+          onClose={() => setUnverifyingItem(null)}
+        />
+      )}
+    </div>
+  )
+}

@@ -233,7 +233,7 @@ function computeDonationReadiness(values) {
         recipient: acc.accountName,
       }))
     : []
-  const effectiveWhatsapp = String(values.whatsappNumber ?? '').trim() || String(values.contactPhone ?? '').trim()
+  const effectiveWhatsapp = String(values.contactPhone ?? '').trim() || String(values.whatsappNumber ?? '').trim()
   const whatsappComplete = Boolean(effectiveWhatsapp && String(values.messageTemplate ?? '').trim())
 
   const buildMethodStatus = (complete, enabled, missingReason, readyReason = 'Aktif dan siap ditampilkan pada halaman Kontak.') => ({
@@ -435,15 +435,17 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
 
     async updateDonationSettings(payload, auditUserId = null) {
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-        throw createHttpError(400, 'BAD_REQUEST', 'Payload pengaturan donasi tidak valid.')
+        throw createHttpError(400, 'BAD_REQUEST', 'Payload pengaturan infaq tidak valid.')
       }
 
       const current = await repository.getDonationSettings()
       let nextValues = { ...current }
 
       for (const [key, label, limit, allowMultiline] of [
-        ['messageTemplate', 'Template pesan', 2000, true],
-        ['donationNote', 'Catatan donasi', 1000, true],
+        ['messageTemplate', 'Template pesan konfirmasi', 2000, true],
+        ['verifiedMessageTemplate', 'Template balasan terverifikasi', 2000, true],
+        ['unverifiedMessageTemplate', 'Template balasan belum terverifikasi', 2000, true],
+        ['donationNote', 'Catatan infaq', 1000, true],
       ]) {
         if (payload[key] !== undefined) {
           if (typeof payload[key] !== 'string') {

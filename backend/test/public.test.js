@@ -413,3 +413,52 @@ test('GET /api/public/content memetakan lokasi Google Maps, label_peta, embedUrl
   assert.equal(coordContent.contact.location.label, 'Sorolaten, Sidokarto')
   assert.match(coordContent.contact.location.embedUrl, /output=embed$/)
 })
+
+test('GET /api/public/content menyinkronkan toggle Paket C (D-21), catatan_infaq, dan nomor WA dari telepon', async () => {
+  const repoD21 = createPublicContentRepository({
+    async connect() {
+      return {
+        async query(sql) {
+          if (sql.includes('m_pengaturan_website')) {
+            return {
+              rows: [
+                {
+                  telepon: '0812-5215-5394',
+                  qris_path: '/api/public/files/qris/abc',
+                  qris_aktif: false,
+                  transfer_bank_aktif: true,
+                  konfirmasi_wa_aktif: true,
+                  catatan_infaq: 'Simpan bukti transfer resmi.',
+                  template_wa_konfirmasi: 'Halo Takmir [Kode Referensi]',
+                },
+              ],
+            }
+          }
+          if (sql.includes('m_rekening_donasi')) {
+            return {
+              rows: [
+                {
+                  id: 1,
+                  nama_bank: 'BPD DIY',
+                  no_rekening: '065221001019',
+                  atas_nama: 'Masjid Al-Hidayah',
+                  urutan: 1,
+                },
+              ],
+            }
+          }
+          return { rows: [] }
+        },
+        release() {},
+      }
+    },
+  })
+  const content = await createPublicContentService(repoD21).getPublicContent()
+  assert.equal(content.contact.donation.qrisEnabled, false)
+  assert.deepEqual(content.contact.donation.qris, { verified: false, imageSrc: null })
+  assert.equal(content.contact.donation.bankEnabled, true)
+  assert.equal(content.contact.donation.banks.length, 1)
+  assert.equal(content.contact.donation.whatsappEnabled, true)
+  assert.equal(content.contact.donation.contactWhatsapp, '6281252155394')
+  assert.equal(content.contact.donation.donationNote, 'Simpan bukti transfer resmi.')
+})

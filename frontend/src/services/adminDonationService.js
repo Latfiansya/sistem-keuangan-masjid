@@ -6,6 +6,29 @@ export const adminDonationQrisAccept = '.png,.jpg,.jpeg'
 export const adminDonationQrisMaxBytes = 2 * 1024 * 1024
 export const MAX_DONATION_BANKS = 4
 
+export const DEFAULT_CONFIRMATION_TEMPLATE = [
+  'Assalamu’alaikum Takmir Masjid Al-Hidayah, saya ingin mengonfirmasi infaq.',
+  'Kode Referensi: [Kode Referensi]',
+  'Nama: [Nama pemberi infaq]',
+  'Nomor WhatsApp: [Nomor WhatsApp]',
+  'Tanggal: [Tanggal]',
+  'Nominal: [Nominal]',
+  'Metode Pembayaran: [Metode pembayaran]',
+  'Catatan: [Catatan]',
+  'Saya lampirkan bukti transfer/QRIS pada chat ini. Terima kasih.',
+].join('\n')
+
+export const DEFAULT_VERIFIED_TEMPLATE = [
+  'Assalamu’alaikum [Nama pemberi infaq], terima kasih atas infaq Anda ke Masjid Al-Hidayah.',
+  'Infaq dengan kode [Kode Referensi] sebesar [Nominal] pada [Tanggal] ([Metode pembayaran]) telah kami terima dan verifikasi.',
+  'Semoga menjadi amal jariyah yang penuh keberkahan. Aamiin.',
+].join('\n')
+
+export const DEFAULT_UNVERIFIED_TEMPLATE = [
+  'Assalamu’alaikum [Nama pemberi infaq], kami telah menerima data konfirmasi infaq Anda dengan kode [Kode Referensi] sebesar [Nominal] ([Metode pembayaran]).',
+  'Mohon kesediaannya mengirimkan bukti transfer/pembayaran yang jelas pada chat ini agar pengurus takmir dapat segera melakukan verifikasi. Terima kasih.',
+].join('\n')
+
 export function getBankSlotFieldKey(slotIndex, baseKey) {
   return slotIndex === 0 ? baseKey : `${baseKey}${slotIndex + 1}`
 }
@@ -130,6 +153,8 @@ function normalizeAdminDonationValues(data) {
     bankName2: String(data?.bankName2 ?? second.bankName),
     accountNumber2: String(data?.accountNumber2 ?? second.accountNumber),
     accountName2: String(data?.accountName2 ?? second.accountName),
+    verifiedMessageTemplate: String(data?.verifiedMessageTemplate ?? DEFAULT_VERIFIED_TEMPLATE),
+    unverifiedMessageTemplate: String(data?.unverifiedMessageTemplate ?? DEFAULT_UNVERIFIED_TEMPLATE),
   }
 }
 
@@ -163,7 +188,9 @@ export async function getAdminDonationSettings({ signal } = {}) {
     whatsappNumber: '',
     contactPhone: '',
     whatsappEnabled: false,
-    messageTemplate: 'Assalamu’alaikum Takmir Masjid Al-Hidayah, saya ingin mengonfirmasi infaq.\nNama: [Nama pemberi infaq];\nNomor WhatsApp: [Nomor WhatsApp];\nTanggal infaq: [Tanggal];\nNominal: [Nominal];\nMetode pembayaran: [Metode pembayaran];\nTerima kasih.',
+    messageTemplate: DEFAULT_CONFIRMATION_TEMPLATE,
+    verifiedMessageTemplate: DEFAULT_VERIFIED_TEMPLATE,
+    unverifiedMessageTemplate: DEFAULT_UNVERIFIED_TEMPLATE,
     donationNote: 'Periksa nama penerima sebelum transfer dan simpan bukti infaq.',
   })
 }
@@ -197,6 +224,8 @@ export async function saveAdminDonationSettings(values, { signal } = {}) {
       bankEnabled: values.bankEnabled === true,
       whatsappEnabled: values.whatsappEnabled === true,
       messageTemplate: values.messageTemplate || '',
+      verifiedMessageTemplate: values.verifiedMessageTemplate || '',
+      unverifiedMessageTemplate: values.unverifiedMessageTemplate || '',
       donationNote: values.donationNote || '',
     },
     signal,
@@ -304,6 +333,8 @@ export function validateAdminDonationSettings(values, { includeWhatsapp = true }
 
   for (const [key, label, limit] of [
     ['messageTemplate', 'Template pesan', 2000],
+    ['verifiedMessageTemplate', 'Template balasan terverifikasi', 2000],
+    ['unverifiedMessageTemplate', 'Template balasan belum terverifikasi', 2000],
     ['donationNote', 'Catatan infaq', 1000],
   ]) {
     const value = String(values?.[key] ?? '')

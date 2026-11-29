@@ -1,5 +1,10 @@
 import { getDefaultDatabasePool, withDatabaseClient } from '../config/database.js'
 import {
+  DEFAULT_INFAQ_NOTE,
+  DEFAULT_WA_CONFIRMATION_TEMPLATE,
+  normalizeIndonesianWhatsapp,
+} from '../utils/infaqWhatsapp.js'
+import {
   buildMapsUrlFromCoordinates,
   isValidGoogleMapsUrl,
   resolveGoogleMapsEmbedUrl,
@@ -47,7 +52,8 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
               `SELECT id, laporan_publik_aktif, nomor_whatsapp, email_pengurus,
                       alamat_lengkap, link_gmaps, jam_operasional,
                       telepon, keterangan_telepon, latitude, longitude, label_peta,
-                      qris_path
+                      qris_path, catatan_infaq, template_wa_konfirmasi,
+                      qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif
                FROM keu_masjid.m_pengaturan_website
                WHERE id = 1
                LIMIT 1`
@@ -57,7 +63,9 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
             try {
               settingsResult = await client.query(
                 `SELECT id, laporan_publik_aktif, nomor_whatsapp, email_pengurus,
-                        alamat_lengkap, link_gmaps, qris_path
+                        alamat_lengkap, link_gmaps, jam_operasional,
+                        telepon, keterangan_telepon, latitude, longitude, label_peta,
+                        qris_path
                  FROM keu_masjid.m_pengaturan_website
                  WHERE id = 1
                  LIMIT 1`
@@ -169,6 +177,13 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
       }))
       const emptyBank = { verified: false, name: null, number: null, recipient: null }
       const qrisSrc = settings?.qris_path?.trim() || null
+      const qrisEnabled = (settings?.qris_aktif ?? true) === true
+      const bankEnabled = (settings?.transfer_bank_aktif ?? true) === true
+      const whatsappEnabled = (settings?.konfirmasi_wa_aktif ?? true) === true
+      const officialContactPhone = settings?.telepon?.trim() || ''
+      const contactWhatsapp = normalizeIndonesianWhatsapp(officialContactPhone)
+      const donationNote = settings?.catatan_infaq?.trim() || DEFAULT_INFAQ_NOTE
+      const messageTemplate = settings?.template_wa_konfirmasi?.trim() || DEFAULT_WA_CONFIRMATION_TEMPLATE
 
       return {
         name: profil?.nama_masjid || 'Masjid Al-Hidayah',
@@ -238,13 +253,20 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
             ...(mapsUrl && mapsEmbedUrl ? { embedUrl: mapsEmbedUrl } : {}),
           },
           donation: {
+            qrisEnabled,
+            bankEnabled,
+            whatsappEnabled: whatsappEnabled && Boolean(contactWhatsapp),
+            donationNote,
+            contactPhone: officialContactPhone || null,
+            contactWhatsapp,
+            messageTemplate,
             qris: {
-              verified: Boolean(qrisSrc),
-              imageSrc: qrisSrc,
+              verified: qrisEnabled && Boolean(qrisSrc),
+              imageSrc: qrisEnabled ? qrisSrc : null,
             },
-            banks,
-            bank: banks[0] ?? { ...emptyBank },
-            bank2: banks[1] ?? { ...emptyBank },
+            banks: bankEnabled ? banks : [],
+            bank: bankEnabled ? (banks[0] ?? { ...emptyBank }) : { ...emptyBank },
+            bank2: bankEnabled ? (banks[1] ?? { ...emptyBank }) : { ...emptyBank },
           },
         },
       }
