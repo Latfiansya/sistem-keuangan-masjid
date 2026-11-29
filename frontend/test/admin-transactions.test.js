@@ -122,12 +122,12 @@ test('detail/edit URL langsung merender transaksi sebenarnya; pengeluaran tanpa 
   assert.match(render('admin-trx-01'), /Infaq Pengajian Malam Kamis/)
   assert.match(render('admin-trx-02'), /Snack Pengajian Malam Kamis/)
   assert.match(render('admin-trx-01', true), /value="117.000"/)
-  assert.match(render('admin-trx-01', true), /Tampilkan nama pemberi infaq/)
-  assert.doesNotMatch(render('admin-trx-02', true), /Tampilkan nama pemberi infaq/)
+  assert.doesNotMatch(render('admin-trx-01', true), /Tampilkan nama pemberi infaq|Nama Pemberi Infaq/)
+  assert.doesNotMatch(render('admin-trx-02', true), /Tampilkan nama pemberi infaq|Nama Penerima/)
   assert.match(render('unknown'), /Transaksi tidak ditemukan.*Kembali ke Laporan/)
 })
 
-test('opsi Buat kwitansi tampil pada Tambah Pemasukan & Tambah Pengeluaran manual dan mengirim flag API', async () => {
+test('opsi Buat kwitansi menampilkan input pihak kwitansi & metode, sedangkan Keterangan disembunyikan sementara di mode API', async () => {
   const { default: AdminTransactionFields } = await server.ssrLoadModule('/src/components/AdminTransactionFields.jsx')
   const categories = [{ id: 'mosque', label: 'Kas Masjid' }]
 
@@ -140,8 +140,10 @@ test('opsi Buat kwitansi tampil pada Tambah Pemasukan & Tambah Pengeluaran manua
     allowCreateReceipt: true,
   }))
   assert.match(incomeFields, /Buat kwitansi/)
+  assert.match(incomeFields, /Telah terima dari/)
   assert.match(incomeFields, /Metode Pembayaran/)
   assert.match(incomeFields, /Hamba Allah/)
+  assert.doesNotMatch(incomeFields, /Tampilkan nama pemberi infaq/)
 
   const expenseFields = renderToStaticMarkup(h(AdminTransactionFields, {
     values: { ...values, createReceipt: true, receiptPaymentMethod: 'QRIS' },
@@ -152,6 +154,7 @@ test('opsi Buat kwitansi tampil pada Tambah Pemasukan & Tambah Pengeluaran manua
     allowCreateReceipt: true,
   }))
   assert.match(expenseFields, /Buat kwitansi/)
+  assert.match(expenseFields, /Telah diserahkan kepada/)
   assert.match(expenseFields, /Metode Pembayaran/)
   assert.match(expenseFields, /Penerima/)
 
@@ -162,7 +165,7 @@ test('opsi Buat kwitansi tampil pada Tambah Pemasukan & Tambah Pengeluaran manua
     type: 'income',
     change: () => {},
   }))
-  assert.doesNotMatch(editIncomeFields, /Buat kwitansi/)
+  assert.doesNotMatch(editIncomeFields, /Buat kwitansi|Telah terima dari|Tampilkan nama pemberi infaq/)
 
   const apiServer = await createServer({
     root: fileURLToPath(new URL('../', import.meta.url)),
@@ -178,11 +181,23 @@ test('opsi Buat kwitansi tampil pada Tambah Pemasukan & Tambah Pengeluaran manua
     return new Response(JSON.stringify({ success: true, data: { id: '77', type: parsed.type, receipt: { id: '88', number: '4', type: parsed.type === 'expense' ? 'pengeluaran' : 'pemasukan' } } }), { status: 201 })
   }
   try {
+    const { default: ApiTransactionFields } = await apiServer.ssrLoadModule('/src/components/AdminTransactionFields.jsx')
+    const apiFieldsHtml = renderToStaticMarkup(h(ApiTransactionFields, {
+      values: { ...values, createReceipt: false },
+      errors: {},
+      categories,
+      type: 'income',
+      change: () => {},
+      allowCreateReceipt: true,
+    }))
+    assert.doesNotMatch(apiFieldsHtml, /admin-transaction-notes|Tampilkan nama pemberi infaq/)
+
     const apiService = await apiServer.ssrLoadModule('/src/services/adminTransactionService.js')
     const createdIncome = await apiService.createApiAdminTransaction({ ...values, createReceipt: true, receiptPaymentMethod: 'Transfer Bank' }, 'income')
     assert.equal(createdIncome.receipt.number, '4')
     assert.equal(calls[0].body.createReceipt, true)
     assert.equal(calls[0].body.receiptPaymentMethod, 'Transfer')
+    assert.equal(calls[0].body.personName, 'Nama Contoh')
 
     const createdExpense = await apiService.createApiAdminTransaction({ ...values, createReceipt: true, receiptPaymentMethod: 'QRIS' }, 'expense')
     assert.equal(createdExpense.receipt.type, 'pengeluaran')

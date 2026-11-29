@@ -2,6 +2,7 @@ import AdminRupiahInput from './AdminRupiahInput.jsx'
 import CustomDatePicker from './CustomDatePicker.jsx'
 import CustomSelect from './CustomSelect.jsx'
 import { receiptMethods } from '../utils/adminReceipt.js'
+import { dataSource } from '../utils/env.js'
 
 export default function AdminTransactionFields({ values, errors, categories, type, change, multilineDescription = false, allowCreateReceipt = false }) {
   const income = type === 'income'
@@ -43,8 +44,6 @@ export default function AdminTransactionFields({ values, errors, categories, typ
       </div>
       <div className="admin-transaction-field">{fieldLabel('description', `Uraian ${label}`, true)}{multilineDescription ? <textarea {...attributes('description')} required rows={4} maxLength={500} /> : <input {...attributes('description')} required autoComplete="off" maxLength={500} placeholder={income ? 'Contoh: Infaq Jumat' : 'Contoh: Pembelian perlengkapan masjid'} />}{error('description')}</div>
       <div className="admin-transaction-field">{fieldLabel('amount', 'Nominal', true)}<AdminRupiahInput {...attributes('amount')} required />{error('amount')}</div>
-      <div className="admin-transaction-field">{fieldLabel('personName', income ? 'Nama Pemberi Infaq' : 'Nama Penerima')}<input {...attributes('personName')} autoComplete="off" maxLength={100} placeholder={income ? 'Kosongkan untuk Hamba Allah' : 'Contoh: Toko Bangunan Maju'} />{error('personName')}</div>
-      {income && <label className="admin-transaction-privacy"><input name="showDonorNamePublic" type="checkbox" checked={values.showDonorNamePublic} onChange={(event) => change('showDonorNamePublic', event.target.checked)} />Tampilkan nama pemberi infaq di laporan publik</label>}
       {allowCreateReceipt && (
         <>
           <label className="admin-transaction-privacy">
@@ -58,6 +57,16 @@ export default function AdminTransactionFields({ values, errors, categories, typ
           </label>
           {values.createReceipt === true && (
             <div className="admin-transaction-receipt-box">
+              <div className="admin-transaction-field">
+                {fieldLabel('personName', income ? 'Telah terima dari' : 'Telah diserahkan kepada')}
+                <input
+                  {...attributes('personName')}
+                  autoComplete="off"
+                  maxLength={100}
+                  placeholder={income ? 'Kosongkan untuk Hamba Allah' : 'Kosongkan untuk Penerima'}
+                />
+                {error('personName')}
+              </div>
               <div className="admin-transaction-field">
                 {fieldLabel('receiptPaymentMethod', 'Metode Pembayaran', true)}
                 <CustomSelect
@@ -76,13 +85,16 @@ export default function AdminTransactionFields({ values, errors, categories, typ
               </div>
               <p className="admin-transaction-receipt-hint">
                 {income
-                  ? <>Bila Nama Pemberi Infaq dikosongkan, kwitansi otomatis diisi atas nama <strong>Hamba Allah</strong>.</>
-                  : <>Bila Nama Penerima dikosongkan, kwitansi otomatis diisi atas nama <strong>Penerima</strong>.</>}
+                  ? <>Bila dikosongkan, kwitansi otomatis diisi atas nama <strong>Hamba Allah</strong>.</>
+                  : <>Bila dikosongkan, kwitansi otomatis diisi atas nama <strong>Penerima</strong>.</>}
               </p>
             </div>
           )}
         </>
       )}
-      <div className="admin-transaction-field">{fieldLabel('notes', 'Keterangan')}<textarea {...attributes('notes')} rows={3} maxLength={500} />{error('notes')}</div>
+      {/* Input Keterangan disembunyikan sementara di mode API hingga addendum kolom keu_masjid.t_transaksi.keterangan selesai dimigrasi tim DB. */}
+      {dataSource === 'mock' && (
+        <div className="admin-transaction-field">{fieldLabel('notes', 'Keterangan')}<textarea {...attributes('notes')} rows={3} maxLength={500} />{error('notes')}</div>
+      )}
   </>
 }

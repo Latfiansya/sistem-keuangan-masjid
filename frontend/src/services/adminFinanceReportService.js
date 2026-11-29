@@ -1,6 +1,7 @@
 import { apiRequest } from '../utils/apiClient.js'
 import { dataSource } from '../utils/env.js'
 import { validateReportRange } from '../utils/reportCalculations.js'
+import { buildTransactionSearchIndex, filterAndSearchTransactions } from '../utils/transactionSearch.js'
 import { getActiveAdminTransactions, getAdminHistoricalTransactions } from './adminTransactionData.js'
 
 // Selisih bersih transfer untuk satu kategori pada rentang tanggal inklusif (batas kosong berarti tanpa batas).
@@ -112,13 +113,13 @@ export function validateAdminFinanceRange(_report, range) {
   validateReportRange(range)
 }
 
-export function filterAdminFinanceTransactions(report, { range = report.range, categoryId = '', type = '', query = '' } = {}) {
+export function filterAdminFinanceTransactions(report, { range = report.range, categoryId = '', type = '', query = '', sortOrder = 'desc' } = {}) {
   validateAdminFinanceRange(report, range)
-  const term = query.trim().toLowerCase()
-  return report.transactions.filter((transaction) => transaction.date >= range.startDate && transaction.date <= range.endDate && (!categoryId || transaction.categoryId === categoryId) && (!type || transaction.type === type) && (!term || transaction.description.toLowerCase().includes(term)))
+  const indexed = buildTransactionSearchIndex(report.transactions, report.categories)
+  return filterAndSearchTransactions(indexed, { range, categoryId, type, query, sortOrder })
 }
 
-export function buildAdminMonthlyRecap(report, range = report.coverage) {
+export function buildAdminMonthlyRecap(report, range = report.coverage, sortOrder = 'asc') {
   validateAdminFinanceRange(report, range)
   if (range.startDate > report.coverage.endDate || range.endDate < report.coverage.startDate) return []
   const months = []
@@ -142,7 +143,7 @@ export function buildAdminMonthlyRecap(report, range = report.coverage) {
     const [year, number] = month.split('-').map(Number)
     month = number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, '0')}`
   }
-  return months
+  return sortOrder === 'asc' ? months : [...months].reverse()
 }
 
 export function summarizeAdminFinanceTransactions(transactions) {

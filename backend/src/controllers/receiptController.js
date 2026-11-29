@@ -30,10 +30,10 @@ export function createReceiptController(service = defaultReceiptService) {
       }
     },
 
-    // Body { withTransaction: true } ikut menghapus transaksi pemasukannya; bawaan hanya membatalkan kwitansi.
+    // Membatalkan kwitansi tanpa menghapus transaksi keuangan terkait.
     async cancel(req, res, next) {
       try {
-        const data = await service.cancel(req.params.id, req.body, req.adminUser?.id ?? null)
+        const data = await service.cancel(req.params.id, req.body || {}, req.adminUser?.id ?? null)
         res.status(200).json({ success: true, data })
       } catch (error) {
         next(error)

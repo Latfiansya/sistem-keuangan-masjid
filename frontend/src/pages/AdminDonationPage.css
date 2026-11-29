@@ -112,6 +112,7 @@
 .admin-donation-footer p { margin: 4px 0 0; color: #758296; font-size: 11px; line-height: 1.6; }
 .admin-donation-footer > div:last-child { display: flex; flex-shrink: 0; gap: 10px; }
 .admin-donation-footer button { min-width: 90px; }
+.admin-donation-footer button:disabled { cursor: not-allowed; opacity: .45; }
 .admin-donation-feedback { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 14px 18px; border: 1px solid #a4d6b3; border-radius: 12px; color: #08752f; background: #f0faf3; font-size: 13px; line-height: 1.6; }
 .admin-donation-feedback svg { flex-shrink: 0; }
 .admin-donation-feedback--error { border-color: #f0a8ae; color: #af2338; background: #fff1f2; }

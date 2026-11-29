@@ -96,7 +96,8 @@ test('route login terpisah dari layout publik, field kosong dan tanpa fitur admi
     assert.match(html, /Masuk Pengurus/)
     assert.match(html, /type="email"[^>]*required=""[^>]*value=""/)
     assert.match(html, /type="password"[^>]*required=""[^>]*value=""/)
-    assert.match(html, /type="button"[^>]*aria-label="Tampilkan password"[^>]*aria-controls="admin-password"/)
+    assert.match(html, /type="button"[^>]*aria-label="Tampilkan password"[^>]*aria-pressed="false"[^>]*aria-controls="admin-password"/)
+    assert.match(html, /lucide-eye-off/)
     assert.match(html, /type="submit"/)
     assert.doesNotMatch(html, /<nav|<footer|public-layout|Lupa|Registrasi|superadmin@|demo123/)
   }

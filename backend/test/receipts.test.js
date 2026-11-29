@@ -133,7 +133,7 @@ describe('Edit dan batalkan kwitansi (/api/admin/receipts/:id)', () => {
     assert.equal((await send('/abc', 'PUT', valid)).status, 404)
   })
 
-  it('membatalkan kwitansi mandiri dan kwitansi terhubung transaksi (termasuk opsi hapus transaksi)', async () => {
+  it('membatalkan kwitansi mandiri dan kwitansi terhubung tanpa pernah menghapus transaksi meski withTransaction: true dikirim', async () => {
     const standalone = (await (await send('', 'POST', valid)).json()).data
     const cancelled = await send(`/${standalone.id}/cancel`, 'POST', {})
     assert.equal(cancelled.status, 200)
@@ -161,40 +161,28 @@ describe('Edit dan batalkan kwitansi (/api/admin/receipts/:id)', () => {
     const linked = (await linkedRes.json()).data.receipt
     assert.ok(linked.transactionId)
 
-    const both = (await (await send(`/${linked.id}/cancel`, 'POST', { withTransaction: true })).json()).data
-    assert.equal(both.deletedTransactionId, linked.transactionId)
-    assert.equal(both.receipt.transactionId, null)
-    assert.equal(both.receipt.amount, linked.amount)
+    const cancelLinkedRes = await send(`/${linked.id}/cancel`, 'POST', { withTransaction: true })
+    assert.equal(cancelLinkedRes.status, 200)
+    const cancelLinked = (await cancelLinkedRes.json()).data
+    assert.equal(cancelLinked.deletedTransactionId, null)
+    assert.equal(cancelLinked.receipt.status, 'Dibatalkan')
+    assert.equal(cancelLinked.receipt.transactionId, linked.transactionId)
+    assert.equal(cancelLinked.receipt.amount, linked.amount)
+
+    // Transaksi keuangan terkait wajib tetap utuh di t_transaksi.
+    const trxRes = await fetch(`${rootUrl}/transactions/${linked.transactionId}`)
+    assert.equal(trxRes.status, 200)
 
     const list = (await (await fetch(baseUrl)).json()).data.receipts
     assert.equal(list.find((item) => item.id === standalone.id).status, 'Dibatalkan')
-    assert.equal((await send(`/${linked.id}/cancel`, 'POST', { withTransaction: 'ya' })).status, 400)
     assert.equal((await send('/9999/cancel', 'POST', {})).status, 404)
   })
 
-  it('nomor kwitansi yang dibatalkan tidak dipakai ulang dan penolakan saldo diteruskan', async () => {
+  it('nomor kwitansi yang dibatalkan tidak pernah dipakai ulang', async () => {
     const last = (await (await send('', 'POST', { ...valid, date: '2027-01-10' })).json()).data
     assert.equal(last.number, '4')
     await send(`/${last.id}/cancel`, 'POST', {})
     const next = (await (await send('', 'POST', { ...valid, date: '2027-01-11' })).json()).data
     assert.equal(next.number, '5')
-
-    const blockedTrx = await fetch(`${rootUrl}/transactions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'income',
-        date: '2027-01-12',
-        categoryId: 'mosque',
-        description: 'saldo-terpakai',
-        amount: 100000,
-        createReceipt: true,
-        receiptPaymentMethod: 'Tunai',
-      }),
-    })
-    const blocked = (await blockedTrx.json()).data.receipt
-    const rejected = await send(`/${blocked.id}/cancel`, 'POST', { withTransaction: true })
-    assert.equal(rejected.status, 400)
-    assert.match((await rejected.json()).error.message, /tidak mencukupi/)
   })
 })

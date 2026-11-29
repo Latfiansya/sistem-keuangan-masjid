@@ -572,21 +572,13 @@ export function createTestRepositories() {
         Object.assign(target, { type, payer, purpose, method, amount, date })
         return structuredClone(target)
       },
-      // Kwitansi tetap tersimpan (berstatus Dibatalkan berdasarkan dibatalkan_at) sehingga nomornya tidak dipakai ulang.
-      async cancelById(id, { withTransaction = false } = {}) {
+      // Kwitansi tetap tersimpan (berstatus Dibatalkan berdasarkan dibatalkan_at); transaksi keuangan tidak pernah dihapus.
+      async cancelById(id) {
         const target = receipts.find((item) => item.id === String(id))
         if (!target) return null
         if (target.status !== 'Aktif') throw createHttpError(409, 'CONFLICT', 'Kwitansi sudah dibatalkan sehingga tidak dapat diubah.')
-        // Meniru trigger saldo: pemasukan bertanda "saldo-terpakai" tidak boleh dihapus.
-        if (withTransaction && target.transactionId !== null && target.purpose === 'saldo-terpakai') {
-          throw createHttpError(400, 'BAD_REQUEST', 'Saldo kategori dana "Kas Masjid" tidak mencukupi.')
-        }
-        const deletedTransactionId = withTransaction && target.transactionId !== null ? target.transactionId : null
-        if (deletedTransactionId) {
-          adminTransactions = adminTransactions.filter((trx) => trx.id !== deletedTransactionId)
-        }
-        Object.assign(target, { status: 'Dibatalkan', cancelledAt: `${target.date}T10:00:00` }, deletedTransactionId ? { transactionId: null, categoryId: null, categoryLabel: '' } : {})
-        return { receipt: structuredClone(target), deletedTransactionId }
+        Object.assign(target, { status: 'Dibatalkan', cancelledAt: `${target.date}T10:00:00` })
+        return { receipt: structuredClone(target), deletedTransactionId: null }
       },
     },
     // Meniru kolom *_path/*_isi/*_mime: satu gambar terkini per target.

@@ -42,7 +42,7 @@ export function buildAdminDownloadDocument(report, range, types) {
   validateReportRange(range)
   const selected = adminReportTypes.filter((type) => types.includes(type.id))
   if (!selected.length) throw new Error('Pilih minimal satu jenis laporan.')
-  const transactions = filterAdminFinanceTransactions(report, { range })
+  const transactions = filterAdminFinanceTransactions(report, { range, sortOrder: 'asc' })
   const categories = report.categories.map((category) => {
     const source = report.transactions.filter((item) => item.categoryId === category.id)
     const prior = summarizeAdminFinanceTransactions(source.filter((item) => item.date < range.startDate))

@@ -28,10 +28,33 @@ function VisibilityToggle({ id, title, description, method, checked, onChange })
   return <label className={`admin-donation-toggle${!method.complete ? ' admin-donation-toggle--disabled' : ''}`} htmlFor={id}><span><strong>{title}</strong><small id={`${id}-help`}>{description}</small></span><span className="admin-donation-toggle-control"><small>{checked ? 'Aktif' : 'Nonaktif'}</small><span className="admin-settings-switch"><input id={id} type="checkbox" role="switch" checked={checked} disabled={!method.complete} onChange={(event) => onChange(event.target.checked)} aria-describedby={`${id}-help`} /><span className="admin-settings-switch-track" aria-hidden="true" /></span></span></label>
 }
 
+function hasDonationChanges(current, baseline) {
+  if (!current || !baseline) return false
+  const isCurrentBlob = typeof Blob !== 'undefined' && current.qrisFile instanceof Blob
+  if (isCurrentBlob) return true
+  if (String(current.qrisFile ?? '') !== String(baseline.qrisFile ?? '')) return true
+  if (Boolean(current.qrisEnabled) !== Boolean(baseline.qrisEnabled)) return true
+  if (Boolean(current.bankEnabled) !== Boolean(baseline.bankEnabled)) return true
+  if (Boolean(current.whatsappEnabled) !== Boolean(baseline.whatsappEnabled)) return true
+  if (String(current.donationNote ?? '') !== String(baseline.donationNote ?? '')) return true
+  if (String(current.messageTemplate ?? '') !== String(baseline.messageTemplate ?? '')) return true
+  const currentSlots = getDonationBankSlots(current)
+  const baselineSlots = getDonationBankSlots(baseline)
+  if (currentSlots.length !== baselineSlots.length) return true
+  return currentSlots.some((slot, index) => {
+    const base = baselineSlots[index] || {}
+    return (
+      String(slot.bankName ?? '') !== String(base.bankName ?? '') ||
+      String(slot.accountNumber ?? '') !== String(base.accountNumber ?? '') ||
+      String(slot.accountName ?? '') !== String(base.accountName ?? '')
+    )
+  })
+}
+
 export default function AdminDonationPage() {
   const { donationDraft, setDonationDraft } = useOutletContext()
   const [values, setValues] = useState(donationDraft || null)
-  const [initialDraft, setInitialDraft] = useState(null)
+  const [initialDraft, setInitialDraft] = useState(donationDraft || null)
   const [error, setError] = useState('')
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState('')
@@ -156,6 +179,8 @@ export default function AdminDonationPage() {
     }
     const normalized = normalizeAdminDonationSettings({ ...values }, { includeWhatsappValidation: false })
     if (dataSource === 'mock') {
+      setValues(normalized)
+      setInitialDraft(normalized)
       setDonationDraft(normalized)
       setMessage('Draf tersimpan sementara dalam sesi admin. Belum tersimpan ke server dan belum dipublikasikan. Refresh akan menghapus draf ini.')
       return
@@ -198,6 +223,8 @@ export default function AdminDonationPage() {
       : 'Perubahan yang belum disimpan dibatalkan. Form kembali ke data tersimpan terakhir.')
   }
 
+  const savedBaseline = initialDraft || donationDraft
+  const hasChanges = hasDonationChanges(values, savedBaseline)
   const readiness = values ? getAdminDonationReadiness(values, { includeWhatsappValidation: false }) : null
   const validation = values ? validateAdminDonationSettings(values, { includeWhatsapp: false }) : {}
   const activeWhatsappNumber = values ? resolveEffectiveDonationWhatsapp(values) : ''
@@ -300,7 +327,22 @@ export default function AdminDonationPage() {
           <section className="admin-panel admin-donation-card admin-donation-preview" aria-labelledby="admin-donation-preview-title"><header><Monitor size={19} aria-hidden="true" /><h3 id="admin-donation-preview-title">Pratinjau tampilan user</h3></header><div className="admin-donation-card-body"><p className="admin-donation-help">Tampilan bagian Infaq di halaman Kontak, sesuai pengaturan saat ini.</p><div className="admin-donation-mini-site"><header><strong>MASJID AL-HIDAYAH</strong><span>Kontak</span></header><div><h4>Infaq</h4>{!readiness.qris.enabled && !readiness.bank.enabled && <div className="admin-donation-empty"><HandHeart size={22} aria-hidden="true" /><strong>Metode infaq belum tersedia</strong><p>Informasi infaq sedang disiapkan. Silakan hubungi pengurus takmir untuk informasi lebih lanjut.</p></div>}{readiness.qris.enabled && <section className="admin-donation-preview-qris"><h5>Pindai QRIS</h5><img ref={userQrisImage} alt="Pratinjau QRIS yang ditampilkan kepada pengunjung" /></section>}{readiness.bank.enabled && <section className="admin-donation-preview-bank"><h5>Transfer Bank</h5>{readiness.bank.accounts.length === 2 ? <div className="admin-donation-preview-bank-list"><dl>{[['Nama Bank', readiness.bank.accounts[0].name], ['Nomor Rekening', readiness.bank.accounts[0].number], ['Atas Nama', readiness.bank.accounts[0].recipient]].map(([label, value]) => <div key={`b1-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><span className="admin-donation-preview-bank-divider" aria-hidden="true" /><dl>{[['Nama Bank', readiness.bank.accounts[1].name], ['Nomor Rekening', readiness.bank.accounts[1].number], ['Atas Nama', readiness.bank.accounts[1].recipient]].map(([label, value]) => <div key={`b2-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div> : readiness.bank.accounts.length > 2 ? <div className="admin-donation-preview-bank-grid">{readiness.bank.accounts.map((acc, index) => <dl className="admin-donation-preview-bank-card" key={`prev-bank-${index + 1}`}>{[['Nama Bank', acc.name], ['Nomor Rekening', acc.number], ['Atas Nama', acc.recipient]].map(([label, value]) => <div key={`b${index + 1}-${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>)}</div> : <dl>{[['Nama Bank', readiness.bank.accounts[0].name], ['Nomor Rekening', readiness.bank.accounts[0].number], ['Atas Nama', readiness.bank.accounts[0].recipient]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}</section>}{readiness.whatsapp.enabled && <section className="admin-donation-preview-whatsapp"><button type="button" disabled title="Pratinjau saja; tidak membuka atau mengirim pesan WhatsApp"><MessageCircle size={16} aria-hidden="true" />Konfirmasi via WhatsApp</button><small>{activeWhatsappNumber} · pratinjau tautan WhatsApp</small><p className="admin-donation-preview-template">{values.messageTemplate}</p></section>}{values.donationNote?.trim() && <p className="admin-donation-preview-note"><Info size={14} aria-hidden="true" />{values.donationNote}</p>}</div></div><p className="admin-donation-help">• Pratinjau tampilan halaman Kontak saat ini.</p></div></section>
           <section className="admin-panel admin-donation-readiness" aria-labelledby="admin-donation-readiness-title" aria-live="polite"><header><h3 id="admin-donation-readiness-title">Kesiapan metode infaq</h3><strong>{readiness.paymentReadyCount} dari 2 siap</strong></header>{[['qris', 'Pindai QRIS'], ['bank', 'Transfer Bank'], ['whatsapp', 'Konfirmasi WhatsApp']].map(([key, label]) => { const method = readiness[key]; const Icon = method.enabled ? Eye : EyeOff; return <div key={key} data-donation-method={key}><h4><Icon size={15} aria-hidden="true" />{label}<span>{method.enabled ? 'Aktif' : 'Disembunyikan'}</span></h4><p>{method.reason}</p></div> })}</section>
         </aside></div>
-        <footer className="admin-panel admin-donation-footer"><div><strong>{dataSource === 'mock' ? 'Simpan pengaturan sebagai draf' : 'Simpan pengaturan infaq'}</strong><p id="admin-donation-draft-note">{dataSource === 'mock' ? 'Simulasi sesi admin, belum tersimpan ke server atau dipublikasikan. Metode yang belum lengkap tetap boleh disimpan sebagai draf.' : 'Simpan perubahan metode dan informasi infaq.'}</p></div><div><button type="button" onClick={cancel} disabled={saving}>Batal</button><button type="submit" className="admin-donation-primary" disabled={imageBusy || saving}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button></div></footer>
+        <footer className="admin-panel admin-donation-footer">
+          <div>
+            <strong>{dataSource === 'mock' ? 'Simpan pengaturan sebagai draf' : 'Simpan pengaturan infaq'}</strong>
+            <p id="admin-donation-draft-note">
+              {hasChanges
+                ? (dataSource === 'mock'
+                    ? 'Ada perubahan yang belum disimpan ke draf sesi admin. Klik Simpan Perubahan atau Batal untuk mengembalikan.'
+                    : 'Ada perubahan yang belum disimpan ke database. Klik Simpan Perubahan untuk menerapkan atau Batal untuk membatalkan.')
+                : 'Belum ada perubahan tertunda. Ubah gambar QRIS, rekening, toggle, atau catatan infaq lalu klik Simpan Perubahan.'}
+            </p>
+          </div>
+          <div>
+            <button type="button" onClick={cancel} disabled={saving || !hasChanges}>Batal</button>
+            <button type="submit" className="admin-donation-primary" disabled={imageBusy || saving || !hasChanges}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
+          </div>
+        </footer>
         {message && <p ref={feedbackRef} className={Object.keys(errors).some((key) => errors[key]) ? 'admin-donation-feedback admin-donation-feedback--error' : 'admin-donation-feedback'} role="status"><CircleAlert size={17} aria-hidden="true" />{message}</p>}
       </form>
     </>}

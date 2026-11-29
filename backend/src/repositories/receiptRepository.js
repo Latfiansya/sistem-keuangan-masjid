@@ -144,12 +144,13 @@ export function createReceiptRepository(db = getDefaultDatabasePool()) {
       }
     },
 
-    // Membatalkan kwitansi (baris tetap tersimpan); untuk kwitansi terhubung, opsional ikut menghapus transaksinya.
-    async cancelById(rawId, { withTransaction = false } = {}, auditUserId = null) {
+    // Membatalkan kwitansi (baris tetap tersimpan); transaksi keuangan terkait tidak pernah dihapus dari endpoint ini.
+    async cancelById(rawId, auditUserId = null) {
       if (!/^\d+$/.test(String(rawId))) return null
+      const resolvedAuditUserId = typeof auditUserId === 'object' && auditUserId !== null ? null : auditUserId
       try {
         return await withDatabaseTransaction(db, async (client) => {
-          const userId = await setAuditUser(client, auditUserId)
+          const userId = await setAuditUser(client, resolvedAuditUserId)
           const found = await lockActiveReceipt(client, Number(rawId))
           if (!found) return null
 
@@ -160,17 +161,8 @@ export function createReceiptRepository(db = getDefaultDatabasePool()) {
             [Number(rawId), userId]
           )
 
-          let deletedTransactionId = null
-          if (withTransaction && found.transaksi_id !== null) {
-            // FK ON DELETE SET NULL: kwitansi tetap tersimpan dengan transaksi_id NULL.
-            const delRes = await client.query(
-              `DELETE FROM keu_masjid.t_transaksi WHERE id = $1 RETURNING id`,
-              [found.transaksi_id]
-            )
-            deletedTransactionId = delRes.rows[0] ? String(delRes.rows[0].id) : null
-          }
           const { rows } = await client.query(`${RECEIPT_SELECT} WHERE k.id = $1`, [Number(rawId)])
-          return { receipt: mapReceiptRow(rows[0]), deletedTransactionId }
+          return { receipt: mapReceiptRow(rows[0]), deletedTransactionId: null }
         })
       } catch (error) {
         throw mapPgErrorToHttpError(error)

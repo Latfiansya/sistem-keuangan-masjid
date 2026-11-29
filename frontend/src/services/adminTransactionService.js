@@ -76,6 +76,7 @@ export function deleteMockAdminTransaction(dashboard, id) {
 export async function createApiAdminTransaction(values, type, { signal } = {}) {
   if (dataSource === 'mock') throw new Error('Operasi API transaksi hanya tersedia pada mode API.')
   const createReceipt = values.createReceipt === true
+  const trimmedNotes = (values.notes || '').trim()
   return apiRequest('/admin/transactions', {
     method: 'POST',
     body: {
@@ -84,12 +85,11 @@ export async function createApiAdminTransaction(values, type, { signal } = {}) {
       categoryId: values.categoryId,
       description: values.description.trim(),
       amount: Number(values.amount),
-      personName: (values.personName || '').trim(),
-      notes: (values.notes || '').trim(),
-      showDonorNamePublic: type === 'income' && values.showDonorNamePublic === true,
+      ...(trimmedNotes ? { notes: trimmedNotes } : {}),
       ...(createReceipt
         ? {
             createReceipt: true,
+            personName: (values.personName || '').trim(),
             receiptPaymentMethod: RECEIPT_METHOD_TO_API[values.receiptPaymentMethod || 'Tunai'] || 'Tunai',
           }
         : {}),
@@ -100,6 +100,7 @@ export async function createApiAdminTransaction(values, type, { signal } = {}) {
 
 export async function updateApiAdminTransaction(id, values, type, { signal } = {}) {
   if (dataSource === 'mock') throw new Error('Operasi API transaksi hanya tersedia pada mode API.')
+  const trimmedNotes = (values.notes || '').trim()
   return apiRequest(`/admin/transactions/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: {
@@ -108,9 +109,7 @@ export async function updateApiAdminTransaction(id, values, type, { signal } = {
       categoryId: values.categoryId,
       description: values.description.trim(),
       amount: Number(values.amount),
-      personName: (values.personName || '').trim(),
-      notes: (values.notes || '').trim(),
-      showDonorNamePublic: type === 'income' && values.showDonorNamePublic === true,
+      ...(trimmedNotes ? { notes: trimmedNotes } : {}),
     },
     signal,
   })

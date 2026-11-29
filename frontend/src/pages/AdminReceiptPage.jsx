@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useOutletContext, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { Ban, CheckCircle2, CircleAlert, Download, Eye, LoaderCircle, Pencil, Receipt, Sparkles, TriangleAlert, X } from 'lucide-react'
 import AdminReceiptForm from '../components/AdminReceiptForm.jsx'
 import { resolveUploadedImage } from '../services/adminFileService.js'
@@ -51,7 +51,8 @@ function ReceiptDocument({ receipt, logoSrc = DEFAULT_LOGO_SRC, onLogoError }) {
         <dl>
           {fields.map(([label, value]) => (
             <div key={label}>
-              <dt>{label}:</dt>
+              <dt>{label}</dt>
+              <span className="admin-receipt-colon" aria-hidden="true">:</span>
               <dd>{value}</dd>
             </div>
           ))}
@@ -75,7 +76,7 @@ function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCance
     <section className="admin-panel admin-receipt-history" aria-labelledby="admin-receipt-history-title">
       <div className="admin-receipt-history-heading">
         <h2 id="admin-receipt-history-title">Riwayat Kwitansi</h2>
-        <p>Daftar kwitansi pemasukan dan pengeluaran yang telah diterbitkan. Klik Tampilkan untuk melihat atau mengunduh PNG.</p>
+        <p>Daftar kwitansi pemasukan dan pengeluaran yang telah diterbitkan. Klik ikon mata untuk menampilkan pada pratinjau atau mengunduh PNG.</p>
       </div>
       {error ? (
         <p className="admin-receipt-history-state" role="alert">{error}</p>
@@ -103,9 +104,9 @@ function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCance
                     <span className={`admin-receipt-history-type admin-receipt-history-type--${isExpense ? 'expense' : 'income'}`}>
                       {isExpense ? 'Pengeluaran' : 'Pemasukan'}
                     </span>
-                    <span className="admin-receipt-history-origin">
-                      {item.transactionId ? 'Terhubung transaksi' : 'Mandiri'}
-                    </span>
+                    {item.transactionId && (
+                      <span className="admin-receipt-history-origin">Otomatis</span>
+                    )}
                     {isCancelled && <span className="admin-receipt-history-badge">Dibatalkan</span>}
                   </div>
                   <p className="admin-receipt-history-party">{item.payer}</p>
@@ -117,17 +118,16 @@ function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCance
                 <div className="admin-receipt-history-actions">
                   <button
                     type="button"
-                    className={`admin-receipt-history-show${isSelected ? ' is-active' : ''}`}
+                    className={`admin-receipt-history-icon admin-receipt-history-show${isSelected ? ' is-active' : ''}`}
                     aria-label={isSelected ? `Batal tampilkan kwitansi ${item.number}` : `Tampilkan kwitansi ${item.number}`}
                     aria-pressed={isSelected}
-                    title={isSelected ? 'Klik lagi untuk kembali ke draf kosong' : 'Tampilkan pada pratinjau'}
+                    title={isSelected ? 'Sedang ditampilkan — klik lagi untuk kembali ke draf kosong' : 'Tampilkan pada pratinjau'}
                     onClick={() => onSelect(item)}
                   >
-                    <Eye size={15} aria-hidden="true" />
-                    <span>{isSelected ? 'Ditampilkan' : 'Tampilkan'}</span>
+                    <Eye size={16} aria-hidden="true" />
                   </button>
-                  {item.status === 'Aktif' ? (
-                    <div className="admin-receipt-history-icon-group">
+                  {item.status === 'Aktif' && (
+                    <>
                       <button
                         type="button"
                         className="admin-receipt-history-icon admin-receipt-history-icon--edit"
@@ -146,9 +146,7 @@ function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCance
                       >
                         <Ban size={15} aria-hidden="true" />
                       </button>
-                    </div>
-                  ) : (
-                    <span className="admin-receipt-history-icon-spacer" aria-hidden="true" />
+                    </>
                   )}
                 </div>
               </li>
@@ -160,11 +158,10 @@ function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCance
   )
 }
 
-// Konfirmasi pembatalan kwitansi (baris tetap tersimpan); opsi hapus transaksi hanya muncul jika terhubung transaksi.
+// Konfirmasi pembatalan kwitansi (baris tetap tersimpan; transaksi keuangan tidak pernah ikut dihapus).
 function ReceiptCancelDialog({ receipt, onConfirm, onClose, returnFocusRef }) {
   const dialogRef = useRef(null)
   const hasTransaction = Boolean(receipt.transactionId)
-  const [withTransaction, setWithTransaction] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -188,7 +185,7 @@ function ReceiptCancelDialog({ receipt, onConfirm, onClose, returnFocusRef }) {
     setSubmitting(true)
     setError('')
     try {
-      await onConfirm({ withTransaction: hasTransaction && withTransaction })
+      await onConfirm()
     } catch (cause) {
       setError(cause.message)
       setSubmitting(false)
@@ -210,29 +207,11 @@ function ReceiptCancelDialog({ receipt, onConfirm, onClose, returnFocusRef }) {
             Batalkan kwitansi <strong>No. {receipt.number}</strong> untuk {receipt.payer} sebesar {formatRupiah(Number(receipt.amount))}? Kwitansi tetap tersimpan berstatus Dibatalkan, nomornya tidak dipakai ulang, dan pembatalan tidak dapat diurungkan.
           </p>
         </div>
-        {hasTransaction ? (
-          <>
-            <label className="admin-crud-checkbox" htmlFor="admin-receipt-delete-transaction">
-              <input
-                id="admin-receipt-delete-transaction"
-                type="checkbox"
-                checked={withTransaction}
-                disabled={submitting}
-                onChange={(event) => setWithTransaction(event.target.checked)}
-              />
-              Hapus juga transaksi pemasukannya ({receipt.categoryLabel || 'Kas terkait'})
-            </label>
-            <p className="admin-receipt-delete-note">
-              {withTransaction
-                ? 'Pemasukan ikut dihapus dari laporan dan saldo kategori berkurang. Ditolak bila saldo kategori sudah terpakai.'
-                : 'Pemasukan tetap tercatat di laporan; hanya kwitansinya yang dibatalkan.'}
-            </p>
-          </>
-        ) : (
-          <p className="admin-receipt-delete-note">
-            Kwitansi ini bersifat mandiri sehingga pembatalan tidak mengubah transaksi maupun saldo kas.
-          </p>
-        )}
+        <p className="admin-receipt-delete-note">
+          {hasTransaction
+            ? 'Transaksi keuangan terkait tidak ikut terhapus dan saldo kas tidak berubah. Penghapusan transaksi hanya dilakukan melalui menu Laporan atau Detail Transaksi.'
+            : 'Pembatalan hanya menandai kwitansi sebagai tidak berlaku dan tidak mengubah transaksi maupun saldo kas.'}
+        </p>
         {error && <p className="admin-crud-error" role="alert">{error}</p>}
         <footer>
           <button type="button" className="admin-crud-cancel" disabled={submitting} onClick={onClose}>Batal</button>
@@ -248,7 +227,6 @@ function ReceiptCancelDialog({ receipt, onConfirm, onClose, returnFocusRef }) {
 
 export default function AdminReceiptPage() {
   const apiMode = dataSource !== 'mock'
-  const { reloadWorkspace } = useOutletContext() || {}
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedReceiptId = searchParams.get('receipt') || ''
   const [receipt, setReceipt] = useState(null)
@@ -363,21 +341,14 @@ export default function AdminReceiptPage() {
     setHistoryMessage(`Kwitansi No. ${updated.number} berhasil diperbarui tanpa mengubah saldo kas.`)
   }
 
-  async function handleCancel({ withTransaction }) {
-    const result = await cancelAdminReceipt(cancelling.id, { withTransaction })
+  async function handleCancel() {
+    const result = await cancelAdminReceipt(cancelling.id)
     setReceipts((previous) => (previous || []).map((item) => (item.id === result.receipt.id ? result.receipt : item)))
     if (receipt?.id === result.receipt.id) setReceipt(result.receipt)
     setCancelling(null)
     setSaved(false)
-    const deletedNote = result.deletedTransactionId
-      ? ' dan transaksi terkait dihapus'
-      : result.receipt.transactionId
-        ? '; transaksi terkait tetap tercatat'
-        : ''
-    setHistoryMessage(`Kwitansi No. ${result.receipt.number} dibatalkan${deletedNote}.`)
-    if (result.deletedTransactionId) {
-      await reloadWorkspace?.()
-    }
+    const linkedNote = result.receipt.transactionId ? ' Transaksi keuangan terkait tetap tercatat.' : ''
+    setHistoryMessage(`Kwitansi No. ${result.receipt.number} dibatalkan.${linkedNote}`)
   }
 
   function openRowDialog(setter, item, event) {

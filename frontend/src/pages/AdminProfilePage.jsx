@@ -192,6 +192,11 @@ export default function AdminProfilePage() {
   const currentServerPhoto = !photoLoadFallback && uploadedPhoto ? uploadedPhoto : fallbackPhoto
   const fallbackLogo = `${import.meta.env.BASE_URL}assets/masjid-logo.webp`
   const uploadedLogo = logoReset ? null : resolveUploadedImage(values.logoPath)
+  const trackedFields = ['name', 'tagline', 'description', 'location', 'foundedYear', 'buildingArea', 'buildingAreaNote', 'capacity', 'capacityNote', 'vision', 'managementPeriod']
+  const hasChanges = ready && (
+    trackedFields.some((field) => String(values[field] ?? '') !== String(initialValues[field] ?? '')) ||
+    Boolean(photoFile || photoReset || logoFile || logoReset)
+  )
 
   return (
     <div className="admin-profile">
@@ -283,11 +288,17 @@ export default function AdminProfilePage() {
           <footer className="admin-content-footer">
             <div>
               <strong>{dataSource === 'mock' ? 'Simpan profil (simulasi)' : 'Simpan profil masjid'}</strong>
-              <p>{dataSource === 'mock' ? 'Simpan untuk menguji validasi profil di sesi lokal.' : 'Simpan seluruh perubahan profil, foto, dan logo masjid.'}</p>
+              <p>
+                {hasChanges
+                  ? (dataSource === 'mock'
+                      ? 'Ada perubahan yang belum disimpan di sesi lokal. Klik Simpan Perubahan untuk menguji validasi atau Batal untuk mengembalikan.'
+                      : 'Ada perubahan yang belum disimpan ke database. Klik Simpan Perubahan untuk menerapkan atau Batal untuk membatalkan.')
+                  : 'Belum ada perubahan tertunda. Ubah data profil, foto, atau logo masjid lalu klik Simpan Perubahan.'}
+              </p>
             </div>
             <div className="admin-content-footer-actions">
-              <button type="button" className="admin-content-footer-cancel" onClick={handleCancel} disabled={saving}>Batal</button>
-              <button className="admin-content-footer-save" type="submit" disabled={saving}><Check size={15} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
+              <button type="button" className="admin-content-footer-cancel" onClick={handleCancel} disabled={saving || !hasChanges}>Batal</button>
+              <button className="admin-content-footer-save" type="submit" disabled={saving || !hasChanges}><Check size={15} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
             </div>
           </footer>
           {submitError && <p ref={feedback} className="admin-profile-error" role="alert">{submitError}</p>}

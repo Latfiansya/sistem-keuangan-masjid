@@ -57,9 +57,9 @@ export async function updateAdminReceipt(id, values, { signal } = {}) {
   return toReceiptView(updated)
 }
 
-// Kwitansi dibatalkan (tetap tersimpan, nomor tidak dipakai ulang); withTransaction=true ikut menghapus pemasukannya.
-export async function cancelAdminReceipt(id, { withTransaction = false, signal } = {}) {
+// Kwitansi dibatalkan (tetap tersimpan, nomor tidak dipakai ulang); transaksi keuangan terkait tidak pernah dihapus.
+export async function cancelAdminReceipt(id, { signal } = {}) {
   if (dataSource === 'mock') throw new Error('Pembatalan kwitansi hanya tersedia pada mode API.')
-  const result = await apiRequest(`/admin/receipts/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { withTransaction }, signal })
-  return { receipt: toReceiptView(result.receipt), deletedTransactionId: result.deletedTransactionId }
+  const result = await apiRequest(`/admin/receipts/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: {}, signal })
+  return { receipt: toReceiptView(result.receipt), deletedTransactionId: null }
 }

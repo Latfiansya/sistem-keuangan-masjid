@@ -73,8 +73,8 @@ export default function AdminLoginPage() {
               <label htmlFor="admin-password">Password<span aria-hidden="true">*</span></label>
               <div className="admin-login-password">
                 <input id="admin-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} disabled={isSubmitting} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? 'admin-password-error' : undefined} onChange={(event) => { setPassword(event.target.value); setErrors((previous) => ({ ...previous, password: '' })); setError('') }} />
-                <button className="admin-login-password-toggle" type="button" disabled={isSubmitting} aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'} aria-controls="admin-password" title={showPassword ? 'Sembunyikan password' : 'Tampilkan password'} onClick={() => setShowPassword((previous) => !previous)}>
-                  {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+                <button className="admin-login-password-toggle" type="button" disabled={isSubmitting} aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'} aria-pressed={showPassword} aria-controls="admin-password" title={showPassword ? 'Sembunyikan password' : 'Tampilkan password'} onClick={() => setShowPassword((previous) => !previous)}>
+                  {showPassword ? <Eye size={20} aria-hidden="true" /> : <EyeOff size={20} aria-hidden="true" />}
                 </button>
               </div>
               {errors.password && <p id="admin-password-error" className="admin-login-error" role="alert">{errors.password}</p>}

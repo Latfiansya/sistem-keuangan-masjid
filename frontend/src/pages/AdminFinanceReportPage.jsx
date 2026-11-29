@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
-import { ArrowDownCircle, ArrowDownRight, ArrowUpCircle, ArrowUpRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Pencil, Search, ShieldCheck, Trash2, Wallet } from 'lucide-react'
+import { ArrowDown, ArrowDownCircle, ArrowDownRight, ArrowUp, ArrowUpCircle, ArrowUpRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Pencil, Search, ShieldCheck, Trash2, Wallet } from 'lucide-react'
 import { paginateAdminTransactions } from '../utils/adminPagination.js'
 import AdminBalanceSummary from '../components/AdminBalanceSummary.jsx'
 import AdminTransactionDeleteDialog from '../components/AdminTransactionDeleteDialog.jsx'
 import CustomDatePicker from '../components/CustomDatePicker.jsx'
-import { ADMIN_REPORT_MONTHS, buildAdminFinanceReport, buildAdminMonthlyRecap, filterAdminFinanceTransactions, getAdminFinanceMonthRange, getAdminFinancePreset, summarizeAdminFinanceTransactions, validateAdminFinanceRange } from '../services/adminFinanceReportService.js'
+import CustomSelect from '../components/CustomSelect.jsx'
+import { ADMIN_REPORT_MONTHS, buildAdminFinanceReport, buildAdminMonthlyRecap, getAdminFinanceMonthRange, getAdminFinancePreset, summarizeAdminFinanceTransactions, validateAdminFinanceRange } from '../services/adminFinanceReportService.js'
 import { formatReportDate, formatReportMonth, formatReportNumber, formatRupiah, formatTransferNote } from '../utils/reportFormatters.js'
 import { adminCategoryColorStyle } from '../utils/adminCategoryColors.js'
+import { buildTransactionSearchIndex, filterAndSearchTransactions } from '../utils/transactionSearch.js'
 import { dataSource } from '../utils/env.js'
 import './AdminTransactionPage.css'
 import './AdminFinanceReportPage.css'
@@ -26,7 +28,9 @@ function TransactionPanel({ type, transactions, categories, onEdit, onDelete }) 
     <div className="admin-report-column-labels" aria-hidden="true"><span>Tanggal</span><span>Kategori</span><span>Uraian</span><span>Jumlah</span></div>
     {items.length ? <ul>{items.map((transaction) => {
       const category = categories.find((item) => item.id === transaction.categoryId)
-      return <li key={transaction.id} data-transaction-id={transaction.id}><div><h4>{transaction.description}</h4><p><time dateTime={transaction.date}>{formatReportDate(transaction.date)}</time><span style={adminCategoryColorStyle(category.color)} className={`admin-report-category-label admin-report-category--${category.color}`}>• {category.label}</span></p></div><strong>{formatRupiah(transaction.amount)}</strong><TransactionActions transaction={transaction} onEdit={onEdit} onDelete={onDelete} /></li>
+      const color = category?.color || 'green'
+      const label = category?.label || 'Kategori'
+      return <li key={transaction.id} data-transaction-id={transaction.id}><div><h4>{transaction.description}</h4><p><time dateTime={transaction.date}>{formatReportDate(transaction.date)}</time><span style={adminCategoryColorStyle(color)} className={`admin-report-category-label admin-report-category--${color}`}>• {label}</span></p></div><strong>{formatRupiah(transaction.amount)}</strong><TransactionActions transaction={transaction} onEdit={onEdit} onDelete={onDelete} /></li>
     })}</ul> : <p className="admin-report-empty">Tidak ada transaksi {title.toLowerCase()} pada rentang ini.</p>}
   </section>
 }
@@ -48,9 +52,11 @@ function LedgerTable({ transactions, categories, type, page, pageSize, setPage, 
         <thead><tr>{['Tanggal', 'Kategori', 'Uraian', 'Jumlah (Rp)', 'Aksi'].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{transactions.length ? pagination.rows.map((transaction) => {
           const category = categories.find((item) => item.id === transaction.categoryId)
+          const color = category?.color || 'green'
+          const label = category?.label || 'Kategori'
           return <tr key={transaction.id} data-transaction-id={transaction.id}>
             <td><time dateTime={transaction.date}>{formatReportDate(transaction.date)}</time></td>
-            <td><span style={adminCategoryColorStyle(category.color)} className={`admin-report-category-label admin-report-category--${category.color}`}>• {category.label}</span></td>
+            <td><span style={adminCategoryColorStyle(color)} className={`admin-report-category-label admin-report-category--${color}`}>• {label}</span></td>
             <td>{transaction.description}</td>
             <td className={`admin-report-amount--${transaction.type}`}>{formatReportNumber(transaction.amount)}</td>
             <td><Link className="admin-report-detail-link" to={`/admin/laporan/transaksi/${encodeURIComponent(transaction.id)}`} onClick={rememberView}>Lihat Detail<ChevronRight size={15} aria-hidden="true" /></Link></td>
@@ -97,7 +103,10 @@ function AdminFinanceReportContent({ report, deleteTransaction }) {
   const [selectedMonth, setSelectedMonth] = useState(() => reportView?.selectedMonth ?? (new Date().getMonth() + 1))
   const [monthMenuOpen, setMonthMenuOpen] = useState(false)
   const [tabId, setTabId] = useState(() => reportView?.tabId ?? 'income')
+  const [categoryFilter, setCategoryFilter] = useState(() => reportView?.categoryFilter ?? '')
+  const [sortOrder, setSortOrder] = useState(() => reportView?.sortOrder ?? 'desc')
   const [query, setQuery] = useState(() => reportView?.query ?? '')
+  const [debouncedQuery, setDebouncedQuery] = useState(() => reportView?.query ?? '')
   const [page, setPage] = useState(() => reportView?.page || 1)
   const [pageSize, setPageSize] = useState(() => reportView?.pageSize || 20)
   const [deletingTransaction, setDeletingTransaction] = useState(null)
@@ -111,11 +120,40 @@ function AdminFinanceReportContent({ report, deleteTransaction }) {
   const periodLabel = formatReportMonth(report.month)
   const monthLabel = periodLabel.split(' ')[0]
   const snapshotLabel = formatReportDate(report.updatedDate)
-  const transactions = filterAdminFinanceTransactions(report, { range })
+  const effectiveCategoryFilter = report.categories.some((item) => item.id === categoryFilter) ? categoryFilter : ''
+  const indexedTransactions = useMemo(
+    () => buildTransactionSearchIndex(report.transactions, report.categories),
+    [report.transactions, report.categories]
+  )
+  const transactions = useMemo(
+    () => filterAndSearchTransactions(indexedTransactions, { range, sortOrder: 'desc' }),
+    [indexedTransactions, range]
+  )
   const selectedTab = reportTabs.find((tab) => tab.id === tabId)
-  const ledgerTransactions = filterAdminFinanceTransactions(report, { range: historyRange, type: tabId === 'monthly' ? '' : tabId, query })
-  const ledgerSummary = summarizeAdminFinanceTransactions(ledgerTransactions)
-  const months = tabId === 'monthly' ? buildAdminMonthlyRecap(report, historyRange) : []
+  const ledgerTransactions = useMemo(
+    () => filterAndSearchTransactions(indexedTransactions, {
+      range: historyRange,
+      type: tabId === 'monthly' ? '' : tabId,
+      categoryId: effectiveCategoryFilter,
+      query: debouncedQuery,
+      sortOrder,
+    }),
+    [indexedTransactions, historyRange, tabId, effectiveCategoryFilter, debouncedQuery, sortOrder]
+  )
+  const ledgerSummary = useMemo(() => summarizeAdminFinanceTransactions(ledgerTransactions), [ledgerTransactions])
+  const months = useMemo(
+    () => (tabId === 'monthly' ? buildAdminMonthlyRecap(report, historyRange, sortOrder) : []),
+    [tabId, report, historyRange, sortOrder]
+  )
+
+  useEffect(() => {
+    if (!query) {
+      setDebouncedQuery('')
+      return undefined
+    }
+    const timer = setTimeout(() => setDebouncedQuery(query), 150)
+    return () => clearTimeout(timer)
+  }, [query])
 
   useEffect(() => {
     let frame
@@ -157,7 +195,7 @@ function AdminFinanceReportContent({ report, deleteTransaction }) {
     }
   }, [monthMenuOpen])
 
-  function rememberView() { setReportView?.({ range, draftRange, historyRange, tabId, query, page: paginateAdminTransactions(ledgerTransactions, page, pageSize).page, pageSize, activePreset, selectedMonth }) }
+  function rememberView() { setReportView?.({ range, draftRange, historyRange, tabId, categoryFilter: effectiveCategoryFilter, sortOrder, query, page: paginateAdminTransactions(ledgerTransactions, page, pageSize).page, pageSize, activePreset, selectedMonth }) }
 
   function editTransactionItem(transaction) {
     rememberView()
@@ -206,7 +244,12 @@ function AdminFinanceReportContent({ report, deleteTransaction }) {
     setRange(next); setDraftRange(next); setHistoryRange(next); setRangeError(''); setActivePreset('monthSelect'); setPage(1); setMonthMenuOpen(false)
   }
 
-  function selectTab(id) { setTabId(id); setQuery(''); setPage(1) }
+  function selectTab(id) { setTabId(id); setCategoryFilter(''); setQuery(''); setDebouncedQuery(''); setPage(1) }
+
+  function toggleSortOrder() {
+    setSortOrder((previous) => (previous === 'desc' ? 'asc' : 'desc'))
+    setPage(1)
+  }
 
   function handleTabKey(event, index) {
     let next
@@ -246,9 +289,71 @@ function AdminFinanceReportContent({ report, deleteTransaction }) {
     <section className="admin-report-download"><div><h2>Unduh Laporan Keuangan</h2><p>Pilih periode dan jenis laporan, lalu pratinjau PDF atau PNG.</p></div><button type="button" onClick={() => { rememberView(); navigate('/admin/laporan/unduh') }}><Download size={16} aria-hidden="true" />Unduh Laporan</button></section>
     <div ref={reportNavigation} id="kas-masuk" role="tablist" className="admin-report-tabs" aria-label="Jenis laporan">{reportTabs.map(({ id, label, icon: Icon }, index) => <button key={id} type="button" role="tab" id={`admin-report-tab-${id}`} aria-selected={tabId === id} aria-controls="admin-report-ledger-panel" tabIndex={tabId === id ? 0 : -1} className={`admin-report-view--${id}`} onClick={() => selectTab(id)} onKeyDown={(event) => handleTabKey(event, index)}><Icon size={16} aria-hidden="true" />{label}</button>)}</div>
     <section ref={tabPanel} id="admin-report-ledger-panel" role="tabpanel" aria-labelledby={`admin-report-tab-${tabId}`} tabIndex={0} className={`admin-report-ledger admin-report-view--${tabId}`}>
-      <div className="admin-report-ledger-heading"><div><h2>{selectedTab.label}{tabId === 'monthly' ? ` ${historyRange.startDate.slice(0, 4)}` : ''}</h2><p>{tabId === 'income' ? 'Semua pemasukan dana masjid' : tabId === 'expense' ? 'Semua pengeluaran dana masjid' : 'Ringkasan saldo & aliran kas setiap bulan dan kategori'}<br />{formatReportDate(historyRange.startDate)}–{formatReportDate(historyRange.endDate)}</p></div>{tabId === 'monthly' && <span><CalendarDays size={14} aria-hidden="true" />Tahun {historyRange.startDate.slice(0, 4)}</span>}</div>
+      <div className="admin-report-ledger-heading">
+        <div>
+          <h2>{selectedTab.label}{tabId === 'monthly' ? ` ${historyRange.startDate.slice(0, 4)}` : ''}</h2>
+          <p>{tabId === 'income' ? 'Semua pemasukan dana masjid' : tabId === 'expense' ? 'Semua pengeluaran dana masjid' : 'Ringkasan saldo & aliran kas setiap bulan dan kategori'}<br />{formatReportDate(historyRange.startDate)}–{formatReportDate(historyRange.endDate)}</p>
+        </div>
+        {tabId === 'monthly' && (
+          <div className="admin-report-monthly-controls">
+            <button
+              type="button"
+              className="admin-report-sort-toggle"
+              onClick={toggleSortOrder}
+              aria-label={`Urutan bulan: ${sortOrder === 'desc' ? 'terbaru di atas, klik untuk terlama di atas' : 'terlama di atas, klik untuk terbaru di atas'}`}
+            >
+              {sortOrder === 'desc' ? <ArrowDown size={14} aria-hidden="true" /> : <ArrowUp size={14} aria-hidden="true" />}
+              <span>{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
+            </button>
+            <span><CalendarDays size={14} aria-hidden="true" />Tahun {historyRange.startDate.slice(0, 4)}</span>
+          </div>
+        )}
+      </div>
       {tabId === 'monthly' ? <MonthlyRecap months={months} /> : <>
-        <div className="admin-report-ledger-tools"><article className="admin-report-ledger-total"><span>TOTAL {tabId === 'income' ? 'PEMASUKAN' : 'PENGELUARAN'}</span><strong>{formatRupiah(ledgerSummary[tabId])}</strong><small>Sesuai filter</small><selectedTab.icon size={72} aria-hidden="true" /></article><article className="admin-report-ledger-count"><span>JUMLAH TRANSAKSI</span><strong>{ledgerTransactions.length}</strong><small>Hasil filter</small></article><label className="admin-report-search"><Search size={18} aria-hidden="true" /><span className="sr-only">Cari uraian transaksi</span><input type="search" maxLength={160} placeholder="Cari transaksi..." value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} /></label></div>
+        <div className="admin-report-ledger-tools">
+          <article className="admin-report-ledger-total"><span>TOTAL {tabId === 'income' ? 'PEMASUKAN' : 'PENGELUARAN'}</span><strong>{formatRupiah(ledgerSummary[tabId])}</strong><small>Sesuai filter</small><selectedTab.icon size={72} aria-hidden="true" /></article>
+          <article className="admin-report-ledger-count"><span>JUMLAH TRANSAKSI</span><strong>{ledgerTransactions.length}</strong><small>Hasil filter</small></article>
+          <div className="admin-report-ledger-controls">
+            <div className="admin-report-ledger-controls-row">
+              <div className="admin-report-category-filter">
+                <CustomSelect
+                  id="admin-report-category-filter"
+                  name="categoryFilter"
+                  compact
+                  value={effectiveCategoryFilter}
+                  ariaLabel="Filter kategori dana"
+                  placeholder="Semua Kategori"
+                  options={[
+                    { value: '', label: 'Semua Kategori' },
+                    ...report.categories.map((category) => ({ value: category.id, label: category.label })),
+                  ]}
+                  onChange={(nextCategory) => { setCategoryFilter(nextCategory); setPage(1) }}
+                />
+              </div>
+              <label className="admin-report-search">
+                <Search size={17} aria-hidden="true" />
+                <span className="sr-only">Cari transaksi</span>
+                <input
+                  type="search"
+                  maxLength={160}
+                  placeholder="Cari uraian, keterangan, nominal (100000), atau tanggal (28/11/2026 / Nov)"
+                  value={query}
+                  onChange={(event) => { setQuery(event.target.value); setPage(1) }}
+                />
+              </label>
+              <button
+                type="button"
+                className="admin-report-sort-toggle"
+                onClick={toggleSortOrder}
+                aria-label={`Urutan tanggal: ${sortOrder === 'desc' ? 'terbaru di atas, klik untuk terlama di atas' : 'terlama di atas, klik untuk terbaru di atas'}`}
+              >
+                {sortOrder === 'desc' ? <ArrowDown size={15} aria-hidden="true" /> : <ArrowUp size={15} aria-hidden="true" />}
+                <span>{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
+              </button>
+            </div>
+            <p className="admin-report-search-tip">Cari uraian, keterangan, nominal (100000 / 100.000), atau tanggal (28/11/2026 / Nov).</p>
+          </div>
+        </div>
         <p className="admin-report-ledger-hint"><ShieldCheck size={14} aria-hidden="true" />Lihat Detail untuk melihat transaksi. Ubah dan hapus tersedia di halaman detail.</p>
         <LedgerTable transactions={ledgerTransactions} categories={report.categories} type={tabId} page={page} pageSize={pageSize} setPage={setPage} setPageSize={setPageSize} rememberView={rememberView} />
         <p className="sr-only" role="status">{ledgerTransactions.length} transaksi {selectedTab.label}.</p>

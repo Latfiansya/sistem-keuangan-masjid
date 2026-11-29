@@ -206,7 +206,7 @@ export default function FinancialReportPage() {
                 disabled={!availableMonths.length}
                 ariaLabel="Pilih bulan laporan"
                 placeholder="Pilih bulan"
-                value={activeRange?.endDate?.slice(0, 7) ?? ''}
+                value={activePreset === 'month' || activePreset === '1m' ? (activeRange?.endDate?.slice(0, 7) ?? '') : ''}
                 options={availableMonths.map((month) => ({ value: month, label: formatReportMonth(month) }))}
                 onChange={(nextMonth) => {
                   if (nextMonth) applyRange(getMonthRange(nextMonth), 'month')

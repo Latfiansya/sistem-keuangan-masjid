@@ -59,7 +59,7 @@ test('route/menu kwitansi dan pratinjau awal eksplisit draft, logo masjid, judul
       assert.match(html, /<h3>KWITANSI<\/h3>/)
       assert.doesNotMatch(html, /MASJID AL-HIDAYAH SOROLATEN/)
       assert.match(html, /masjid-logo\.webp/)
-      assert.match(html, /Telah terima dari:/)
+      assert.match(html, /<dt>Telah terima dari<\/dt><span class="admin-receipt-colon" aria-hidden="true">:<\/span>/)
       assert.match(html, /Diterbitkan secara digital oleh Masjid Al-Hidayah/)
       assert.match(html, /Buat, kelola, dan unduh kwitansi infaq &amp; pengeluaran \(PNG\)/)
       assert.match(html, /Belum diterbitkan/)

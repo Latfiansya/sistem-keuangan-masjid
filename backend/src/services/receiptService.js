@@ -59,12 +59,11 @@ export function createReceiptService(repository = defaultReceiptRepository) {
     },
 
     // Kwitansi tidak dihapus, melainkan dibatalkan agar nomornya tidak dipakai ulang.
-    async cancel(id, payload = {}, auditUserId = null) {
-      const withTransaction = payload?.withTransaction ?? false
-      if (typeof withTransaction !== 'boolean') throw badRequest('withTransaction harus berupa boolean.')
-      const cancelled = await repository.cancelById(id, { withTransaction }, auditUserId)
+    // Pembatalan kwitansi tidak pernah menghapus t_transaksi (withTransaction diabaikan demi integritas data kas).
+    async cancel(id, _payload = {}, auditUserId = null) {
+      const cancelled = await repository.cancelById(id, auditUserId)
       if (!cancelled) throw createHttpError(404, 'NOT_FOUND', 'Kwitansi tidak ditemukan.')
-      return cancelled
+      return { receipt: cancelled.receipt, deletedTransactionId: null }
     },
   }
 }

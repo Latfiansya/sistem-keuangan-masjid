@@ -13,7 +13,7 @@
 
 /* Kartu pratinjau padat dengan lengkungan bersih; sudut luar transparan saat ekspor. */
 .admin-receipt-document { min-width: 0; overflow: hidden; border: 1px solid #e1e9f4; border-radius: 20px; background: #fff; color: #34465f; font-family: "Plus Jakarta Sans", Arial, sans-serif; box-shadow: 0 8px 24px #345d8310; }
-.admin-receipt-banner { display: flex; align-items: center; justify-content: center; min-height: 76px; padding: 14px 24px; border-bottom: 3px solid #eab308; background: linear-gradient(135deg, #055814 0%, #0a7a1f 58%, #0f8b28 100%); color: #fff; }
+.admin-receipt-banner { display: flex; align-items: center; justify-content: center; min-height: 76px; padding: 14px 24px; border-bottom: 3px solid #eab308; background: linear-gradient(100deg, #023f0d 0%, #066617 48%, #159432 100%); color: #fff; }
 .admin-receipt-banner > div { display: flex; align-items: center; justify-content: center; gap: 16px; max-width: 100%; min-width: 0; }
 .admin-receipt-logo { display: block; flex-shrink: 0; width: auto; height: 36px; max-width: 136px; object-fit: contain; }
 .admin-receipt-banner-divider { flex-shrink: 0; width: 1.5px; height: 30px; background: #ffffff52; }
@@ -26,8 +26,9 @@
 .admin-receipt-draft { width: fit-content; margin: 0; padding: 3px 10px; border: 1px solid #ebcf80; border-radius: 999px; color: #815600; background: #fff8e0; font-size: 11px; font-weight: 700; line-height: 1.4; }
 .admin-receipt-cancelled { width: fit-content; margin: 0; padding: 3px 10px; border: 1px solid #ffc6cf; border-radius: 999px; color: #b81b35; background: #fff3f5; font-size: 11px; font-weight: 700; line-height: 1.4; }
 .admin-receipt-body dl { display: grid; margin: 0; }
-.admin-receipt-body dl > div { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 12px; padding: 6px 0; border-bottom: 1px solid #e7edf6; font-size: 14px; line-height: 1.45; }
+.admin-receipt-body dl > div { display: grid; grid-template-columns: 190px 10px minmax(0, 1fr); align-items: baseline; column-gap: 8px; padding: 6px 0; border-bottom: 1px solid #e7edf6; font-size: 14px; line-height: 1.45; }
 .admin-receipt-body dt { color: #006b00; font-weight: 600; }
+.admin-receipt-colon { color: #006b00; font-weight: 700; text-align: center; }
 .admin-receipt-body dd { min-width: 0; margin: 0; font-weight: 650; overflow-wrap: anywhere; }
 .admin-receipt-bottom { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; font-size: 13px; line-height: 1.5; }
 .admin-receipt-bottom p { margin: 0; }
@@ -81,7 +82,7 @@
 .admin-receipt-history-heading p { margin: 2px 0 0; color: #7b8ea8; font-size: 13px; line-height: 1.5; }
 .admin-receipt-history-state { margin: 0; padding: 20px 24px; color: #61768e; font-size: 13px; line-height: 1.5; }
 .admin-receipt-history-list { display: grid; gap: 10px; margin: 0; padding: 14px 16px 18px; list-style: none; }
-.admin-receipt-history-list li { display: grid; grid-template-columns: minmax(0, 1fr) 156px 208px; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid #e8eef6; border-radius: 14px; background: #fff; transition: border-color .15s, background-color .15s; }
+.admin-receipt-history-list li { display: grid; grid-template-columns: minmax(0, 1fr) 156px 124px; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid #e8eef6; border-radius: 14px; background: #fff; transition: border-color .15s, background-color .15s; }
 .admin-receipt-history-list li.is-selected { border-color: #79cc97; background: #f0fbf4; }
 .admin-receipt-history-main { display: grid; gap: 4px; min-width: 0; }
 .admin-receipt-history-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -99,14 +100,11 @@
 .admin-receipt-history-list li.is-cancelled .admin-receipt-history-party,
 .admin-receipt-history-list li.is-cancelled .admin-receipt-history-amount { color: #8898ae; }
 .admin-receipt-history-list li.is-cancelled .admin-receipt-history-amount { text-decoration: line-through; }
-.admin-receipt-history-actions { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; }
-.admin-receipt-history-show { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 6px; width: 122px; height: 36px; padding: 0 10px; border: 1px solid #dce5f0; border-radius: 10px; color: #34465f; background: #f7f9fc; font: inherit; font-size: 12.5px; font-weight: 650; line-height: 1.2; cursor: pointer; white-space: nowrap; }
-.admin-receipt-history-show:hover { background: #ebf2f8; }
+.admin-receipt-history-actions { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 6px; width: 100%; }
+.admin-receipt-history-icon { display: inline-grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; padding: 0; border: 1px solid #dce5f0; border-radius: 10px; color: #34465f; background: #f7f9fc; cursor: pointer; transition: background-color .14s, border-color .14s, color .14s; }
+.admin-receipt-history-show:hover { border-color: #c5d5e6; background: #ebf2f8; }
 .admin-receipt-history-show.is-active { border-color: #14813b; color: #fff; background: #14813b; }
 .admin-receipt-history-show.is-active:hover { background: #0f6b30; }
-.admin-receipt-history-icon-group { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.admin-receipt-history-icon-spacer { display: inline-block; width: 78px; height: 36px; flex-shrink: 0; }
-.admin-receipt-history-icon { display: inline-grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; padding: 0; border: 1px solid #dce5f0; border-radius: 10px; background: #f7f9fc; cursor: pointer; }
 .admin-receipt-history-icon--edit { border-color: #cbe7d7; color: #0f7646; background: #f2fbf6; }
 .admin-receipt-history-icon--edit:hover { background: #e1f6ea; }
 .admin-receipt-history-icon--delete { border-color: #fbd0d6; color: #c41d34; background: #fff5f6; }
@@ -121,9 +119,7 @@
   .admin-receipt > .admin-receipt-preview-anchor .admin-receipt-bottom { flex-wrap: wrap; }
   .admin-receipt > .admin-receipt-preview-anchor .admin-receipt-bottom p:first-child { max-width: 100%; }
   .admin-receipt-history-list li { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; }
-  .admin-receipt-history-actions { grid-column: 1 / -1; justify-content: flex-start; width: auto; }
-  .admin-receipt-history-icon-spacer { display: none; }
-  .admin-receipt-history-show { height: 40px; }
+  .admin-receipt-history-actions { grid-column: 1 / -1; justify-content: flex-end; width: 100%; }
   .admin-receipt-history-icon { width: 40px; height: 40px; }
 }
 
@@ -139,7 +135,7 @@
   .admin-receipt > .admin-receipt-preview-anchor .admin-receipt-banner-divider { height: 22px; }
   .admin-receipt > .admin-receipt-preview-anchor .admin-receipt-banner h3 { font-size: 18px; letter-spacing: 1.6px; }
   .admin-receipt > .admin-receipt-preview-anchor .admin-receipt-body { padding: 14px 16px; }
-  .admin-receipt > .admin-receipt-preview-anchor dl > div { grid-template-columns: 1fr; gap: 2px; }
+  .admin-receipt > .admin-receipt-preview-anchor dl > div { grid-template-columns: 142px 8px minmax(0, 1fr); column-gap: 6px; font-size: 13px; }
   .admin-receipt > .admin-receipt-preview-anchor .admin-receipt-generated { font-size: 11px; padding-inline: 10px; }
   .admin-receipt-toast { right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); padding: 14px 18px; }
   .admin-receipt-dialog > form { padding: 16px 20px 20px; }
@@ -148,7 +144,7 @@
   .admin-receipt-history-list { padding: 12px; }
   .admin-receipt-history-list li { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; }
   .admin-receipt-history-amount { text-align: left; }
-  .admin-receipt-history-show { flex: 1; width: auto; height: 44px; }
+  .admin-receipt-history-actions { justify-content: flex-end; }
   .admin-receipt-history-icon { width: 44px; height: 44px; }
 }
 

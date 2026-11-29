@@ -10,6 +10,7 @@ export default function AdminWebsiteSettingsPage() {
   const [values, setValues] = useState(null)
   const [initialValues, setInitialValues] = useState(null)
   const [hoursState, setHoursState] = useState(null)
+  const [initialHoursState, setInitialHoursState] = useState(null)
   const [error, setError] = useState('')
   const [submitError, setSubmitError] = useState('')
   const [cancelMessage, setCancelMessage] = useState('')
@@ -23,9 +24,11 @@ export default function AdminWebsiteSettingsPage() {
     getAdminWebsiteSettings({ signal: controller.signal })
       .then((data) => {
         if (controller.signal.aborted) return
+        const parsedHours = parseOperatingHours(data.hours || '')
         setValues(data)
         setInitialValues(data)
-        setHoursState(parseOperatingHours(data.hours || ''))
+        setHoursState(parsedHours)
+        setInitialHoursState(parsedHours)
       })
       .catch((cause) => { if (!controller.signal.aborted) setError(cause.message) })
     return () => controller.abort()
@@ -81,16 +84,20 @@ export default function AdminWebsiteSettingsPage() {
       return
     }
     if (dataSource === 'mock') {
+      const nextHours = parseOperatingHours(values.hours || '')
       setInitialValues({ ...values })
+      setInitialHoursState(hoursState || nextHours)
       setSaved(true)
       return
     }
     setSaving(true)
     try {
       const updated = await saveAdminWebsiteSettings(values)
+      const parsedHours = parseOperatingHours(updated.hours || '')
       setValues(updated)
       setInitialValues(updated)
-      setHoursState(parseOperatingHours(updated.hours || ''))
+      setHoursState(parsedHours)
+      setInitialHoursState(parsedHours)
       setSaved(true)
     } catch (cause) {
       setSubmitError(cause.message)
@@ -98,6 +105,15 @@ export default function AdminWebsiteSettingsPage() {
       setSaving(false)
     }
   }
+
+  const trackedFields = ['phone', 'phoneNote', 'hours', 'address', 'mapsUrl', 'mapLabel']
+  const hasChanges = Boolean(
+    values && initialValues && (
+      trackedFields.some((field) => String(values[field] ?? '') !== String(initialValues[field] ?? '')) ||
+      Boolean(values.publicReportEnabled) !== Boolean(initialValues.publicReportEnabled) ||
+      JSON.stringify(hoursState) !== JSON.stringify(initialHoursState)
+    )
+  )
 
   return (
     <div className="admin-settings">
@@ -152,11 +168,17 @@ export default function AdminWebsiteSettingsPage() {
           <footer className="admin-content-footer">
             <div>
               <strong>{dataSource === 'mock' ? 'Simpan pengaturan (simulasi)' : 'Simpan kontak & pengaturan website'}</strong>
-              <p>{dataSource === 'mock' ? 'Simpan untuk menguji validasi di sesi lokal.' : 'Simpan seluruh perubahan kontak dan pengaturan website.'}</p>
+              <p>
+                {hasChanges
+                  ? (dataSource === 'mock'
+                      ? 'Ada perubahan yang belum disimpan di sesi lokal. Klik Simpan Perubahan atau Batal untuk mengembalikan.'
+                      : 'Ada perubahan yang belum disimpan ke database. Klik Simpan Perubahan untuk menerapkan atau Batal untuk membatalkan.')
+                  : 'Belum ada perubahan tertunda. Ubah kontak, jam operasional, atau pengaturan website lalu klik Simpan Perubahan.'}
+              </p>
             </div>
             <div className="admin-content-footer-actions">
-              <button type="button" className="admin-content-footer-cancel" onClick={handleCancel} disabled={saving}>Batal</button>
-              <button className="admin-content-footer-save" type="submit" disabled={saving}><Check size={15} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
+              <button type="button" className="admin-content-footer-cancel" onClick={handleCancel} disabled={saving || !hasChanges}>Batal</button>
+              <button className="admin-content-footer-save" type="submit" disabled={saving || !hasChanges}><Check size={15} aria-hidden="true" />{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
             </div>
           </footer>
           {submitError && <p className="admin-settings-error" ref={feedback} role="alert">{submitError}</p>}

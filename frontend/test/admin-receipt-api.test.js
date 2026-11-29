@@ -38,7 +38,7 @@ test('mode API memetakan kwitansi mandiri & jenis pemasukan/pengeluaran tanpa ca
   } finally { globalThis.fetch = originalFetch; await server.close() }
 })
 
-test('mode API mengedit dan membatalkan kwitansi lewat /api/admin/receipts/:id', async () => {
+test('mode API mengedit dan membatalkan kwitansi lewat /api/admin/receipts/:id tanpa hapus transaksi', async () => {
   const server = await createTestServer('api')
   const originalFetch = globalThis.fetch
   const calls = []
@@ -47,7 +47,7 @@ test('mode API mengedit dan membatalkan kwitansi lewat /api/admin/receipts/:id',
     calls.push({ url, method: init.method, body })
     const data = init.method === 'PUT'
       ? { ...apiReceipt, type: 'pengeluaran', payer: 'Ibu Siti', method: 'QRIS' }
-      : { receipt: { ...apiReceipt, status: 'Dibatalkan', cancelledAt: '2026-11-24T08:00:00', transactionId: body.withTransaction ? null : '901' }, deletedTransactionId: body.withTransaction ? '901' : null }
+      : { receipt: { ...apiReceipt, status: 'Dibatalkan', cancelledAt: '2026-11-24T08:00:00', transactionId: '901' }, deletedTransactionId: null }
     return new Response(JSON.stringify({ success: true, data }), { status: 200 })
   }
   try {
@@ -59,13 +59,13 @@ test('mode API mengedit dan membatalkan kwitansi lewat /api/admin/receipts/:id',
     const onlyReceipt = await service.cancelAdminReceipt('3')
     assert.equal(onlyReceipt.receipt.status, 'Dibatalkan')
     assert.equal(onlyReceipt.receipt.number, '3')
+    assert.equal(onlyReceipt.receipt.transactionId, '901')
     assert.equal(onlyReceipt.deletedTransactionId, null)
-    assert.equal((await service.cancelAdminReceipt('3', { withTransaction: true })).deletedTransactionId, '901')
-    assert.deepEqual(calls.map((call) => [call.method, call.url, call.body?.withTransaction]), [
-      ['PUT', '/api/admin/receipts/3', undefined],
-      ['POST', '/api/admin/receipts/3/cancel', false],
-      ['POST', '/api/admin/receipts/3/cancel', true],
+    assert.deepEqual(calls.map((call) => [call.method, call.url]), [
+      ['PUT', '/api/admin/receipts/3'],
+      ['POST', '/api/admin/receipts/3/cancel'],
     ])
+    assert.deepEqual(calls[1].body, {})
     assert.deepEqual(calls[0].body, { type: 'pengeluaran', payer: 'Ibu Siti', purpose: 'Pencairan dana', method: 'QRIS', amount: 250000, date: '2026-11-23' })
   } finally { globalThis.fetch = originalFetch; await server.close() }
 })
