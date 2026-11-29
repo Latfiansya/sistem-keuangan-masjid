@@ -119,12 +119,12 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
       const mapLabel = settings?.label_peta?.trim() || ''
       const mapsEmbedUrl = mapsUrl
         ? resolveGoogleMapsEmbedUrl({
-            url: mapsUrl,
-            latitude: settings?.latitude,
-            longitude: settings?.longitude,
-            address: addressValue,
-            label: mapLabel,
-          })
+          url: mapsUrl,
+          latitude: settings?.latitude,
+          longitude: settings?.longitude,
+          address: addressValue,
+          label: mapLabel,
+        })
         : null
 
       const statistics = []

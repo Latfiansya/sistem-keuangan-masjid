@@ -190,7 +190,8 @@ test('opsi Buat kwitansi menampilkan input pihak kwitansi & metode, sedangkan Ke
       change: () => {},
       allowCreateReceipt: true,
     }))
-    assert.doesNotMatch(apiFieldsHtml, /admin-transaction-notes|Tampilkan nama pemberi infaq/)
+    assert.match(apiFieldsHtml, /admin-transaction-notes/)
+    assert.doesNotMatch(apiFieldsHtml, /Tampilkan nama pemberi infaq/)
 
     const apiService = await apiServer.ssrLoadModule('/src/services/adminTransactionService.js')
     const createdIncome = await apiService.createApiAdminTransaction({ ...values, createReceipt: true, receiptPaymentMethod: 'Transfer Bank' }, 'income')

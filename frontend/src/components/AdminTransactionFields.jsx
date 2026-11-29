@@ -2,7 +2,6 @@ import AdminRupiahInput from './AdminRupiahInput.jsx'
 import CustomDatePicker from './CustomDatePicker.jsx'
 import CustomSelect from './CustomSelect.jsx'
 import { receiptMethods } from '../utils/adminReceipt.js'
-import { dataSource } from '../utils/env.js'
 
 export default function AdminTransactionFields({ values, errors, categories, type, change, multilineDescription = false, allowCreateReceipt = false }) {
   const income = type === 'income'
@@ -92,9 +91,6 @@ export default function AdminTransactionFields({ values, errors, categories, typ
           )}
         </>
       )}
-      {/* Input Keterangan disembunyikan sementara di mode API hingga addendum kolom keu_masjid.t_transaksi.keterangan selesai dimigrasi tim DB. */}
-      {dataSource === 'mock' && (
-        <div className="admin-transaction-field">{fieldLabel('notes', 'Keterangan')}<textarea {...attributes('notes')} rows={3} maxLength={500} />{error('notes')}</div>
-      )}
+      <div className="admin-transaction-field">{fieldLabel('notes', 'Keterangan')}<textarea {...attributes('notes')} rows={3} maxLength={500} placeholder="Catatan internal opsional untuk admin" />{error('notes')}</div>
   </>
 }
