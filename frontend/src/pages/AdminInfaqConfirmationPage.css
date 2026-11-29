@@ -1,0 +1,683 @@
+.admin-infaq {
+  display: grid;
+  gap: 20px;
+  color: #253247;
+}
+
+.admin-infaq-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-infaq-header h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.4px;
+}
+
+.admin-infaq-header p {
+  margin: 6px 0 0;
+  color: #6b7c93;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.admin-infaq-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.admin-infaq-stat {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid #e1e9f4;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 4px 14px #345d8308;
+}
+
+.admin-infaq-stat-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+
+.admin-infaq-stat--waiting .admin-infaq-stat-icon {
+  background: #fff4d9;
+  color: #b45309;
+}
+
+.admin-infaq-stat--verified .admin-infaq-stat-icon {
+  background: #e6f7ec;
+  color: #08752f;
+}
+
+.admin-infaq-stat--unverified .admin-infaq-stat-icon {
+  background: #fff0f2;
+  color: #be123c;
+}
+
+.admin-infaq-stat small {
+  display: block;
+  color: #6b7c93;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-infaq-stat strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.admin-infaq-result {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid #96d8ad;
+  border-radius: 18px;
+  background: #ecfbf1;
+  color: #0d5022;
+}
+
+.admin-infaq-result--unverified {
+  border-color: #f6cf7c;
+  background: #fffbeb;
+  color: #7c3f05;
+}
+
+.admin-infaq-result-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-infaq-result-head strong {
+  display: block;
+  font-size: 15px;
+}
+
+.admin-infaq-result-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.admin-infaq-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-infaq-panel {
+  border: 1px solid #e1e9f4;
+  border-radius: 20px;
+  box-shadow: 0 6px 20px #345d8308;
+}
+
+.admin-infaq-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 18px 20px;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.admin-infaq-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-infaq-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 7px 14px;
+  border: 1px solid #dde5ef;
+  border-radius: 12px;
+  background: #fff;
+  color: #475569;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.admin-infaq-tabs button span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-infaq-tabs button.is-active {
+  border-color: #007500;
+  background: #007500;
+  color: #fff;
+}
+
+.admin-infaq-tabs button.is-active span {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.admin-infaq-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  max-width: 380px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d5dfec;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #64748b;
+}
+
+.admin-infaq-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #1e293b;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.admin-infaq-notice {
+  margin: 0;
+  padding: 12px 20px;
+  background: #fffbeb;
+  color: #854d0e;
+  border-bottom: 1px solid #fde68a;
+  font-size: 13px;
+}
+
+.admin-infaq-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 28px 20px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.admin-infaq-state--error {
+  color: #b91c1c;
+}
+
+.admin-infaq-empty {
+  padding: 44px 20px;
+  text-align: center;
+}
+
+.admin-infaq-empty strong {
+  display: block;
+  font-size: 16px;
+  color: #1e293b;
+}
+
+.admin-infaq-empty p {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.admin-infaq-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-infaq-item {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border-top: 1px solid #edf2f7;
+}
+
+.admin-infaq-item:first-child {
+  border-top: 0;
+}
+
+.admin-infaq-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.admin-infaq-item-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-infaq-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f3d20;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: #eef6f0;
+}
+
+.admin-infaq-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-infaq-status--waiting {
+  border: 1px solid #f4c65d;
+  background: #fffbeb;
+  color: #a15207;
+}
+
+.admin-infaq-status--verified {
+  border: 1px solid #96d8ad;
+  background: #ecfaf1;
+  color: #08752f;
+}
+
+.admin-infaq-status--unverified {
+  border: 1px solid #f3b2bc;
+  background: #fff1f3;
+  color: #b41d34;
+}
+
+.admin-infaq-method {
+  padding: 3px 10px;
+  border: 1px solid #dde5ef;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.admin-infaq-time {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.admin-infaq-item-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-infaq-donor {
+  min-width: 0;
+  flex: 1;
+}
+
+.admin-infaq-donor h3 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 750;
+  color: #172033;
+}
+
+.admin-infaq-anon-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.admin-infaq-donor p {
+  margin: 4px 0 0;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.admin-infaq-note {
+  color: #526277;
+}
+
+.admin-infaq-note--admin {
+  color: #854d0e;
+}
+
+.admin-infaq-verified-meta {
+  color: #0b6829;
+}
+
+.admin-infaq-amount-block {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.admin-infaq-amount-block small {
+  display: block;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-infaq-amount-block strong {
+  display: block;
+  margin-top: 2px;
+  color: #007500;
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.admin-infaq-amount-block span {
+  display: block;
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.admin-infaq-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.admin-infaq-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid #d5dfec;
+  border-radius: 11px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.admin-infaq-btn:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.admin-infaq-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-infaq-btn--primary {
+  border-color: #007500;
+  background: #007500;
+  color: #fff;
+}
+
+.admin-infaq-btn--warn {
+  border-color: #dc2626;
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.admin-infaq-btn--warn:hover:not(:disabled) {
+  border-color: #b91c1c;
+  background: #b91c1c;
+  filter: none;
+}
+
+.admin-infaq-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid #dce5f0;
+  border-radius: 20px;
+  background: #fff;
+  color: #1e293b;
+  box-shadow: 0 22px 54px rgba(15, 23, 42, 0.24);
+  overflow: auto;
+}
+
+.admin-infaq-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(3px);
+}
+
+.admin-infaq-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.admin-infaq-dialog-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.admin-infaq-dialog-header p {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.admin-infaq-dialog-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.admin-infaq-dialog-close:hover {
+  background: #f1f5f9;
+}
+
+.admin-infaq-dialog-body {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+.admin-infaq-dialog-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.admin-infaq-dialog-summary dt {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.admin-infaq-dialog-summary dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+  overflow-wrap: anywhere;
+}
+
+.admin-infaq-dialog-summary-full {
+  grid-column: 1 / -1;
+}
+
+.admin-infaq-dialog-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.admin-infaq-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.admin-infaq-field label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #253247;
+}
+
+.admin-infaq-field label span {
+  color: #c90c45;
+  margin-left: 2px;
+}
+
+.admin-infaq-field small {
+  color: #64748b;
+  font-size: 11.5px;
+}
+
+.admin-infaq-field textarea,
+.admin-infaq-field .admin-rupiah-input > input[type="text"] {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cfd9e6;
+  border-radius: 12px;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.admin-infaq-field textarea {
+  resize: vertical;
+}
+
+.admin-infaq-field .admin-rupiah-input > span {
+  color: #526277;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.admin-infaq-field .admin-rupiah-input > input[type="text"] {
+  min-height: 42px;
+  padding-left: 42px;
+}
+
+.admin-infaq-dialog-hint {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f0faf3;
+  color: #14532d;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.admin-infaq-dialog-hint--warning {
+  background: #fffbeb;
+  color: #854d0e;
+}
+
+.admin-infaq-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.admin-infaq-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+@media (max-width: 900px) {
+  .admin-infaq-stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  .admin-infaq-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .admin-infaq-item-main {
+    flex-direction: column;
+  }
+  .admin-infaq-amount-block {
+    text-align: left;
+  }
+  .admin-infaq-search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .admin-infaq-dialog-row,
+  .admin-infaq-dialog-summary {
+    grid-template-columns: 1fr;
+  }
+  .admin-infaq-btn {
+    min-height: 44px;
+  }
+  .admin-infaq-item-actions {
+    flex-direction: column;
+  }
+  .admin-infaq-item-actions .admin-infaq-btn {
+    width: 100%;
+  }
+  .admin-infaq-field textarea {
+    font-size: 16px;
+  }
+}

@@ -68,6 +68,14 @@
 .admin-donation-whatsapp-source strong { font-weight: 700; }
 .admin-donation-whatsapp-source p { margin: 2px 0 0; color: #476253; }
 .admin-donation-whatsapp-source a { color: #007500; font-weight: 700; text-decoration: underline; }
+.admin-donation-replies { border: 1px solid #e1e9f4; border-radius: 12px; background: #f8fafc; overflow: hidden; }
+.admin-donation-replies > summary { display: grid; gap: 3px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.admin-donation-replies > summary::-webkit-details-marker { display: none; }
+.admin-donation-replies > summary::after { content: 'Tampilkan'; justify-self: start; margin-top: 4px; color: #007500; font-size: 11px; font-weight: 700; }
+.admin-donation-replies[open] > summary::after { content: 'Sembunyikan'; }
+.admin-donation-replies > summary span { font-size: 13px; font-weight: 700; color: #253247; }
+.admin-donation-replies > summary small { color: #64748b; font-size: 11px; line-height: 1.5; }
+.admin-donation-replies-body { display: grid; gap: 16px; padding: 0 16px 16px; border-top: 1px solid #e8eef5; padding-top: 14px; }
 .admin-donation-preview > header { padding-block: 22px; }
 .admin-donation-preview > header svg { flex-shrink: 0; color: #007500; }
 .admin-donation-preview .admin-donation-help:first-child { margin-top: 0; }

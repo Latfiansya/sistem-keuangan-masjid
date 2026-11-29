@@ -84,7 +84,7 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
         )
         const recentResult = await client.query(
           `SELECT id, to_char(tanggal, 'YYYY-MM-DD') AS tanggal, jenis,
-                  kategori_dana_id, uraian, nominal
+                  kategori_dana_id, uraian, nominal, keterangan
            FROM keu_masjid.v_transaksi_lengkap
            ORDER BY tanggal DESC, id DESC
            LIMIT 5`
@@ -140,6 +140,7 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
         type: row.jenis === 'MASUK' ? 'income' : 'expense',
         description: row.uraian,
         amount: toRupiahInteger(row.nominal, 'Nominal transaksi'),
+        notes: row.keterangan || '',
       }))
 
       return {
@@ -340,7 +341,7 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
 
       if (query) {
         params.push(`%${query}%`)
-        whereParts.push(`uraian ILIKE $${params.length}`)
+        whereParts.push(`(uraian ILIKE $${params.length} OR COALESCE(keterangan, '') ILIKE $${params.length})`)
       }
 
       const whereSql = whereParts.join(' AND ')
@@ -503,7 +504,7 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
               catRes.rows[0].nama_kategori,
               payload.description,
               payload.amount,
-              payload.notes || null,
+              String(payload.notes ?? '').trim() || null,
               payload.date,
               userId,
             ]
@@ -574,7 +575,7 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
               catRes.rows[0].nama_kategori,
               changes.description,
               changes.amount,
-              changes.notes || null,
+              String(changes.notes ?? '').trim() || null,
               changes.date,
               userId,
               trxId,
@@ -599,6 +600,17 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
         return await withDatabaseTransaction(db, async (client) => {
           const userId = auditUserId ? Number(auditUserId) : await resolveAuditPenggunaId(client)
           await client.query("SELECT set_config('app.user_id', $1, true)", [String(userId)])
+
+          // Lepaskan relasi transaksi pada riwayat konfirmasi infaq (ck_t_konfirmasi_infaq_verifikasi mengizinkan transaksi_id NULL)
+          // agar transaksi hasil verifikasi infaq dapat dihapus dari Detail Transaksi tanpa terhalang ON DELETE RESTRICT.
+          await client.query(
+            `UPDATE keu_masjid.t_konfirmasi_infaq
+             SET transaksi_id = NULL,
+                 updated_at = CURRENT_TIMESTAMP,
+                 updated_by = $2
+             WHERE transaksi_id = $1`,
+            [trxId, userId]
+          )
 
           const res = await client.query(
             `DELETE FROM keu_masjid.t_transaksi WHERE id = $1 RETURNING id`,

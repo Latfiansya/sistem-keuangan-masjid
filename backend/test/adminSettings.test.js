@@ -432,6 +432,29 @@ describe('Endpoint konten, profil, agenda, donasi, dan pengaturan website pengur
     assert.equal(data.contactPhone, '(0274) 765432')
     assert.equal(data.readiness.whatsapp.complete, true)
     assert.equal(data.readiness.whatsapp.enabled, true)
+
+    // D-21: simpan & verifikasi 3 template WA, catatan infaq, serta toggle boolean
+    const d21Res = await fetch(`${baseUrl}/donation-settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        qrisEnabled: false,
+        bankEnabled: true,
+        whatsappEnabled: true,
+        donationNote: 'Catatan resmi D-21 terbaru.',
+        messageTemplate: 'Konfirmasi [Kode Referensi] dari [Nama pemberi infaq]',
+        verifiedMessageTemplate: 'Terverifikasi [Kode Referensi] sebesar [Nominal]',
+        unverifiedMessageTemplate: 'Mohon bukti untuk [Kode Referensi]',
+      }),
+    })
+    assert.equal(d21Res.status, 200)
+    const d21Data = (await d21Res.json()).data
+    assert.equal(d21Data.donationNote, 'Catatan resmi D-21 terbaru.')
+    assert.equal(d21Data.verifiedMessageTemplate, 'Terverifikasi [Kode Referensi] sebesar [Nominal]')
+    assert.equal(d21Data.unverifiedMessageTemplate, 'Mohon bukti untuk [Kode Referensi]')
+    assert.equal(d21Data.qrisEnabled, false)
+    assert.equal(d21Data.bankEnabled, true)
+    assert.equal(d21Data.whatsappEnabled, true)
   })
 
   it('PUT /api/admin/website-settings menyimpan telepon, keterangan telepon, jam operasional, dan label peta', async () => {

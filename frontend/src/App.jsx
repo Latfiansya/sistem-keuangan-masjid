@@ -4,6 +4,7 @@ import AgendaPage from './pages/AgendaPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import ContactPage from './pages/ContactPage.jsx'
+import InfaqConfirmationPage from './pages/InfaqConfirmationPage.jsx'
 import FinancialReportPage from './pages/FinancialReportPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import AdminLoginPage from './pages/AdminLoginPage.jsx'
@@ -19,6 +20,7 @@ import AdminAccountsPage from './pages/AdminAccountsPage.jsx'
 import AdminReportAccessPage from './pages/AdminReportAccessPage.jsx'
 import AdminActivityLogPage from './pages/AdminActivityLogPage.jsx'
 import AdminReceiptPage from './pages/AdminReceiptPage.jsx'
+import AdminInfaqConfirmationPage from './pages/AdminInfaqConfirmationPage.jsx'
 import AdminFinanceReportPage from './pages/AdminFinanceReportPage.jsx'
 import AdminTransactionPage from './pages/AdminTransactionPage.jsx'
 import AdminDonationPage from './pages/AdminDonationPage.jsx'
@@ -32,6 +34,7 @@ export default function App() {
         <Route path="agenda" element={<AgendaPage />} />
         <Route path="profil" element={<ProfilePage />} />
         <Route path="kontak" element={<ContactPage />} />
+        <Route path="konfirmasi-infaq" element={<InfaqConfirmationPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route path="laporan-keuangan" element={<FinancialReportPage />} />
@@ -49,6 +52,7 @@ export default function App() {
         <Route path="kode-akses-laporan" element={<AdminReportAccessPage />} />
         <Route path="activity-log" element={<AdminActivityLogPage />} />
         <Route path="kwitansi" element={<AdminReceiptPage />} />
+        <Route path="konfirmasi-infaq" element={<AdminInfaqConfirmationPage />} />
         <Route path="laporan" element={<AdminFinanceReportPage />} />
         <Route path="laporan/unduh" element={<AdminReportDownloadPage />} />
         <Route path="laporan/unduh/pratinjau" element={<AdminReportDownloadPage preview />} />

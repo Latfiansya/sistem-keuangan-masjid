@@ -33,7 +33,7 @@ export default function PublicLayout() {
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
 
   const route = pathname.replace(/\/$/, '') || '/'
-  const layoutClass = { '/': 'home', '/agenda': 'agenda', '/profil': 'profile', '/kontak': 'contact' }[route]
+  const layoutClass = { '/': 'home', '/agenda': 'agenda', '/profil': 'profile', '/kontak': 'contact', '/konfirmasi-infaq': 'contact' }[route]
   const uploadedPhoto = resolveUploadedImage(content?.photoPath)
   // Foto unggahan menggantikan latar bawaan melalui variabel CSS; tanpa unggahan tetap memakai aset bawaan.
   const layoutStyle = uploadedPhoto ? { '--public-scene-image': `url("${uploadedPhoto}")` } : undefined

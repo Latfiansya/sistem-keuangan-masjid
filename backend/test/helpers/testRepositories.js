@@ -1,6 +1,17 @@
 import bcrypt from 'bcryptjs'
 import { buildReceiptNumber, getReceiptNumberPrefix, nextReceiptSequence } from '../../src/utils/receiptNumber.js'
 import { createHttpError } from '../../src/utils/httpError.js'
+import {
+  DEFAULT_WA_CONFIRMATION_TEMPLATE,
+  DEFAULT_WA_UNVERIFIED_TEMPLATE,
+  DEFAULT_WA_VERIFIED_TEMPLATE,
+  buildInfaqReferenceCode,
+  decodeConfirmationNote,
+  encodeConfirmationNote,
+  getInfaqReferencePrefix,
+  getWibDateParts,
+  nextInfaqSequence,
+} from '../../src/utils/infaqWhatsapp.js'
 
 const TEST_PASSWORD_HASH = bcrypt.hashSync('password123', 4)
 
@@ -173,6 +184,8 @@ export function createTestRepositories() {
 
   const storedFiles = new Map()
   const receipts = []
+  let nextInfaqSeq = 1
+  const infaqConfirmations = []
 
   let nextProfileContentSeq = 100
   const profileContent = {
@@ -198,7 +211,9 @@ export function createTestRepositories() {
     bankEnabled: false,
     whatsappNumber: '',
     whatsappEnabled: false,
-    messageTemplate: 'Template konfirmasi donasi uji',
+    messageTemplate: DEFAULT_WA_CONFIRMATION_TEMPLATE,
+    verifiedMessageTemplate: DEFAULT_WA_VERIFIED_TEMPLATE,
+    unverifiedMessageTemplate: DEFAULT_WA_UNVERIFIED_TEMPLATE,
     donationNote: '',
   }
 
@@ -363,7 +378,9 @@ export function createTestRepositories() {
             item.date <= endDate &&
             (!categoryApiId || item.categoryId === categoryApiId) &&
             (!type || item.type === type) &&
-            (!term || item.description.toLowerCase().includes(term))
+            (!term ||
+              item.description.toLowerCase().includes(term) ||
+              String(item.notes || '').toLowerCase().includes(term))
         )
         const summary = filtered.reduce(
           (sum, item) => ({
@@ -450,8 +467,22 @@ export function createTestRepositories() {
         return updated ? structuredClone(updated) : null
       },
       async deleteTransactionById(id) {
-        const exists = adminTransactions.some((item) => item.id === String(id))
-        if (!exists) return false
+        const target = adminTransactions.find((item) => item.id === String(id))
+        if (!target) return false
+        let detachedFromInfaq = false
+        for (const confirmation of infaqConfirmations) {
+          if (confirmation.transactionId === String(id)) {
+            confirmation.transactionId = null
+            detachedFromInfaq = true
+          }
+        }
+        if (detachedFromInfaq) {
+          const category = adminCategories.find((item) => item.id === target.categoryId)
+          if (category) {
+            category.income -= target.amount
+            category.closingBalance -= target.amount
+          }
+        }
         adminTransactions = adminTransactions.filter((item) => item.id !== String(id))
         return true
       },
@@ -752,6 +783,160 @@ export function createTestRepositories() {
           activities: structuredClone(filtered),
           totalCount: activityLogs.length,
         }
+      },
+    },
+    infaqConfirmationRepository: {
+      async getWhatsappConfig() {
+        return {
+          contactPhone: websiteSettings.phone || donationSettings.whatsappNumber || '081252155394',
+          whatsappEnabled: donationSettings.whatsappEnabled !== false,
+          confirmationTemplate: donationSettings.messageTemplate || DEFAULT_WA_CONFIRMATION_TEMPLATE,
+          verifiedTemplate: donationSettings.verifiedMessageTemplate || DEFAULT_WA_VERIFIED_TEMPLATE,
+          unverifiedTemplate: donationSettings.unverifiedMessageTemplate || DEFAULT_WA_UNVERIFIED_TEMPLATE,
+        }
+      },
+      async createConfirmation({ donorName, isAnonymous, whatsappNumber, claimedAmount, paymentMethod, note }) {
+        const now = new Date()
+        const { isoDate } = getWibDateParts(now)
+        const prefix = getInfaqReferencePrefix(now)
+        const nextSeq = nextInfaqSequence(
+          infaqConfirmations.map((item) => item.kodeReferensi),
+          prefix
+        )
+        const kodeReferensi = buildInfaqReferenceCode(now, nextSeq)
+        const rawNote = encodeConfirmationNote(paymentMethod, note)
+        const decoded = decodeConfirmationNote(rawNote)
+        const created = {
+          id: String(nextInfaqSeq++),
+          kodeReferensi,
+          donorName,
+          isAnonymous: Boolean(isAnonymous),
+          whatsappNumber,
+          claimedAmount,
+          paymentMethod: decoded.paymentMethod,
+          note: decoded.note,
+          rawNote,
+          status: 'menunggu',
+          verifiedAmount: null,
+          categoryId: null,
+          categoryLabel: '',
+          transactionId: null,
+          receiptId: null,
+          receiptNumber: '',
+          adminNote: '',
+          verifiedBy: null,
+          verifiedByName: '',
+          verifiedAt: null,
+          createdAt: `${isoDate}T10:00:00`,
+          createdDateWib: isoDate,
+        }
+        infaqConfirmations.push(created)
+        return structuredClone(created)
+      },
+      async listConfirmations({ status = '', search = '' } = {}) {
+        const counts = { all: infaqConfirmations.length, menunggu: 0, terverifikasi: 0, belum_terverifikasi: 0 }
+        for (const item of infaqConfirmations) {
+          if (Object.hasOwn(counts, item.status)) counts[item.status] += 1
+        }
+        const term = String(search || '').trim().toLowerCase()
+        const statusRank = { menunggu: 0, belum_terverifikasi: 1, terverifikasi: 2 }
+        const filtered = infaqConfirmations
+          .filter((item) => (!status || item.status === status))
+          .filter((item) => (
+            !term ||
+            item.kodeReferensi.toLowerCase().includes(term) ||
+            item.donorName.toLowerCase().includes(term) ||
+            item.whatsappNumber.toLowerCase().includes(term) ||
+            item.rawNote.toLowerCase().includes(term) ||
+            item.adminNote.toLowerCase().includes(term)
+          ))
+          .sort((a, b) => (statusRank[a.status] - statusRank[b.status]) || (Number(b.id) - Number(a.id)))
+        return { items: structuredClone(filtered), counts }
+      },
+      async verifyConfirmationById(id, { verifiedAmount, categoryId, adminNote, buildVerifiedEntries }, auditUserId = null) {
+        const target = infaqConfirmations.find((item) => item.id === String(id))
+        if (!target) return null
+        if (target.status === 'terverifikasi') {
+          throw createHttpError(409, 'CONFLICT', 'Konfirmasi infaq ini sudah diverifikasi sebelumnya.')
+        }
+        const category = adminCategories.find((item) => item.id === categoryId)
+        if (!category) {
+          throw createHttpError(400, 'BAD_REQUEST', 'Kategori dana tidak ditemukan atau tidak aktif.')
+        }
+        const entries = buildVerifiedEntries({
+          kode_referensi: target.kodeReferensi,
+          nama_pemberi: target.donorName,
+          catatan: target.rawNote,
+          created_date_wib: target.createdDateWib,
+        })
+        const txDate = getWibDateParts().isoDate
+        const createdTx = {
+          id: String(++nextTrxSeq),
+          date: txDate,
+          categoryId,
+          type: 'income',
+          description: entries.transactionDescription,
+          amount: verifiedAmount,
+          notes: String(entries.transactionNotes || '').trim() || '',
+        }
+        adminTransactions = [createdTx, ...adminTransactions]
+        category.income += verifiedAmount
+        category.closingBalance += verifiedAmount
+
+        const prefix = getReceiptNumberPrefix(txDate)
+        const receiptNumber = buildReceiptNumber(txDate, nextReceiptSequence(receipts.map((r) => r.number), prefix))
+        const receipt = {
+          id: String(receipts.length + 1),
+          number: receiptNumber,
+          type: 'pemasukan',
+          payer: entries.receiptPayer,
+          purpose: entries.transactionDescription,
+          method: entries.receiptMethod,
+          amount: verifiedAmount,
+          date: txDate,
+          status: 'Aktif',
+          cancelledAt: null,
+          transactionId: createdTx.id,
+          categoryId,
+          categoryLabel: category.label,
+          createdBy: 'Super Admin',
+          createdAt: `${txDate}T10:10:00`,
+        }
+        receipts.push(receipt)
+
+        const actor = accounts.find((acc) => acc.id === String(auditUserId)) || accounts[0]
+        Object.assign(target, {
+          status: 'terverifikasi',
+          verifiedAmount,
+          categoryId,
+          categoryLabel: category.label,
+          transactionId: createdTx.id,
+          receiptId: receipt.id,
+          receiptNumber: receipt.number,
+          adminNote: String(adminNote || '').trim(),
+          verifiedBy: actor?.id || '1',
+          verifiedByName: actor?.name || 'Super Admin',
+          verifiedAt: `${txDate}T10:10:00`,
+        })
+        return {
+          confirmation: structuredClone(target),
+          transaction: structuredClone(createdTx),
+          receipt: structuredClone(receipt),
+        }
+      },
+      async markUnverifiedById(id, { adminNote }) {
+        const target = infaqConfirmations.find((item) => item.id === String(id))
+        if (!target) return null
+        if (target.status === 'terverifikasi') {
+          throw createHttpError(
+            409,
+            'CONFLICT',
+            'Konfirmasi infaq yang sudah terverifikasi tidak dapat diubah menjadi belum terverifikasi.'
+          )
+        }
+        target.status = 'belum_terverifikasi'
+        target.adminNote = String(adminNote || '').trim()
+        return structuredClone(target)
       },
     },
   }
