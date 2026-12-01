@@ -16,8 +16,9 @@ export function createHealthController(dbPool = getDefaultDatabasePool()) {
           success: true,
           data: {
             status: 'ok',
-            database: info.database_name,
-            schema: info.schema_name,
+            database: info?.db_name ?? null,
+            timezone: info?.session_tz ?? null,
+            charset: info?.conn_charset ?? null,
           },
         })
       } catch {
@@ -25,7 +26,7 @@ export function createHealthController(dbPool = getDefaultDatabasePool()) {
           createHttpError(
             503,
             'SERVICE_UNAVAILABLE',
-            'Database PostgreSQL belum dapat dihubungi.'
+            'Database MariaDB belum dapat dihubungi.'
           )
         )
       }

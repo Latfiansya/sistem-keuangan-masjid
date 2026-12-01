@@ -90,24 +90,65 @@ export async function resolveAuditPenggunaId(client) {
   )
 }
 
-export function mapPgErrorToHttpError(error) {
+// Memetakan error driver MariaDB/MySQL (mysql2) — dengan kompatibilitas transisi PostgreSQL — ke HttpError.
+export function mapDbErrorToHttpError(error) {
   if (error?.isAppError) return error
 
-  if (error?.code === '23514') {
-    const msg = typeof error.message === 'string' && error.message.includes('Saldo kategori dana')
-      ? error.message
+  const errno = error?.errno
+  const sqlState = error?.sqlState
+  const rawMessage =
+    typeof error?.sqlMessage === 'string' && error.sqlMessage
+      ? error.sqlMessage
+      : typeof error?.message === 'string'
+        ? error.message
+        : ''
+
+  // Error dari SIGNAL SQLSTATE pada trigger MariaDB (errno 1644).
+  if (errno === 1644) {
+    if (sqlState === '23514') {
+      const msg = rawMessage.includes('Saldo kategori dana')
+        ? rawMessage
+        : 'Data melanggar batasan aturan database.'
+      return createHttpError(400, 'BAD_REQUEST', msg)
+    }
+    if (sqlState === '23001') {
+      return createHttpError(400, 'BAD_REQUEST', 'Operasi ditolak karena aturan integritas data.')
+    }
+    if (sqlState === '23502') {
+      return createHttpError(400, 'BAD_REQUEST', rawMessage || 'Identitas pelaku aktivitas wajib tersedia.')
+    }
+  }
+
+  // Pelanggaran CHECK constraint MariaDB (errno 4025).
+  if (errno === 4025 || error?.code === '23514') {
+    const msg = rawMessage.includes('Saldo kategori dana')
+      ? rawMessage
       : 'Data melanggar batasan aturan database.'
     return createHttpError(400, 'BAD_REQUEST', msg)
   }
-  if (error?.code === '23505') {
+
+  // Pelanggaran unique constraint (MariaDB errno 1062 / ER_DUP_ENTRY).
+  if (errno === 1062 || error?.code === 'ER_DUP_ENTRY' || error?.code === '23505') {
     return createHttpError(400, 'BAD_REQUEST', 'Data dengan nilai unik tersebut sudah terdaftar.')
   }
-  if (error?.code === '23503') {
+
+  // Pelanggaran foreign key (MariaDB errno 1451 parent masih dipakai, 1452 referensi tidak ditemukan).
+  if (
+    errno === 1451 ||
+    errno === 1452 ||
+    error?.code === 'ER_ROW_IS_REFERENCED_2' ||
+    error?.code === 'ER_NO_REFERENCED_ROW_2' ||
+    error?.code === '23503'
+  ) {
     return createHttpError(400, 'BAD_REQUEST', 'Data masih berelasi atau referensi tidak ditemukan.')
   }
+
   if (error?.code === '23001') {
     return createHttpError(400, 'BAD_REQUEST', 'Operasi ditolak karena aturan integritas data.')
   }
 
   return error
 }
+
+// Alias kompatibilitas sementara untuk repository yang belum dimigrasikan pada Fase 1.
+export const mapPgErrorToHttpError = mapDbErrorToHttpError

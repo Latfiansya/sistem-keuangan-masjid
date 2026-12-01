@@ -2,7 +2,7 @@ import app from './app.js'
 import { checkDatabaseConnection, closeDefaultDatabasePool } from './config/database.js'
 import { loadEnv } from './config/env.js'
 
-const { port, host, apiBasePath, db } = loadEnv()
+const { port, host, apiBasePath } = loadEnv()
 
 const server = app.listen(port, host, async (error) => {
   if (error) return
@@ -11,10 +11,10 @@ const server = app.listen(port, host, async (error) => {
   try {
     const info = await checkDatabaseConnection()
     console.log(
-      `Database PostgreSQL terhubung ke "${info.database_name}" (schema: ${db.schema})`
+      `Database MariaDB terhubung ke "${info?.db_name ?? '-'}" (tz: ${info?.session_tz ?? '-'}, charset: ${info?.conn_charset ?? '-'})`
     )
   } catch (dbError) {
-    console.warn(`Peringatan koneksi database PostgreSQL: ${dbError.message}`)
+    console.warn(`Peringatan koneksi database MariaDB: ${dbError.message}`)
   }
 })
 

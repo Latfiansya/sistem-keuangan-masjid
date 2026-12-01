@@ -1,46 +1,65 @@
-import pg from 'pg'
+import mysql from 'mysql2/promise'
 import { loadEnv } from './env.js'
 
-const { Pool } = pg
+export const SESSION_SET_NAMES_SQL = 'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci'
+export const SESSION_SET_TIMEZONE_SQL = "SET time_zone = '+00:00'"
 
-function buildSearchPath(schema) {
-  if (!schema || schema === 'keu_masjid' || schema === 'public') {
-    return 'keu_masjid,public'
-  }
-  return `${schema},keu_masjid,public`
+// Menormalisasi nilai boolean dari MariaDB/MySQL (TINYINT(1) maupun ekspresi EXISTS 0/1).
+export function toBool(value) {
+  return value === true || value === 1 || value === '1'
 }
 
-// Memetakan DB_SSLMODE ke opsi ssl node-postgres.
+// Memetakan DB_SSLMODE ke opsi ssl mysql2.
 // Untuk koneksi production yang mensyaratkan TLS, wajib pakai require, verify-ca, atau verify-full.
 export function resolveSslConfig(sslmode) {
-  const mode = String(sslmode || 'prefer').trim().toLowerCase()
-  if (mode === 'disable') return false
+  const mode = String(sslmode || 'disable').trim().toLowerCase()
+  if (mode === 'disable' || mode === 'prefer') return false
   if (mode === 'verify-full' || mode === 'verify-ca') return { rejectUnauthorized: true }
   if (mode === 'require' || mode === 'no-verify') return { rejectUnauthorized: false }
   return false
 }
 
-// Membuat pool koneksi PostgreSQL dengan konfigurasi terpusat dari environment.
+// Menginisialisasi charset dan zona waktu UTC secara terpisah pada setiap koneksi baru di pool.
+export function configurePoolConnection(connection) {
+  connection.query(SESSION_SET_NAMES_SQL, (error) => {
+    if (error) {
+      console.error('Gagal menyetel charset koneksi MariaDB:', error.message)
+    }
+  })
+  connection.query(SESSION_SET_TIMEZONE_SQL, (error) => {
+    if (error) {
+      console.error('Gagal menyetel zona waktu UTC koneksi MariaDB:', error.message)
+    }
+  })
+}
+
+// Membuat pool koneksi MariaDB/MySQL dengan konfigurasi terpusat dari environment.
 export function createDatabasePool(dbConfig = loadEnv().db) {
-  const searchPath = buildSearchPath(dbConfig.schema)
-  const pool = new Pool({
+  const sslConfig = resolveSslConfig(dbConfig.sslmode)
+  const poolOptions = {
     host: dbConfig.host,
     port: dbConfig.port,
     database: dbConfig.database,
-    user: dbConfig.username,
+    user: dbConfig.user,
     password: dbConfig.password,
-    ssl: resolveSslConfig(dbConfig.sslmode),
-    options: `-c search_path=${searchPath}`,
-    max: 10,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 15_000,
-    statement_timeout: 15_000,
-    keepAlive: true,
-    keepAliveInitialDelayMillis: 10_000,
-  })
+    charset: 'utf8mb4',
+    dateStrings: true,
+    decimalNumbers: false,
+    connectionLimit: dbConfig.connectionLimit ?? 6,
+    waitForConnections: true,
+    queueLimit: 0,
+    connectTimeout: 15_000,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 10_000,
+    multipleStatements: false,
+    ...(sslConfig ? { ssl: sslConfig } : {}),
+  }
 
-  pool.on('error', (error) => {
-    console.error('Kesalahan koneksi pool PostgreSQL:', error.message)
+  const pool = mysql.createPool(poolOptions)
+
+  pool.pool.on('connection', configurePoolConnection)
+  pool.pool.on('error', (error) => {
+    console.error('Kesalahan koneksi pool MariaDB:', error.message)
   })
 
   return pool
@@ -56,43 +75,91 @@ export function getDefaultDatabasePool() {
 }
 
 export async function checkDatabaseConnection(pool = getDefaultDatabasePool()) {
-  const result = await pool.query('SELECT current_database() AS database_name, current_schema() AS schema_name')
-  return result.rows[0]
+  const result = await pool.query(
+    'SELECT DATABASE() AS db_name, @@session.time_zone AS session_tz, @@character_set_connection AS conn_charset'
+  )
+  const rows = Array.isArray(result) ? result[0] : result?.rows
+  return rows?.[0] ?? null
 }
 
-// Menjalankan beberapa query baca pada satu koneksi pool agar tidak membuka banyak koneksi paralel ke DB remote.
+// Menjalankan beberapa query baca pada satu koneksi pool agar tidak membuka banyak koneksi paralel.
 export async function withDatabaseClient(db, work) {
-  if (typeof db?.connect !== 'function') {
-    return work(db)
+  if (typeof db?.getConnection === 'function') {
+    const conn = await db.getConnection()
+    try {
+      return await work(conn)
+    } finally {
+      conn.release()
+    }
   }
-  const client = await db.connect()
-  try {
-    return await work(client)
-  } finally {
-    client.release()
+  // Fallback transisi Fase 1-2 untuk mock pool pg pada unit test repository lama; dihapus di Fase 3.
+  if (typeof db?.connect === 'function') {
+    const client = await db.connect()
+    try {
+      return await work(client)
+    } finally {
+      client.release()
+    }
   }
+  return work(db)
 }
 
-// Menjalankan beberapa query tulis dalam satu transaksi PostgreSQL (opsional set app.user_id untuk trigger audit).
+// Menjalankan beberapa query tulis dalam satu transaksi MariaDB (dengan pembersihan @app_user_id di finally).
 export async function withDatabaseTransaction(pool, work, auditUserId = null) {
-  const client = await pool.connect()
-  try {
-    await client.query('BEGIN')
-    if (auditUserId !== null && auditUserId !== undefined) {
-      await client.query("SELECT set_config('app.user_id', $1, true)", [String(auditUserId)])
+  // Fallback transisi Fase 1-2 untuk mock pool pg pada unit test repository lama; dihapus di Fase 3.
+  if (typeof pool?.getConnection !== 'function' && typeof pool?.connect === 'function') {
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      if (auditUserId !== null && auditUserId !== undefined) {
+        await client.query("SELECT set_config('app.user_id', $1, true)", [String(auditUserId)])
+      }
+      const result = await work(client)
+      await client.query('COMMIT')
+      return result
+    } catch (error) {
+      try {
+        await client.query('ROLLBACK')
+      } catch {
+        // Abaikan kegagalan rollback agar error utama tetap diteruskan.
+      }
+      throw error
+    } finally {
+      client.release()
     }
-    const result = await work(client)
-    await client.query('COMMIT')
+  }
+
+  const conn = await pool.getConnection()
+  let shouldDestroy = false
+
+  try {
+    await conn.beginTransaction()
+    if (auditUserId !== null && auditUserId !== undefined) {
+      await conn.query('SET @app_user_id = ?', [Number(auditUserId)])
+    }
+    const result = await work(conn)
+    await conn.commit()
     return result
   } catch (error) {
     try {
-      await client.query('ROLLBACK')
+      await conn.rollback()
     } catch {
       // Abaikan kegagalan rollback agar error utama tetap diteruskan.
     }
     throw error
   } finally {
-    client.release()
+    try {
+      await conn.query('SET @app_user_id = NULL')
+    } catch {
+      // Jika reset session state gagal (mis. koneksi terputus), hancurkan koneksi agar tidak mencemari pool.
+      shouldDestroy = true
+    }
+
+    if (shouldDestroy && typeof conn.destroy === 'function') {
+      conn.destroy()
+    } else {
+      conn.release()
+    }
   }
 }
 

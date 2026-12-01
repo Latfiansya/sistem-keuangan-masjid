@@ -1,7 +1,6 @@
 import { hashPassword } from '../utils/passwordHash.js'
 
 const HASH_PATTERN = /^scrypt\$[0-9a-f]+\$[0-9a-f]+$/i
-const VALID_SCHEMA_PATTERN = /^[a-z_][a-z0-9_]*$/i
 const VALID_SSL_MODES = new Set(['disable', 'prefer', 'require', 'no-verify', 'verify-ca', 'verify-full'])
 
 export function parseTrustProxy(rawValue, nodeEnv = 'development') {
@@ -55,40 +54,50 @@ function parseDatabaseConfig(source) {
     try {
       parsedUrl = new URL(rawUrl)
     } catch {
-      throw new Error('DATABASE_URL harus berupa URL koneksi PostgreSQL yang valid.')
+      throw new Error('DATABASE_URL harus berupa URL koneksi MariaDB/MySQL yang valid.')
     }
-    if (!['postgresql:', 'postgres:'].includes(parsedUrl.protocol)) {
-      throw new Error('DATABASE_URL harus menggunakan skema postgresql:// atau postgres://.')
+    if (!['mysql:', 'mariadb:'].includes(parsedUrl.protocol)) {
+      throw new Error('DATABASE_URL harus menggunakan skema mysql:// atau mariadb://.')
     }
   }
 
   const rawPort = source.DB_PORT ?? (parsedUrl?.port || undefined)
-  const dbPort = parsePositiveInteger(rawPort, 5432, 'DB_PORT')
+  const dbPort = parsePositiveInteger(rawPort, 3306, 'DB_PORT')
   if (dbPort > 65535) {
     throw new Error('DB_PORT harus berupa bilangan bulat antara 1 dan 65535.')
   }
 
-  const urlDatabase = parsedUrl ? parsedUrl.pathname.replace(/^\/+/, '') : ''
-  const urlSchema = parsedUrl?.searchParams.get('schema')?.trim() || ''
-  const schema = source.DB_SCHEMA?.trim() || (urlSchema && urlSchema !== 'public' ? urlSchema : 'keu_masjid')
-  if (!VALID_SCHEMA_PATTERN.test(schema)) {
-    throw new Error('DB_SCHEMA hanya boleh berisi huruf, angka, dan garis bawah.')
+  const rawConnectionLimit = source.DB_CONNECTION_LIMIT?.trim()
+  const connectionLimit = parsePositiveInteger(
+    rawConnectionLimit || undefined,
+    6,
+    'DB_CONNECTION_LIMIT'
+  )
+  if (connectionLimit > 50) {
+    throw new Error('DB_CONNECTION_LIMIT harus berupa bilangan bulat antara 1 dan 50.')
   }
 
-  const sslmode = (source.DB_SSLMODE?.trim() || parsedUrl?.searchParams.get('sslmode')?.trim() || 'prefer').toLowerCase()
+  const urlDatabase = parsedUrl ? parsedUrl.pathname.replace(/^\/+/, '') : ''
+
+  const sslmode = (source.DB_SSLMODE?.trim() || parsedUrl?.searchParams.get('sslmode')?.trim() || 'disable').toLowerCase()
   if (!VALID_SSL_MODES.has(sslmode)) {
     throw new Error('DB_SSLMODE harus bernilai disable, prefer, require, no-verify, verify-ca, atau verify-full.')
   }
 
+  const user =
+    source.DB_USER?.trim() ||
+    source.DB_USERNAME?.trim() ||
+    (parsedUrl ? decodeURIComponent(parsedUrl.username) : 'root')
+
   return Object.freeze({
     url: rawUrl,
-    connection: source.DB_CONNECTION?.trim() || 'pgsql',
+    connection: source.DB_CONNECTION?.trim() || 'mysql',
     host: source.DB_HOST?.trim() || parsedUrl?.hostname || '127.0.0.1',
     port: dbPort,
-    database: source.DB_DATABASE?.trim() || urlDatabase || 'db_keuangan_masjid_dev',
-    username: source.DB_USERNAME?.trim() || (parsedUrl ? decodeURIComponent(parsedUrl.username) : 'postgres'),
+    database: source.DB_NAME?.trim() || source.DB_DATABASE?.trim() || urlDatabase || 'keu_masjid',
+    user,
     password: source.DB_PASSWORD ?? (parsedUrl ? decodeURIComponent(parsedUrl.password) : ''),
-    schema,
+    connectionLimit,
     sslmode,
   })
 }
