@@ -1,6 +1,6 @@
-import { getDefaultDatabasePool, withDatabaseClient, withDatabaseTransaction } from '../config/database.js'
+import { getDefaultDatabasePool, toBool, withDatabaseClient, withDatabaseTransaction } from '../config/database.js'
 import { createHttpError } from '../utils/httpError.js'
-import { mapPgErrorToHttpError, resolveAuditPenggunaId } from '../utils/financeMapping.js'
+import { mapDbErrorToHttpError } from '../utils/financeMapping.js'
 import {
   DEFAULT_INFAQ_NOTE,
   DEFAULT_WA_CONFIRMATION_TEMPLATE,
@@ -16,6 +16,29 @@ import {
 
 function toNullableNumber(value) {
   return value === null || value === undefined ? null : Number(value)
+}
+
+function toOptionalBool(value, defaultValue = true) {
+  return value === null || value === undefined ? defaultValue : toBool(value)
+}
+
+async function resolveAuditUserId(db, auditUserId) {
+  if (auditUserId !== null && auditUserId !== undefined) {
+    return Number(auditUserId)
+  }
+  const [activeRows] = await db.query(
+    `SELECT id FROM m_pengguna WHERE status = 'Aktif' ORDER BY id ASC LIMIT 1`
+  )
+  if (activeRows[0]?.id) return Number(activeRows[0].id)
+
+  const [fallbackRows] = await db.query(`SELECT id FROM m_pengguna ORDER BY id ASC LIMIT 1`)
+  if (fallbackRows[0]?.id) return Number(fallbackRows[0].id)
+
+  throw createHttpError(
+    503,
+    'SERVICE_UNAVAILABLE',
+    'Akun pencatat pada m_pengguna belum tersedia di database.'
+  )
 }
 
 function formatProfile(profil, settings) {
@@ -51,119 +74,134 @@ function formatWebsiteSettings(row) {
     phoneNote: row?.keterangan_telepon || '',
     hours: row?.jam_operasional || '',
     mapLabel: row?.label_peta || '',
-    publicReportEnabled: row ? row.laporan_publik_aktif === true : true,
+    publicReportEnabled: row ? toBool(row.laporan_publik_aktif) : true,
   }
 }
 
 const WEBSITE_SETTINGS_COLUMNS = `laporan_publik_aktif, nomor_whatsapp, email_pengurus, alamat_lengkap, link_gmaps,
                 telepon, keterangan_telepon, jam_operasional, label_peta`
 
-// Data access layer profil masjid, agenda, donasi, dan pengaturan website pengurus menggunakan PostgreSQL.
+// Data access layer profil masjid, agenda, donasi, dan pengaturan website pengurus menggunakan MariaDB/MySQL.
 export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
   const agendaRepository = createAgendaRepository(db)
 
   return {
     async getProfile() {
-      const { profilRes, settingsRes } = await withDatabaseClient(db, async (client) => {
-        const profilResult = await client.query(
+      const { profilRows, settingsRows } = await withDatabaseClient(db, async (conn) => {
+        const [profilResult] = await conn.query(
           `SELECT ${PROFILE_COLUMNS}
-           FROM keu_masjid.m_profil_masjid
+           FROM m_profil_masjid
            WHERE id = 1
            LIMIT 1`
         )
-        const settingsResult = await client.query(
+        const [settingsResult] = await conn.query(
           `SELECT alamat_lengkap, telepon
-           FROM keu_masjid.m_pengaturan_website
+           FROM m_pengaturan_website
            WHERE id = 1
            LIMIT 1`
         )
-        return { profilRes: profilResult, settingsRes: settingsResult }
+        return { profilRows: profilResult, settingsRows: settingsResult }
       })
 
-      return formatProfile(profilRes.rows[0], settingsRes.rows[0])
+      return formatProfile(profilRows[0], settingsRows[0])
     },
 
     async saveProfile(nextProfile, auditUserId = null) {
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = auditUserId ? Number(auditUserId) : await resolveAuditPenggunaId(client)
-          await client.query("SELECT set_config('app.user_id', $1, true)", [String(userId)])
-
-          const profilRes = await client.query(
-            `INSERT INTO keu_masjid.m_profil_masjid (
-               id, nama_masjid, tagline, deskripsi, lokasi, tahun_berdiri, luas_bangunan_m2, keterangan_luas,
-               kapasitas_jamaah, keterangan_kapasitas, visi, periode_pengurus, created_by
-             )
-             VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-             ON CONFLICT (id) DO UPDATE
-             SET nama_masjid = EXCLUDED.nama_masjid,
-                 tagline = EXCLUDED.tagline,
-                 deskripsi = EXCLUDED.deskripsi,
-                 lokasi = EXCLUDED.lokasi,
-                 tahun_berdiri = EXCLUDED.tahun_berdiri,
-                 luas_bangunan_m2 = EXCLUDED.luas_bangunan_m2,
-                 keterangan_luas = EXCLUDED.keterangan_luas,
-                 kapasitas_jamaah = EXCLUDED.kapasitas_jamaah,
-                 keterangan_kapasitas = EXCLUDED.keterangan_kapasitas,
-                 visi = EXCLUDED.visi,
-                 periode_pengurus = EXCLUDED.periode_pengurus,
+        const userId = await resolveAuditUserId(db, auditUserId)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            await conn.query(
+              `INSERT INTO m_profil_masjid (
+                 id, nama_masjid, tagline, deskripsi, lokasi, tahun_berdiri, luas_bangunan_m2, keterangan_luas,
+                 kapasitas_jamaah, keterangan_kapasitas, visi, periode_pengurus, created_by
+               )
+               VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON DUPLICATE KEY UPDATE
+                 nama_masjid = VALUES(nama_masjid),
+                 tagline = VALUES(tagline),
+                 deskripsi = VALUES(deskripsi),
+                 lokasi = VALUES(lokasi),
+                 tahun_berdiri = VALUES(tahun_berdiri),
+                 luas_bangunan_m2 = VALUES(luas_bangunan_m2),
+                 keterangan_luas = VALUES(keterangan_luas),
+                 kapasitas_jamaah = VALUES(kapasitas_jamaah),
+                 keterangan_kapasitas = VALUES(keterangan_kapasitas),
+                 visi = VALUES(visi),
+                 periode_pengurus = VALUES(periode_pengurus),
                  updated_at = CURRENT_TIMESTAMP,
-                 updated_by = $12
-             RETURNING ${PROFILE_COLUMNS}`,
-            [
-              nextProfile.name,
-              nextProfile.tagline || null,
-              nextProfile.description || null,
-              nextProfile.location || null,
-              nextProfile.foundedYear,
-              nextProfile.buildingArea,
-              nextProfile.buildingAreaNote || null,
-              nextProfile.capacity,
-              nextProfile.capacityNote || null,
-              nextProfile.vision || null,
-              nextProfile.managementPeriod || null,
-              userId,
-            ]
-          )
-
-          let settingsRes
-          if (nextProfile.address !== undefined || nextProfile.contact !== undefined) {
-            const currentSettings = await client.query(
-              `SELECT alamat_lengkap, telepon
-               FROM keu_masjid.m_pengaturan_website
+                 updated_by = ?`,
+              [
+                nextProfile.name,
+                nextProfile.tagline || null,
+                nextProfile.description || null,
+                nextProfile.location || null,
+                nextProfile.foundedYear,
+                nextProfile.buildingArea,
+                nextProfile.buildingAreaNote || null,
+                nextProfile.capacity,
+                nextProfile.capacityNote || null,
+                nextProfile.vision || null,
+                nextProfile.managementPeriod || null,
+                userId,
+                userId,
+              ]
+            )
+            const [profilRows] = await conn.query(
+              `SELECT ${PROFILE_COLUMNS}
+               FROM m_profil_masjid
                WHERE id = 1
                LIMIT 1`
             )
-            const existingRow = currentSettings.rows[0] ?? {}
-            const nextAddress =
-              nextProfile.address !== undefined ? (nextProfile.address || null) : (existingRow.alamat_lengkap ?? null)
-            const nextPhone =
-              nextProfile.contact !== undefined ? (nextProfile.contact || null) : (existingRow.telepon ?? null)
 
-            settingsRes = await client.query(
-              `INSERT INTO keu_masjid.m_pengaturan_website (id, alamat_lengkap, telepon, created_by)
-               VALUES (1, $1, $2, $3)
-               ON CONFLICT (id) DO UPDATE
-               SET alamat_lengkap = EXCLUDED.alamat_lengkap,
-                   telepon = EXCLUDED.telepon,
+            let settingsRows
+            if (nextProfile.address !== undefined || nextProfile.contact !== undefined) {
+              const [currentSettingsRows] = await conn.query(
+                `SELECT alamat_lengkap, telepon
+                 FROM m_pengaturan_website
+                 WHERE id = 1
+                 LIMIT 1`
+              )
+              const existingRow = currentSettingsRows[0] ?? {}
+              const nextAddress =
+                nextProfile.address !== undefined ? (nextProfile.address || null) : (existingRow.alamat_lengkap ?? null)
+              const nextPhone =
+                nextProfile.contact !== undefined ? (nextProfile.contact || null) : (existingRow.telepon ?? null)
+
+              await conn.query(
+                `INSERT INTO m_pengaturan_website (id, alamat_lengkap, telepon, created_by)
+                 VALUES (1, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE
+                   alamat_lengkap = VALUES(alamat_lengkap),
+                   telepon = VALUES(telepon),
                    updated_at = CURRENT_TIMESTAMP,
-                   updated_by = $3
-               RETURNING alamat_lengkap, telepon`,
-              [nextAddress, nextPhone, userId]
-            )
-          } else {
-            settingsRes = await client.query(
-              `SELECT alamat_lengkap, telepon
-               FROM keu_masjid.m_pengaturan_website
-               WHERE id = 1
-               LIMIT 1`
-            )
-          }
+                   updated_by = ?`,
+                [nextAddress, nextPhone, userId, userId]
+              )
+              const [updatedSettingsRows] = await conn.query(
+                `SELECT alamat_lengkap, telepon
+                 FROM m_pengaturan_website
+                 WHERE id = 1
+                 LIMIT 1`
+              )
+              settingsRows = updatedSettingsRows
+            } else {
+              const [existingSettingsRows] = await conn.query(
+                `SELECT alamat_lengkap, telepon
+                 FROM m_pengaturan_website
+                 WHERE id = 1
+                 LIMIT 1`
+              )
+              settingsRows = existingSettingsRows
+            }
 
-          return formatProfile(profilRes.rows[0], settingsRes.rows[0])
-        })
+            return formatProfile(profilRows[0], settingsRows[0])
+          },
+          userId
+        )
       } catch (error) {
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
 
@@ -188,19 +226,19 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
     },
 
     async getDonationSettings() {
-      const { row, accounts } = await withDatabaseClient(db, async (client) => {
-        const settingsRes = await client.query(
+      const { row, accounts } = await withDatabaseClient(db, async (conn) => {
+        const [settingsRows] = await conn.query(
           `SELECT id, qris_path, nomor_whatsapp, telepon,
                   catatan_infaq, template_wa_konfirmasi,
                   template_wa_terverifikasi, template_wa_belum_terverifikasi,
                   qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif
-           FROM keu_masjid.m_pengaturan_website
+           FROM m_pengaturan_website
            WHERE id = 1
            LIMIT 1`
         )
-        const bankResult = await readDonationBankAccounts(client)
+        const bankResult = await readDonationBankAccounts(conn)
         return {
-          row: settingsRes.rows[0] ?? null,
+          row: settingsRows[0] ?? null,
           accounts: bankResult.accounts,
         }
       })
@@ -213,7 +251,7 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
 
       return {
         qrisFile: qrisPath,
-        qrisEnabled: Boolean(qrisPath) && (row?.qris_aktif ?? true) === true,
+        qrisEnabled: Boolean(qrisPath) && toOptionalBool(row?.qris_aktif, true),
         bankAccounts: accounts.map(({ id, bankName, accountNumber, accountName }) => ({
           id,
           bankName,
@@ -226,10 +264,10 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
         bankName2: second.bankName,
         accountNumber2: second.accountNumber,
         accountName2: second.accountName,
-        bankEnabled: accounts.length > 0 && (row?.transfer_bank_aktif ?? true) === true,
+        bankEnabled: accounts.length > 0 && toOptionalBool(row?.transfer_bank_aktif, true),
         whatsappNumber,
         contactPhone,
-        whatsappEnabled: Boolean(contactPhone) && (row?.konfirmasi_wa_aktif ?? true) === true,
+        whatsappEnabled: Boolean(contactPhone) && toOptionalBool(row?.konfirmasi_wa_aktif, true),
         messageTemplate: row?.template_wa_konfirmasi || DEFAULT_WA_CONFIRMATION_TEMPLATE,
         verifiedMessageTemplate: row?.template_wa_terverifikasi || DEFAULT_WA_VERIFIED_TEMPLATE,
         unverifiedMessageTemplate: row?.template_wa_belum_terverifikasi || DEFAULT_WA_UNVERIFIED_TEMPLATE,
@@ -245,40 +283,37 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
       const templateKonfirmasi = String(nextSettings.messageTemplate ?? '').trim() || DEFAULT_WA_CONFIRMATION_TEMPLATE
       const templateTerverifikasi = String(nextSettings.verifiedMessageTemplate ?? '').trim() || DEFAULT_WA_VERIFIED_TEMPLATE
       const templateBelumTerverifikasi = String(nextSettings.unverifiedMessageTemplate ?? '').trim() || DEFAULT_WA_UNVERIFIED_TEMPLATE
-      const qrisAktif = nextSettings.qrisEnabled === true
-      const transferBankAktif = nextSettings.bankEnabled === true
-      const konfirmasiWaAktif = nextSettings.whatsappEnabled === true
+      const qrisAktif = nextSettings.qrisEnabled === true ? 1 : 0
+      const transferBankAktif = nextSettings.bankEnabled === true ? 1 : 0
+      const konfirmasiWaAktif = nextSettings.whatsappEnabled === true ? 1 : 0
 
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = auditUserId ? Number(auditUserId) : await resolveAuditPenggunaId(client)
-          await client.query("SELECT set_config('app.user_id', $1, true)", [String(userId)])
+        const userId = await resolveAuditUserId(db, auditUserId)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            const { bankTable, hasLegacyBankColumns } = await inspectDonationSchema(conn)
+            let savedAccounts = []
 
-          const { bankTable, hasLegacyBankColumns } = await inspectDonationSchema(client)
-          let savedAccounts = []
-
-          if (bankTable) {
-            savedAccounts = await syncDonationBankTable(client, bankTable, targetAccounts, userId)
-            const settingsRes = nextSettings.skipWhatsappUpdate
-              ? await client.query(
-                  `INSERT INTO keu_masjid.m_pengaturan_website (
+            if (bankTable) {
+              savedAccounts = await syncDonationBankTable(conn, bankTable, targetAccounts, userId)
+              if (nextSettings.skipWhatsappUpdate) {
+                await conn.query(
+                  `INSERT INTO m_pengaturan_website (
                      id, catatan_infaq, template_wa_konfirmasi, template_wa_terverifikasi,
                      template_wa_belum_terverifikasi, qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif, created_by
                    )
-                   VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8)
-                   ON CONFLICT (id) DO UPDATE
-                   SET catatan_infaq = EXCLUDED.catatan_infaq,
-                       template_wa_konfirmasi = EXCLUDED.template_wa_konfirmasi,
-                       template_wa_terverifikasi = EXCLUDED.template_wa_terverifikasi,
-                       template_wa_belum_terverifikasi = EXCLUDED.template_wa_belum_terverifikasi,
-                       qris_aktif = EXCLUDED.qris_aktif,
-                       transfer_bank_aktif = EXCLUDED.transfer_bank_aktif,
-                       konfirmasi_wa_aktif = EXCLUDED.konfirmasi_wa_aktif,
-                       updated_at = CURRENT_TIMESTAMP,
-                       updated_by = $8
-                   RETURNING qris_path, nomor_whatsapp, telepon, catatan_infaq, template_wa_konfirmasi,
-                             template_wa_terverifikasi, template_wa_belum_terverifikasi,
-                             qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif`,
+                   VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON DUPLICATE KEY UPDATE
+                     catatan_infaq = VALUES(catatan_infaq),
+                     template_wa_konfirmasi = VALUES(template_wa_konfirmasi),
+                     template_wa_terverifikasi = VALUES(template_wa_terverifikasi),
+                     template_wa_belum_terverifikasi = VALUES(template_wa_belum_terverifikasi),
+                     qris_aktif = VALUES(qris_aktif),
+                     transfer_bank_aktif = VALUES(transfer_bank_aktif),
+                     konfirmasi_wa_aktif = VALUES(konfirmasi_wa_aktif),
+                     updated_at = CURRENT_TIMESTAMP,
+                     updated_by = ?`,
                   [
                     catatanInfaq,
                     templateKonfirmasi,
@@ -288,28 +323,27 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
                     transferBankAktif,
                     konfirmasiWaAktif,
                     userId,
+                    userId,
                   ]
                 )
-              : await client.query(
-                  `INSERT INTO keu_masjid.m_pengaturan_website (
+              } else {
+                await conn.query(
+                  `INSERT INTO m_pengaturan_website (
                      id, nomor_whatsapp, catatan_infaq, template_wa_konfirmasi, template_wa_terverifikasi,
                      template_wa_belum_terverifikasi, qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif, created_by
                    )
-                   VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9)
-                   ON CONFLICT (id) DO UPDATE
-                   SET nomor_whatsapp = EXCLUDED.nomor_whatsapp,
-                       catatan_infaq = EXCLUDED.catatan_infaq,
-                       template_wa_konfirmasi = EXCLUDED.template_wa_konfirmasi,
-                       template_wa_terverifikasi = EXCLUDED.template_wa_terverifikasi,
-                       template_wa_belum_terverifikasi = EXCLUDED.template_wa_belum_terverifikasi,
-                       qris_aktif = EXCLUDED.qris_aktif,
-                       transfer_bank_aktif = EXCLUDED.transfer_bank_aktif,
-                       konfirmasi_wa_aktif = EXCLUDED.konfirmasi_wa_aktif,
-                       updated_at = CURRENT_TIMESTAMP,
-                       updated_by = $9
-                   RETURNING qris_path, nomor_whatsapp, telepon, catatan_infaq, template_wa_konfirmasi,
-                             template_wa_terverifikasi, template_wa_belum_terverifikasi,
-                             qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif`,
+                   VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON DUPLICATE KEY UPDATE
+                     nomor_whatsapp = VALUES(nomor_whatsapp),
+                     catatan_infaq = VALUES(catatan_infaq),
+                     template_wa_konfirmasi = VALUES(template_wa_konfirmasi),
+                     template_wa_terverifikasi = VALUES(template_wa_terverifikasi),
+                     template_wa_belum_terverifikasi = VALUES(template_wa_belum_terverifikasi),
+                     qris_aktif = VALUES(qris_aktif),
+                     transfer_bank_aktif = VALUES(transfer_bank_aktif),
+                     konfirmasi_wa_aktif = VALUES(konfirmasi_wa_aktif),
+                     updated_at = CURRENT_TIMESTAMP,
+                     updated_by = ?`,
                   [
                     nextSettings.whatsappNumber || null,
                     catatanInfaq,
@@ -320,135 +354,154 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
                     transferBankAktif,
                     konfirmasiWaAktif,
                     userId,
+                    userId,
                   ]
                 )
-            const row = settingsRes.rows[0]
-            const first = savedAccounts[0] ?? { bankName: '', accountNumber: '', accountName: '' }
-            const second = savedAccounts[1] ?? { bankName: '', accountNumber: '', accountName: '' }
+              }
+
+              const [settingsRows] = await conn.query(
+                `SELECT qris_path, nomor_whatsapp, telepon, catatan_infaq, template_wa_konfirmasi,
+                        template_wa_terverifikasi, template_wa_belum_terverifikasi,
+                        qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif
+                 FROM m_pengaturan_website
+                 WHERE id = 1
+                 LIMIT 1`
+              )
+              const row = settingsRows[0]
+              const first = savedAccounts[0] ?? { bankName: '', accountNumber: '', accountName: '' }
+              const second = savedAccounts[1] ?? { bankName: '', accountNumber: '', accountName: '' }
+              const contactPhone = row?.telepon?.trim() || ''
+              return {
+                ...nextSettings,
+                qrisFile: row?.qris_path || nextSettings.qrisFile || null,
+                qrisEnabled: toBool(row?.qris_aktif),
+                bankAccounts: savedAccounts.map(({ id, bankName, accountNumber, accountName }) => ({
+                  id,
+                  bankName,
+                  accountNumber,
+                  accountName,
+                })),
+                bankName: first.bankName,
+                accountNumber: first.accountNumber,
+                accountName: first.accountName,
+                bankName2: second.bankName,
+                accountNumber2: second.accountNumber,
+                accountName2: second.accountName,
+                bankEnabled: toBool(row?.transfer_bank_aktif),
+                whatsappNumber: contactPhone || row?.nomor_whatsapp || '',
+                contactPhone,
+                whatsappEnabled: toBool(row?.konfirmasi_wa_aktif),
+                donationNote: row?.catatan_infaq || catatanInfaq,
+                messageTemplate: row?.template_wa_konfirmasi || templateKonfirmasi,
+                verifiedMessageTemplate: row?.template_wa_terverifikasi || templateTerverifikasi,
+                unverifiedMessageTemplate: row?.template_wa_belum_terverifikasi || templateBelumTerverifikasi,
+              }
+            }
+
+            if (!hasLegacyBankColumns) {
+              throw createHttpError(
+                503,
+                'SERVICE_UNAVAILABLE',
+                'Tabel rekening infaq belum tersedia di database.'
+              )
+            }
+
+            if (targetAccounts.length > 1) {
+              throw createHttpError(
+                503,
+                'SERVICE_UNAVAILABLE',
+                'Penyimpanan lebih dari 1 rekening membutuhkan tabel rekening infaq di database.'
+              )
+            }
+
+            const firstInput = targetAccounts[0] ?? { bankName: '', accountNumber: '', accountName: '' }
+            await conn.query(
+              `INSERT INTO m_pengaturan_website (
+                 id, bank_nama, bank_no_rekening, bank_atas_nama,
+                 catatan_infaq, template_wa_konfirmasi, template_wa_terverifikasi,
+                 template_wa_belum_terverifikasi, qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif, created_by
+               )
+               VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON DUPLICATE KEY UPDATE
+                 bank_nama = VALUES(bank_nama),
+                 bank_no_rekening = VALUES(bank_no_rekening),
+                 bank_atas_nama = VALUES(bank_atas_nama),
+                 catatan_infaq = VALUES(catatan_infaq),
+                 template_wa_konfirmasi = VALUES(template_wa_konfirmasi),
+                 template_wa_terverifikasi = VALUES(template_wa_terverifikasi),
+                 template_wa_belum_terverifikasi = VALUES(template_wa_belum_terverifikasi),
+                 qris_aktif = VALUES(qris_aktif),
+                 transfer_bank_aktif = VALUES(transfer_bank_aktif),
+                 konfirmasi_wa_aktif = VALUES(konfirmasi_wa_aktif),
+                 updated_at = CURRENT_TIMESTAMP,
+                 updated_by = ?`,
+              [
+                firstInput.bankName || null,
+                firstInput.accountNumber || null,
+                firstInput.accountName || null,
+                catatanInfaq,
+                templateKonfirmasi,
+                templateTerverifikasi,
+                templateBelumTerverifikasi,
+                qrisAktif,
+                transferBankAktif,
+                konfirmasiWaAktif,
+                userId,
+                userId,
+              ]
+            )
+            const [legacyRows] = await conn.query(
+              `SELECT qris_path, bank_nama, bank_no_rekening, bank_atas_nama, nomor_whatsapp, telepon,
+                      catatan_infaq, template_wa_konfirmasi, template_wa_terverifikasi,
+                      template_wa_belum_terverifikasi, qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif
+               FROM m_pengaturan_website
+               WHERE id = 1
+               LIMIT 1`
+            )
+
+            const row = legacyRows[0]
+            const legacyAccount =
+              row?.bank_nama && row?.bank_no_rekening && row?.bank_atas_nama
+                ? [{
+                    id: '1',
+                    bankName: row.bank_nama,
+                    accountNumber: row.bank_no_rekening,
+                    accountName: row.bank_atas_nama,
+                  }]
+                : []
             const contactPhone = row?.telepon?.trim() || ''
             return {
               ...nextSettings,
               qrisFile: row?.qris_path || nextSettings.qrisFile || null,
-              qrisEnabled: row?.qris_aktif === true,
-              bankAccounts: savedAccounts.map(({ id, bankName, accountNumber, accountName }) => ({
-                id,
-                bankName,
-                accountNumber,
-                accountName,
-              })),
-              bankName: first.bankName,
-              accountNumber: first.accountNumber,
-              accountName: first.accountName,
-              bankName2: second.bankName,
-              accountNumber2: second.accountNumber,
-              accountName2: second.accountName,
-              bankEnabled: row?.transfer_bank_aktif === true,
+              qrisEnabled: toBool(row?.qris_aktif),
+              bankAccounts: legacyAccount,
+              bankName: row?.bank_nama || '',
+              accountNumber: row?.bank_no_rekening || '',
+              accountName: row?.bank_atas_nama || '',
+              bankName2: '',
+              accountNumber2: '',
+              accountName2: '',
+              bankEnabled: toBool(row?.transfer_bank_aktif),
               whatsappNumber: contactPhone || row?.nomor_whatsapp || '',
               contactPhone,
-              whatsappEnabled: row?.konfirmasi_wa_aktif === true,
+              whatsappEnabled: toBool(row?.konfirmasi_wa_aktif),
               donationNote: row?.catatan_infaq || catatanInfaq,
               messageTemplate: row?.template_wa_konfirmasi || templateKonfirmasi,
               verifiedMessageTemplate: row?.template_wa_terverifikasi || templateTerverifikasi,
               unverifiedMessageTemplate: row?.template_wa_belum_terverifikasi || templateBelumTerverifikasi,
             }
-          }
-
-          if (!hasLegacyBankColumns) {
-            throw createHttpError(
-              503,
-              'SERVICE_UNAVAILABLE',
-              'Tabel rekening infaq belum tersedia di database.'
-            )
-          }
-
-          if (targetAccounts.length > 1) {
-            throw createHttpError(
-              503,
-              'SERVICE_UNAVAILABLE',
-              'Penyimpanan lebih dari 1 rekening membutuhkan tabel rekening infaq di database.'
-            )
-          }
-
-          const firstInput = targetAccounts[0] ?? { bankName: '', accountNumber: '', accountName: '' }
-          const res = await client.query(
-            `INSERT INTO keu_masjid.m_pengaturan_website (
-               id, bank_nama, bank_no_rekening, bank_atas_nama,
-               catatan_infaq, template_wa_konfirmasi, template_wa_terverifikasi,
-               template_wa_belum_terverifikasi, qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif, created_by
-             )
-             VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-             ON CONFLICT (id) DO UPDATE
-             SET bank_nama = EXCLUDED.bank_nama,
-                 bank_no_rekening = EXCLUDED.bank_no_rekening,
-                 bank_atas_nama = EXCLUDED.bank_atas_nama,
-                 catatan_infaq = EXCLUDED.catatan_infaq,
-                 template_wa_konfirmasi = EXCLUDED.template_wa_konfirmasi,
-                 template_wa_terverifikasi = EXCLUDED.template_wa_terverifikasi,
-                 template_wa_belum_terverifikasi = EXCLUDED.template_wa_belum_terverifikasi,
-                 qris_aktif = EXCLUDED.qris_aktif,
-                 transfer_bank_aktif = EXCLUDED.transfer_bank_aktif,
-                 konfirmasi_wa_aktif = EXCLUDED.konfirmasi_wa_aktif,
-                 updated_at = CURRENT_TIMESTAMP,
-                 updated_by = $11
-             RETURNING qris_path, bank_nama, bank_no_rekening, bank_atas_nama, nomor_whatsapp, telepon,
-                       catatan_infaq, template_wa_konfirmasi, template_wa_terverifikasi,
-                       template_wa_belum_terverifikasi, qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif`,
-            [
-              firstInput.bankName || null,
-              firstInput.accountNumber || null,
-              firstInput.accountName || null,
-              catatanInfaq,
-              templateKonfirmasi,
-              templateTerverifikasi,
-              templateBelumTerverifikasi,
-              qrisAktif,
-              transferBankAktif,
-              konfirmasiWaAktif,
-              userId,
-            ]
-          )
-
-          const row = res.rows[0]
-          const legacyAccount =
-            row?.bank_nama && row?.bank_no_rekening && row?.bank_atas_nama
-              ? [{
-                  id: '1',
-                  bankName: row.bank_nama,
-                  accountNumber: row.bank_no_rekening,
-                  accountName: row.bank_atas_nama,
-                }]
-              : []
-          const contactPhone = row?.telepon?.trim() || ''
-          return {
-            ...nextSettings,
-            qrisFile: row?.qris_path || nextSettings.qrisFile || null,
-            qrisEnabled: row?.qris_aktif === true,
-            bankAccounts: legacyAccount,
-            bankName: row?.bank_nama || '',
-            accountNumber: row?.bank_no_rekening || '',
-            accountName: row?.bank_atas_nama || '',
-            bankName2: '',
-            accountNumber2: '',
-            accountName2: '',
-            bankEnabled: row?.transfer_bank_aktif === true,
-            whatsappNumber: contactPhone || row?.nomor_whatsapp || '',
-            contactPhone,
-            whatsappEnabled: row?.konfirmasi_wa_aktif === true,
-            donationNote: row?.catatan_infaq || catatanInfaq,
-            messageTemplate: row?.template_wa_konfirmasi || templateKonfirmasi,
-            verifiedMessageTemplate: row?.template_wa_terverifikasi || templateTerverifikasi,
-            unverifiedMessageTemplate: row?.template_wa_belum_terverifikasi || templateBelumTerverifikasi,
-          }
-        })
+          },
+          userId
+        )
       } catch (error) {
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
 
     async getWebsiteSettings() {
-      const { rows } = await db.query(
+      const [rows] = await db.query(
         `SELECT ${WEBSITE_SETTINGS_COLUMNS}
-         FROM keu_masjid.m_pengaturan_website
+         FROM m_pengaturan_website
          WHERE id = 1
          LIMIT 1`
       )
@@ -458,47 +511,55 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
 
     async saveWebsiteSettings(nextSettings, auditUserId = null) {
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = auditUserId ? Number(auditUserId) : await resolveAuditPenggunaId(client)
-          await client.query("SELECT set_config('app.user_id', $1, true)", [String(userId)])
-
-          const res = await client.query(
-            `INSERT INTO keu_masjid.m_pengaturan_website (
-               id, nomor_whatsapp, email_pengurus, alamat_lengkap, link_gmaps, laporan_publik_aktif,
-               telepon, keterangan_telepon, jam_operasional, label_peta, created_by
-             )
-             VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-             ON CONFLICT (id) DO UPDATE
-             SET nomor_whatsapp = EXCLUDED.nomor_whatsapp,
-                 email_pengurus = EXCLUDED.email_pengurus,
-                 alamat_lengkap = EXCLUDED.alamat_lengkap,
-                 link_gmaps = EXCLUDED.link_gmaps,
-                 laporan_publik_aktif = EXCLUDED.laporan_publik_aktif,
-                 telepon = EXCLUDED.telepon,
-                 keterangan_telepon = EXCLUDED.keterangan_telepon,
-                 jam_operasional = EXCLUDED.jam_operasional,
-                 label_peta = EXCLUDED.label_peta,
+        const userId = await resolveAuditUserId(db, auditUserId)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            await conn.query(
+              `INSERT INTO m_pengaturan_website (
+                 id, nomor_whatsapp, email_pengurus, alamat_lengkap, link_gmaps, laporan_publik_aktif,
+                 telepon, keterangan_telepon, jam_operasional, label_peta, created_by
+               )
+               VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON DUPLICATE KEY UPDATE
+                 nomor_whatsapp = VALUES(nomor_whatsapp),
+                 email_pengurus = VALUES(email_pengurus),
+                 alamat_lengkap = VALUES(alamat_lengkap),
+                 link_gmaps = VALUES(link_gmaps),
+                 laporan_publik_aktif = VALUES(laporan_publik_aktif),
+                 telepon = VALUES(telepon),
+                 keterangan_telepon = VALUES(keterangan_telepon),
+                 jam_operasional = VALUES(jam_operasional),
+                 label_peta = VALUES(label_peta),
                  updated_at = CURRENT_TIMESTAMP,
-                 updated_by = $10
-             RETURNING ${WEBSITE_SETTINGS_COLUMNS}`,
-            [
-              nextSettings.whatsapp || null,
-              nextSettings.email || null,
-              nextSettings.address || null,
-              nextSettings.mapsUrl || null,
-              nextSettings.publicReportEnabled,
-              nextSettings.phone || null,
-              nextSettings.phoneNote || null,
-              nextSettings.hours || null,
-              nextSettings.mapLabel || null,
-              userId,
-            ]
-          )
+                 updated_by = ?`,
+              [
+                nextSettings.whatsapp || null,
+                nextSettings.email || null,
+                nextSettings.address || null,
+                nextSettings.mapsUrl || null,
+                nextSettings.publicReportEnabled ? 1 : 0,
+                nextSettings.phone || null,
+                nextSettings.phoneNote || null,
+                nextSettings.hours || null,
+                nextSettings.mapLabel || null,
+                userId,
+                userId,
+              ]
+            )
+            const [rows] = await conn.query(
+              `SELECT ${WEBSITE_SETTINGS_COLUMNS}
+               FROM m_pengaturan_website
+               WHERE id = 1
+               LIMIT 1`
+            )
 
-          return formatWebsiteSettings(res.rows[0])
-        })
+            return formatWebsiteSettings(rows[0])
+          },
+          userId
+        )
       } catch (error) {
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
   }

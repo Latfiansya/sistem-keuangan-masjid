@@ -150,16 +150,16 @@ test('createPublicContentRepository memakai 1 koneksi client secara berurutan ta
   const spyPool = {
     async query() {
       directPoolQueryCount += 1
-      return { rows: [] }
+      return [[], []]
     },
-    async connect() {
+    async getConnection() {
       connectCount += 1
       return {
         async query(sql) {
           queriedSql.push(sql)
           if (sql.includes('m_profil_masjid')) {
-            return {
-              rows: [
+            return [
+              [
                 {
                   nama_masjid: 'Masjid Al-Hidayah',
                   tagline: 'Tagline Beranda',
@@ -167,9 +167,10 @@ test('createPublicContentRepository memakai 1 koneksi client secara berurutan ta
                   luas_bangunan_m2: 265,
                 },
               ],
-            }
+              [],
+            ]
           }
-          return { rows: [] }
+          return [[], []]
         },
         release() {
           releaseCount += 1
@@ -185,6 +186,7 @@ test('createPublicContentRepository memakai 1 koneksi client secara berurutan ta
   assert.equal(releaseCount, 1)
   assert.equal(directPoolQueryCount, 0)
   assert.equal(queriedSql.length, 7)
+  assert.equal(queriedSql.some((sql) => sql.includes('keu_masjid.')), false)
   assert.equal(content.heroDescription, 'Tagline Beranda')
   assert.equal(content.profile.introduction, 'Deskripsi Lengkap Profil')
   assert.equal(content.statistics.find((item) => item.id === 'area')?.label, 'Luas Bangunan')
@@ -222,12 +224,12 @@ test('GET /api/public/content menyertakan hingga 4 rekening terverifikasi, menya
   })
 
   const repoFourBanks = createPublicContentRepository({
-    async connect() {
+    async getConnection() {
       return {
         async query(sql) {
           if (sql.includes('m_rekening_donasi')) {
-            return {
-              rows: [
+            return [
+              [
                 {
                   id: 1,
                   nama_bank: 'Bank Syariah Indonesia',
@@ -257,9 +259,10 @@ test('GET /api/public/content menyertakan hingga 4 rekening terverifikasi, menya
                   urutan: 4,
                 },
               ],
-            }
+              [],
+            ]
           }
-          return { rows: [] }
+          return [[], []]
         },
         release() {},
       }
@@ -280,28 +283,30 @@ test('GET /api/public/content menyertakan hingga 4 rekening terverifikasi, menya
     recipient: 'Panitia Pembangunan Masjid Al-Hidayah',
   })
 
-  // Fallback ke kolom legacy m_pengaturan_website bila tabel rekening terpisah belum ada (42P01)
+  // Fallback ke kolom legacy m_pengaturan_website bila tabel rekening terpisah belum ada (MariaDB errno 1146)
   const repoFallbackLegacy = createPublicContentRepository({
-    async connect() {
+    async getConnection() {
       return {
         async query(sql) {
-          if (/FROM keu_masjid\.(m_rekening_donasi|rekening_donasi|m_rek|m_rekening)/.test(sql)) {
-            const error = new Error('relation does not exist')
-            error.code = '42P01'
+          if (/FROM (m_rekening_donasi|rekening_donasi|m_rek|m_rekening)\b/.test(sql)) {
+            const error = new Error("Table doesn't exist")
+            error.errno = 1146
+            error.code = 'ER_NO_SUCH_TABLE'
             throw error
           }
           if (sql.includes('m_pengaturan_website')) {
-            return {
-              rows: [
+            return [
+              [
                 {
                   bank_nama: 'Bank Syariah Indonesia',
                   bank_no_rekening: '007123456789',
                   bank_atas_nama: 'Takmir Masjid Al-Hidayah',
                 },
               ],
-            }
+              [],
+            ]
           }
-          return { rows: [] }
+          return [[], []]
         },
         release() {},
       }
@@ -348,21 +353,22 @@ test('GET /api/public/content memetakan lokasi Google Maps, label_peta, embedUrl
 
   // 2) Repository dengan link_gmaps koordinat & label_peta menghasilkan url, label, dan embedUrl valid
   const repoMaps = createPublicContentRepository({
-    async connect() {
+    async getConnection() {
       return {
         async query(sql) {
           if (sql.includes('m_pengaturan_website')) {
-            return {
-              rows: [
+            return [
+              [
                 {
                   alamat_lengkap: 'Sorolaten, Sidokarto, Godean, Sleman',
                   link_gmaps: 'https://www.google.com/maps/place/Masjid+Al-Hidayah/@-7.775123,110.295456,17z',
                   label_peta: 'Masjid Al-Hidayah Sorolaten',
                 },
               ],
-            }
+              [],
+            ]
           }
-          return { rows: [] }
+          return [[], []]
         },
         release() {},
       }
@@ -382,12 +388,12 @@ test('GET /api/public/content memetakan lokasi Google Maps, label_peta, embedUrl
 
   // 3) Fallback ke latitude & longitude saat link_gmaps kosong, serta short link memakai alamat/label untuk embed
   const repoCoordFallback = createPublicContentRepository({
-    async connect() {
+    async getConnection() {
       return {
         async query(sql) {
           if (sql.includes('m_pengaturan_website')) {
-            return {
-              rows: [
+            return [
+              [
                 {
                   alamat_lengkap: 'Sorolaten, Sleman',
                   link_gmaps: null,
@@ -396,9 +402,10 @@ test('GET /api/public/content memetakan lokasi Google Maps, label_peta, embedUrl
                   label_peta: 'Sorolaten, Sidokarto',
                 },
               ],
-            }
+              [],
+            ]
           }
-          return { rows: [] }
+          return [[], []]
         },
         release() {},
       }
@@ -414,29 +421,31 @@ test('GET /api/public/content memetakan lokasi Google Maps, label_peta, embedUrl
   assert.match(coordContent.contact.location.embedUrl, /output=embed$/)
 })
 
-test('GET /api/public/content menyinkronkan toggle Paket C (D-21), catatan_infaq, dan nomor WA dari telepon', async () => {
+test('GET /api/public/content menyinkronkan toggle Paket C (D-21) TINYINT(1) 0/1, catatan_infaq, dan nomor WA dari telepon', async () => {
   const repoD21 = createPublicContentRepository({
-    async connect() {
+    async getConnection() {
       return {
         async query(sql) {
           if (sql.includes('m_pengaturan_website')) {
-            return {
-              rows: [
+            return [
+              [
                 {
                   telepon: '0812-5215-5394',
+                  laporan_publik_aktif: 0,
                   qris_path: '/api/public/files/qris/abc',
-                  qris_aktif: false,
-                  transfer_bank_aktif: true,
-                  konfirmasi_wa_aktif: true,
+                  qris_aktif: 0,
+                  transfer_bank_aktif: 1,
+                  konfirmasi_wa_aktif: 1,
                   catatan_infaq: 'Simpan bukti transfer resmi.',
                   template_wa_konfirmasi: 'Halo Takmir [Kode Referensi]',
                 },
               ],
-            }
+              [],
+            ]
           }
           if (sql.includes('m_rekening_donasi')) {
-            return {
-              rows: [
+            return [
+              [
                 {
                   id: 1,
                   nama_bank: 'BPD DIY',
@@ -445,20 +454,22 @@ test('GET /api/public/content menyinkronkan toggle Paket C (D-21), catatan_infaq
                   urutan: 1,
                 },
               ],
-            }
+              [],
+            ]
           }
-          return { rows: [] }
+          return [[], []]
         },
         release() {},
       }
     },
   })
   const content = await createPublicContentService(repoD21).getPublicContent()
-  assert.equal(content.contact.donation.qrisEnabled, false)
+  assert.strictEqual(content.publicReportEnabled, false)
+  assert.strictEqual(content.contact.donation.qrisEnabled, false)
   assert.deepEqual(content.contact.donation.qris, { verified: false, imageSrc: null })
-  assert.equal(content.contact.donation.bankEnabled, true)
+  assert.strictEqual(content.contact.donation.bankEnabled, true)
   assert.equal(content.contact.donation.banks.length, 1)
-  assert.equal(content.contact.donation.whatsappEnabled, true)
+  assert.strictEqual(content.contact.donation.whatsappEnabled, true)
   assert.equal(content.contact.donation.contactWhatsapp, '6281252155394')
   assert.equal(content.contact.donation.donationNote, 'Simpan bukti transfer resmi.')
 })

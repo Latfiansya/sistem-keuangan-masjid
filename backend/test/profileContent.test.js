@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import { createApp } from '../src/app.js'
+import { createProfileContentRepository } from '../src/repositories/profileContentRepository.js'
 import { createTestRepositories } from './helpers/testRepositories.js'
 
 describe('Endpoint konten profil masjid (/api/admin/profile-content)', () => {
@@ -84,5 +85,66 @@ describe('Endpoint konten profil masjid (/api/admin/profile-content)', () => {
   it('menolak bagian yang tidak dikenal dan id yang tidak ada', async () => {
     assert.equal((await send('/unknown', 'POST', { text: 'x' })).status, 404)
     assert.equal((await send('/programs/9999', 'PUT', { title: 'X', description: 'Y' })).status, 404)
+  })
+
+  it('createProfileContentRepository memakai mysql2/promise (insertId+SELECT, toBool, affectedRows, reset @app_user_id)', async () => {
+    const queries = []
+    const mockPool = {
+      async query(sql, params) {
+        queries.push({ sql, params })
+        if (sql.includes('FROM m_program_masjid')) {
+          return [[{ id: 5, judul: 'Usaha Ekonomi', deskripsi: 'UMKM', urutan: 1, aktif: 0 }], []]
+        }
+        return [[], []]
+      },
+      async getConnection() {
+        return {
+          async beginTransaction() {},
+          async query(sql, params) {
+            queries.push({ sql, params })
+            if (sql.startsWith('INSERT INTO m_program_masjid')) {
+              return [{ insertId: 9, affectedRows: 1 }, []]
+            }
+            if (sql.startsWith('SELECT id, judul') && sql.includes('WHERE id = ?')) {
+              return [[{ id: params[0], judul: 'Masjid Inklusi', deskripsi: 'Ramah jamaah', urutan: 2, aktif: 1 }], []]
+            }
+            if (sql.startsWith('UPDATE m_program_masjid') || sql.startsWith('DELETE FROM m_program_masjid')) {
+              return [{ affectedRows: 1 }, []]
+            }
+            return [[], []]
+          },
+          async commit() {},
+          async rollback() {},
+          release() {},
+        }
+      },
+    }
+
+    const repo = createProfileContentRepository(mockPool)
+    const all = await repo.findAll()
+    assert.strictEqual(all.programs[0].active, false)
+
+    const inserted = await repo.insert(
+      'programs',
+      { title: 'Masjid Inklusi', description: 'Ramah jamaah', order: 2, active: true },
+      3
+    )
+    assert.equal(inserted.id, '9')
+    assert.strictEqual(inserted.active, true)
+
+    const updated = await repo.updateById(
+      'programs',
+      '9',
+      { title: 'Masjid Inklusi', description: 'Ramah jamaah', order: 2, active: true },
+      3
+    )
+    assert.equal(updated.id, '9')
+    assert.strictEqual(updated.active, true)
+    assert.equal(await repo.deleteById('programs', '9', 3), true)
+
+    const sqlTexts = queries.map((q) => q.sql)
+    assert.ok(sqlTexts.includes('SET @app_user_id = ?'))
+    assert.ok(sqlTexts.includes('SET @app_user_id = NULL'))
+    assert.equal(sqlTexts.some((s) => /keu_masjid\.|RETURNING|set_config|\$\d/.test(s)), false)
   })
 })

@@ -67,14 +67,16 @@ async function main() {
   const service = createFileService(createFileRepository(db))
   for (const image of images) {
     // Nama tabel/kolom berasal dari konstanta FILE_TARGETS, bukan input pengguna.
-    const columnRes = await db.query(
-      `SELECT 1 FROM information_schema.columns WHERE table_schema = 'keu_masjid' AND table_name = $1 AND column_name = $2`,
+    const [columnRows] = await db.query(
+      `SELECT column_name AS column_name
+       FROM information_schema.columns
+       WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
       [image.table, image.contentColumn]
     )
-    if (!columnRes.rowCount) {
-      throw new Error(`Kolom ${image.table}.${image.contentColumn} belum ada. Jalankan docs/sql/2026-11-23-gambar-di-kolom.sql terlebih dahulu.`)
+    if (!columnRows.length) {
+      throw new Error(`Kolom ${image.table}.${image.contentColumn} belum ada di database aktif.`)
     }
-    const { rows } = await db.query(`SELECT ${image.pathColumn} AS path FROM keu_masjid.${image.table} WHERE id = 1`)
+    const [rows] = await db.query(`SELECT ${image.pathColumn} AS path FROM ${image.table} WHERE id = 1`)
     if (!rows[0]) throw new Error(`Baris ${image.table} id=1 belum ada.`)
 
     const current = rows[0].path || '(kosong)'

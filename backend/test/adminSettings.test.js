@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import { createApp } from '../src/app.js'
+import { createAdminSettingsRepository } from '../src/repositories/adminSettingsRepository.js'
+import { createAgendaRepository } from '../src/repositories/agendaRepository.js'
 import { createTestRepositories } from './helpers/testRepositories.js'
 
 describe('Endpoint konten, profil, agenda, donasi, dan pengaturan website pengurus (/api/admin)', () => {
@@ -543,6 +545,162 @@ describe('Endpoint konten, profil, agenda, donasi, dan pengaturan website pengur
     // Hapus ulang ID tidak ada -> 404
     const missingDeleteRes = await fetch(`${baseUrl}/agenda/${created.id}`, { method: 'DELETE' })
     assert.equal(missingDeleteRes.status, 404)
+  })
+
+  it('repository MariaDB (adminSettings, agenda, donationBank) memakai VALUES(), IN (?, ...), toBool(), insertId+SELECT, dan reset @app_user_id', async () => {
+    const executed = []
+    const createMockPool = (handler) => ({
+      async query(sql, params) {
+        executed.push({ sql, params })
+        return handler(sql, params)
+      },
+      async getConnection() {
+        return {
+          async beginTransaction() {
+            executed.push({ sql: 'BEGIN' })
+          },
+          async query(sql, params) {
+            executed.push({ sql, params })
+            return handler(sql, params)
+          },
+          async commit() {
+            executed.push({ sql: 'COMMIT' })
+          },
+          async rollback() {
+            executed.push({ sql: 'ROLLBACK' })
+          },
+          release() {
+            executed.push({ sql: 'RELEASE' })
+          },
+        }
+      },
+    })
+
+    // 1) saveDonationSettings: inspectDonationSchema (table_schema = DATABASE() + IN) + syncDonationBankTable (DELETE IN) + ON DUPLICATE KEY UPDATE VALUES() + toBool
+    const donationPool = createMockPool((sql) => {
+      if (sql.includes('information_schema.columns')) {
+        return [
+          [
+            { table_name: 'm_rekening_donasi', column_name: 'id' },
+            { table_name: 'm_pengaturan_website', column_name: 'id' },
+          ],
+          [],
+        ]
+      }
+      if (sql.includes('FROM m_rekening_donasi') && sql.includes('WHERE aktif = 1')) {
+        return [
+          [
+            { id: 10, nama_bank: 'BPD DIY', no_rekening: '065221001019', atas_nama: 'Masjid Al-Hidayah', urutan: 1 },
+          ],
+          [],
+        ]
+      }
+      if (sql.startsWith('SELECT id') && sql.includes('FROM m_rekening_donasi')) {
+        return [[{ id: 10 }, { id: 11 }, { id: 12 }], []]
+      }
+      if (sql.startsWith('SELECT qris_path') && sql.includes('FROM m_pengaturan_website')) {
+        return [
+          [
+            {
+              qris_path: '/api/public/files/qris/abc',
+              nomor_whatsapp: '081252155394',
+              telepon: '081252155394',
+              catatan_infaq: 'Catatan resmi',
+              template_wa_konfirmasi: 'Halo [Kode Referensi]',
+              template_wa_terverifikasi: 'Verif [Kode Referensi]',
+              template_wa_belum_terverifikasi: 'Belum [Kode Referensi]',
+              qris_aktif: 0,
+              transfer_bank_aktif: 1,
+              konfirmasi_wa_aktif: 1,
+            },
+          ],
+          [],
+        ]
+      }
+      return [{ affectedRows: 1, insertId: 1 }, []]
+    })
+
+    const settingsRepo = createAdminSettingsRepository(donationPool)
+    const savedDonation = await settingsRepo.saveDonationSettings(
+      {
+        qrisEnabled: false,
+        bankEnabled: true,
+        whatsappEnabled: true,
+        skipWhatsappUpdate: true,
+        donationNote: 'Catatan resmi',
+        messageTemplate: 'Halo [Kode Referensi]',
+        verifiedMessageTemplate: 'Verif [Kode Referensi]',
+        unverifiedMessageTemplate: 'Belum [Kode Referensi]',
+        bankAccounts: [{ bankName: 'BPD DIY', accountNumber: '065221001019', accountName: 'Masjid Al-Hidayah' }],
+      },
+      2
+    )
+    assert.strictEqual(savedDonation.qrisEnabled, false)
+    assert.strictEqual(savedDonation.bankEnabled, true)
+    assert.strictEqual(savedDonation.whatsappEnabled, true)
+    assert.equal(savedDonation.bankAccounts.length, 1)
+
+    const sqlTexts = executed.map((e) => e.sql)
+    assert.ok(sqlTexts.some((s) => s.includes('table_schema = DATABASE()') && s.includes('table_name AS table_name')))
+    assert.ok(sqlTexts.some((s) => s.includes('DELETE FROM m_rekening_donasi') && s.includes('WHERE id IN (?, ?)')))
+    assert.ok(sqlTexts.some((s) => s.includes('ON DUPLICATE KEY UPDATE') && s.includes('VALUES(catatan_infaq)')))
+    assert.ok(sqlTexts.includes('SET @app_user_id = ?'))
+    assert.ok(sqlTexts.includes('SET @app_user_id = NULL'))
+    assert.equal(sqlTexts.some((s) => /keu_masjid\.|RETURNING|ON CONFLICT|set_config|\$\d|ANY\(/.test(s)), false)
+
+    // 2) agendaRepository: insertId + SELECT, toBool(aktif), dan errno 1062 -> 400
+    const agendaPool = createMockPool((sql) => {
+      if (sql.startsWith('INSERT INTO m_agenda')) {
+        return [{ insertId: 42, affectedRows: 1 }, []]
+      }
+      if (sql.startsWith('SELECT id, nama_kegiatan') && sql.includes('WHERE id = ?')) {
+        return [
+          [
+            {
+              id: 42,
+              nama_kegiatan: 'Kajian Subuh',
+              frekuensi: 'Mingguan',
+              waktu_pelaksanaan: 'Ahad 05.00',
+              keterangan: null,
+              urutan: 1,
+              aktif: 1,
+            },
+          ],
+          [],
+        ]
+      }
+      if (sql.startsWith('DELETE FROM m_agenda')) {
+        return [{ affectedRows: 1 }, []]
+      }
+      return [[], []]
+    })
+    const agendaRepo = createAgendaRepository(agendaPool)
+    const insertedAgenda = await agendaRepo.insertAgenda(
+      { name: 'Kajian Subuh', frekuensi: 'Mingguan', schedule: 'Ahad 05.00', description: '', order: 1, active: true },
+      2
+    )
+    assert.equal(insertedAgenda.id, '42')
+    assert.strictEqual(insertedAgenda.active, true)
+    assert.equal(await agendaRepo.deleteAgendaById('42', 2), true)
+
+    const dupAgendaRepo = createAgendaRepository(
+      createMockPool((sql) => {
+        if (sql.startsWith('INSERT INTO m_agenda')) {
+          const err = new Error('Duplicate entry')
+          err.errno = 1062
+          err.code = 'ER_DUP_ENTRY'
+          throw err
+        }
+        return [[], []]
+      })
+    )
+    await assert.rejects(
+      dupAgendaRepo.insertAgenda(
+        { name: 'Kajian Subuh', frekuensi: 'Mingguan', schedule: 'Ahad 05.00', description: '', order: 1, active: true },
+        2
+      ),
+      (error) => error.status === 400 && /sudah terdaftar/i.test(error.message)
+    )
   })
 })
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { after, before, describe, it } from 'node:test'
 import { createApp } from '../src/app.js'
+import { createFileRepository } from '../src/repositories/fileRepository.js'
 import { detectImageMime } from '../src/utils/imageFile.js'
 import { createTestRepositories } from './helpers/testRepositories.js'
 
@@ -86,5 +87,45 @@ describe('Unggah dan penyajian berkas gambar (/api/admin/files, /api/public/file
     assert.equal((await fetch(`${origin}/api/public/files/qris/${'0'.repeat(64)}`)).status, 404)
     assert.equal((await fetch(`${origin}/api/public/files/avatar/${'0'.repeat(64)}`)).status, 404)
     assert.equal((await fetch(`${origin}/api/public/files/99999`)).status, 404)
+  })
+
+  it('createFileRepository memakai mysql2/promise (affectedRows, Buffer, tanpa prefiks keu_masjid., reset @app_user_id)', async () => {
+    const queries = []
+    const hash = sha256(PNG)
+    const mockPool = {
+      async query(sql, params) {
+        queries.push({ sql, params })
+        return [[{ content: PNG, mime_type: 'image/png' }], []]
+      },
+      async getConnection() {
+        return {
+          async beginTransaction() {},
+          async query(sql, params) {
+            queries.push({ sql, params })
+            if (sql.startsWith('UPDATE m_pengaturan_website')) {
+              return [{ affectedRows: 1 }, []]
+            }
+            return [[], []]
+          },
+          async commit() {},
+          async rollback() {},
+          release() {},
+        }
+      },
+    }
+
+    const repo = createFileRepository(mockPool)
+    const saved = await repo.saveForTarget('qris', { mimeType: 'image/png', content: PNG, sha256: hash }, 2)
+    assert.equal(saved.path, `/api/public/files/qris/${hash}`)
+    const fetched = await repo.findByTargetAndHash('qris', hash)
+    assert.equal(fetched.size, PNG.length)
+    assert.deepEqual(fetched.content, PNG)
+    const removed = await repo.removeForTarget('qris', 2)
+    assert.deepEqual(removed, { path: null })
+
+    const sqlTexts = queries.map((q) => q.sql)
+    assert.ok(sqlTexts.includes('SET @app_user_id = ?'))
+    assert.ok(sqlTexts.includes('SET @app_user_id = NULL'))
+    assert.equal(sqlTexts.some((s) => /keu_masjid\.|set_config|\$\d/.test(s)), false)
   })
 })

@@ -1,7 +1,8 @@
-import { getDefaultDatabasePool, withDatabaseTransaction } from '../config/database.js'
-import { mapPgErrorToHttpError, resolveAuditPenggunaId } from '../utils/financeMapping.js'
+import { getDefaultDatabasePool, toBool, withDatabaseTransaction } from '../config/database.js'
+import { mapDbErrorToHttpError } from '../utils/financeMapping.js'
+import { createHttpError } from '../utils/httpError.js'
 
-// Pemetaan bagian konten profil ke tabel dan kolom PostgreSQL (konstanta, bukan input pengguna).
+// Pemetaan bagian konten profil ke tabel dan kolom MariaDB (konstanta, bukan input pengguna).
 export const PROFILE_CONTENT_SECTIONS = {
   missions: {
     table: 'm_misi_masjid',
@@ -40,11 +41,16 @@ function formatRow(section, row) {
   const item = { id: String(row.id) }
   for (const [field, column] of Object.entries(getSection(section).columns)) {
     const value = row[column]
-    if (field === 'active') item[field] = value === true
+    if (field === 'active') item[field] = toBool(value)
     else if (NUMERIC_FIELDS.has(field)) item[field] = Number(value ?? 0)
     else item[field] = value ?? ''
   }
   return item
+}
+
+function serializeFieldValue(field, value) {
+  if (field === 'active') return value ? 1 : 0
+  return value
 }
 
 function selectColumns(section) {
@@ -55,13 +61,26 @@ function isValidId(id) {
   return /^\d+$/.test(String(id))
 }
 
-async function setAuditUser(client, auditUserId) {
-  const userId = auditUserId ? Number(auditUserId) : await resolveAuditPenggunaId(client)
-  await client.query("SELECT set_config('app.user_id', $1, true)", [String(userId)])
-  return userId
+async function resolveAuditUserId(db, auditUserId) {
+  if (auditUserId !== null && auditUserId !== undefined) {
+    return Number(auditUserId)
+  }
+  const [activeRows] = await db.query(
+    `SELECT id FROM m_pengguna WHERE status = 'Aktif' ORDER BY id ASC LIMIT 1`
+  )
+  if (activeRows[0]?.id) return Number(activeRows[0].id)
+
+  const [fallbackRows] = await db.query(`SELECT id FROM m_pengguna ORDER BY id ASC LIMIT 1`)
+  if (fallbackRows[0]?.id) return Number(fallbackRows[0].id)
+
+  throw createHttpError(
+    503,
+    'SERVICE_UNAVAILABLE',
+    'Akun pencatat pada m_pengguna belum tersedia di database.'
+  )
 }
 
-// Data access layer misi, program, sejarah, dan pengurus masjid di schema keu_masjid.
+// Data access layer misi, program, sejarah, dan pengurus masjid di MariaDB/MySQL.
 export function createProfileContentRepository(db = getDefaultDatabasePool()) {
   return {
     async findAll() {
@@ -70,22 +89,22 @@ export function createProfileContentRepository(db = getDefaultDatabasePool()) {
         sections.map((section) =>
           db.query(
             `SELECT ${selectColumns(section)}
-             FROM keu_masjid.${getSection(section).table}
+             FROM ${getSection(section).table}
              ORDER BY urutan ASC, id ASC`
           )
         )
       )
       return Object.fromEntries(
-        sections.map((section, index) => [section, results[index].rows.map((row) => formatRow(section, row))])
+        sections.map((section, index) => [section, results[index][0].map((row) => formatRow(section, row))])
       )
     },
 
     async findById(section, id) {
       if (!isValidId(id)) return null
-      const { rows } = await db.query(
+      const [rows] = await db.query(
         `SELECT ${selectColumns(section)}
-         FROM keu_masjid.${getSection(section).table}
-         WHERE id = $1
+         FROM ${getSection(section).table}
+         WHERE id = ?
          LIMIT 1`,
         [Number(id)]
       )
@@ -96,20 +115,30 @@ export function createProfileContentRepository(db = getDefaultDatabasePool()) {
       const { table, columns } = getSection(section)
       const fields = Object.keys(columns)
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = await setAuditUser(client, auditUserId)
-          const columnList = [...fields.map((field) => columns[field]), 'created_by'].join(', ')
-          const placeholders = [...fields, 'created_by'].map((_, index) => `$${index + 1}`).join(', ')
-          const { rows } = await client.query(
-            `INSERT INTO keu_masjid.${table} (${columnList})
-             VALUES (${placeholders})
-             RETURNING ${selectColumns(section)}`,
-            [...fields.map((field) => values[field]), userId]
-          )
-          return formatRow(section, rows[0])
-        })
+        const userId = await resolveAuditUserId(db, auditUserId)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            const columnList = [...fields.map((field) => columns[field]), 'created_by'].join(', ')
+            const placeholders = [...fields, 'created_by'].map(() => '?').join(', ')
+            const [insertResult] = await conn.query(
+              `INSERT INTO ${table} (${columnList})
+               VALUES (${placeholders})`,
+              [...fields.map((field) => serializeFieldValue(field, values[field])), userId]
+            )
+            const [rows] = await conn.query(
+              `SELECT ${selectColumns(section)}
+               FROM ${table}
+               WHERE id = ?
+               LIMIT 1`,
+              [insertResult.insertId]
+            )
+            return formatRow(section, rows[0])
+          },
+          userId
+        )
       } catch (error) {
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
 
@@ -118,22 +147,32 @@ export function createProfileContentRepository(db = getDefaultDatabasePool()) {
       const { table, columns } = getSection(section)
       const fields = Object.keys(columns)
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = await setAuditUser(client, auditUserId)
-          const assignments = fields.map((field, index) => `${columns[field]} = $${index + 2}`)
-          const { rows } = await client.query(
-            `UPDATE keu_masjid.${table}
-             SET ${assignments.join(', ')},
-                 updated_at = CURRENT_TIMESTAMP,
-                 updated_by = $${fields.length + 2}
-             WHERE id = $1
-             RETURNING ${selectColumns(section)}`,
-            [Number(id), ...fields.map((field) => values[field]), userId]
-          )
-          return rows[0] ? formatRow(section, rows[0]) : null
-        })
+        const userId = await resolveAuditUserId(db, auditUserId)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            const assignments = fields.map((field) => `${columns[field]} = ?`)
+            await conn.query(
+              `UPDATE ${table}
+               SET ${assignments.join(', ')},
+                   updated_at = CURRENT_TIMESTAMP,
+                   updated_by = ?
+               WHERE id = ?`,
+              [...fields.map((field) => serializeFieldValue(field, values[field])), userId, Number(id)]
+            )
+            const [rows] = await conn.query(
+              `SELECT ${selectColumns(section)}
+               FROM ${table}
+               WHERE id = ?
+               LIMIT 1`,
+              [Number(id)]
+            )
+            return rows[0] ? formatRow(section, rows[0]) : null
+          },
+          userId
+        )
       } catch (error) {
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
 
@@ -141,15 +180,17 @@ export function createProfileContentRepository(db = getDefaultDatabasePool()) {
       if (!isValidId(id)) return false
       const { table } = getSection(section)
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          await setAuditUser(client, auditUserId)
-          const res = await client.query(`DELETE FROM keu_masjid.${table} WHERE id = $1 RETURNING id`, [
-            Number(id),
-          ])
-          return res.rowCount > 0
-        })
+        const userId = await resolveAuditUserId(db, auditUserId)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            const [result] = await conn.query(`DELETE FROM ${table} WHERE id = ?`, [Number(id)])
+            return result.affectedRows > 0
+          },
+          userId
+        )
       } catch (error) {
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
   }

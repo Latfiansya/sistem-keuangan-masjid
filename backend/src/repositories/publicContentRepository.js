@@ -1,4 +1,4 @@
-import { getDefaultDatabasePool, withDatabaseClient } from '../config/database.js'
+import { getDefaultDatabasePool, toBool, withDatabaseClient } from '../config/database.js'
 import {
   DEFAULT_INFAQ_NOTE,
   DEFAULT_WA_CONFIRMATION_TEMPLATE,
@@ -32,85 +32,95 @@ function buildInitials(name = '') {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }
 
-// Data access layer konten publik dari tabel keu_masjid.* di PostgreSQL.
+function isUnknownColumnError(error) {
+  return error?.errno === 1054 || error?.code === 'ER_BAD_FIELD_ERROR'
+}
+
+function toOptionalBool(value, defaultValue = true) {
+  return value === null || value === undefined ? defaultValue : toBool(value)
+}
+
+// Data access layer konten publik dari MariaDB/MySQL.
 export function createPublicContentRepository(db = getDefaultDatabasePool()) {
   return {
     async findPublicContent() {
-      const { profilRes, settingsRes, bankResult, misiRes, programRes, sejarahRes, pengurusRes } =
-        await withDatabaseClient(db, async (client) => {
-          const profilResult = await client.query(
+      const { profilRows, settingsRows, bankResult, misiRows, programRows, sejarahRows, pengurusRows } =
+        await withDatabaseClient(db, async (conn) => {
+          const [profilResult] = await conn.query(
             `SELECT id, nama_masjid, deskripsi, foto_path, lokasi, tagline,
                     tahun_berdiri, luas_bangunan_m2, keterangan_luas,
                     kapasitas_jamaah, keterangan_kapasitas, visi, periode_pengurus, logo_path
-             FROM keu_masjid.m_profil_masjid
+             FROM m_profil_masjid
              WHERE id = 1
              LIMIT 1`
           )
           let settingsResult
           try {
-            settingsResult = await client.query(
+            const [rows] = await conn.query(
               `SELECT id, laporan_publik_aktif, nomor_whatsapp, email_pengurus,
                       alamat_lengkap, link_gmaps, jam_operasional,
                       telepon, keterangan_telepon, latitude, longitude, label_peta,
                       qris_path, catatan_infaq, template_wa_konfirmasi,
                       qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif
-               FROM keu_masjid.m_pengaturan_website
+               FROM m_pengaturan_website
                WHERE id = 1
                LIMIT 1`
             )
+            settingsResult = rows
           } catch (error) {
-            if (error?.code !== '42703') throw error
+            if (!isUnknownColumnError(error)) throw error
             try {
-              settingsResult = await client.query(
+              const [rows] = await conn.query(
                 `SELECT id, laporan_publik_aktif, nomor_whatsapp, email_pengurus,
                         alamat_lengkap, link_gmaps, jam_operasional,
                         telepon, keterangan_telepon, latitude, longitude, label_peta,
                         qris_path
-                 FROM keu_masjid.m_pengaturan_website
+                 FROM m_pengaturan_website
                  WHERE id = 1
                  LIMIT 1`
               )
+              settingsResult = rows
             } catch (fallbackError) {
-              if (fallbackError?.code !== '42703') throw fallbackError
-              settingsResult = { rows: [] }
+              if (!isUnknownColumnError(fallbackError)) throw fallbackError
+              settingsResult = []
             }
           }
-          const donationBankResult = await readDonationBankAccounts(client, settingsResult.rows[0] ?? null)
-          const misiResult = await client.query(
+          const donationBankResult = await readDonationBankAccounts(conn, settingsResult[0] ?? null)
+          const [misiResult] = await conn.query(
             `SELECT id, isi, urutan
-             FROM keu_masjid.m_misi_masjid
+             FROM m_misi_masjid
              ORDER BY urutan ASC, id ASC`
           )
-          const programResult = await client.query(
+          const [programResult] = await conn.query(
             `SELECT id, judul, deskripsi, urutan
-             FROM keu_masjid.m_program_masjid
-             WHERE aktif = true
+             FROM m_program_masjid
+             WHERE aktif = 1
              ORDER BY urutan ASC, id ASC`
           )
-          const sejarahResult = await client.query(
+          const [sejarahResult] = await conn.query(
             `SELECT id, tahun, label_era, nama_tempat, judul, deskripsi, urutan
-             FROM keu_masjid.m_sejarah_masjid
+             FROM m_sejarah_masjid
              ORDER BY urutan ASC, id ASC`
           )
-          const pengurusResult = await client.query(
+          const [pengurusResult] = await conn.query(
             `SELECT id, nama, jabatan, keterangan, urutan
-             FROM keu_masjid.m_pengurus
-             WHERE aktif = true
+             FROM m_pengurus
+             WHERE aktif = 1
              ORDER BY urutan ASC, id ASC`
           )
           return {
-            profilRes: profilResult,
-            settingsRes: settingsResult,
+            profilRows: profilResult,
+            settingsRows: settingsResult,
             bankResult: donationBankResult,
-            misiRes: misiResult,
-            programRes: programResult,
-            sejarahRes: sejarahResult,
-            pengurusRes: pengurusResult,
+            misiRows: misiResult,
+            programRows: programResult,
+            sejarahRows: sejarahResult,
+            pengurusRows: pengurusResult,
           }
         })
 
-      const profil = profilRes.rows[0] ?? null
-      const settings = settingsRes.rows[0] ?? null
+      const profil = profilRows[0] ?? null
+      const settings = settingsRows[0] ?? null
 
       // Hash foto unggahan (bagian dari URL) agar frontend dapat mengenali foto bawaan dan tetap memakai overlay hero.
       const photoSha256 = /^\/api\/public\/files\/masjid-photo\/([0-9a-f]{64})$/.exec(profil?.foto_path || '')?.[1] || null
@@ -177,9 +187,9 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
       }))
       const emptyBank = { verified: false, name: null, number: null, recipient: null }
       const qrisSrc = settings?.qris_path?.trim() || null
-      const qrisEnabled = (settings?.qris_aktif ?? true) === true
-      const bankEnabled = (settings?.transfer_bank_aktif ?? true) === true
-      const whatsappEnabled = (settings?.konfirmasi_wa_aktif ?? true) === true
+      const qrisEnabled = toOptionalBool(settings?.qris_aktif, true)
+      const bankEnabled = toOptionalBool(settings?.transfer_bank_aktif, true)
+      const whatsappEnabled = toOptionalBool(settings?.konfirmasi_wa_aktif, true)
       const officialContactPhone = settings?.telepon?.trim() || ''
       const contactWhatsapp = normalizeIndonesianWhatsapp(officialContactPhone)
       const donationNote = settings?.catatan_infaq?.trim() || DEFAULT_INFAQ_NOTE
@@ -193,11 +203,11 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
         photoPath: profil?.foto_path || null,
         photoSha256,
         logoPath: profil?.logo_path || null,
-        publicReportEnabled: settings?.laporan_publik_aktif ?? true,
+        publicReportEnabled: toOptionalBool(settings?.laporan_publik_aktif, true),
         statistics,
         vision: profil?.visi || '',
-        missions: misiRes.rows.map((row) => row.isi),
-        programs: programRes.rows.map((row, index) => ({
+        missions: misiRows.map((row) => row.isi),
+        programs: programRows.map((row, index) => ({
           title: row.judul,
           description: row.deskripsi,
           icon: resolveProgramIcon(row.judul, index),
@@ -206,7 +216,7 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
           foundedYear: profil?.tahun_berdiri ? Number(profil.tahun_berdiri) : null,
           location: profil?.lokasi || addressValue,
           introduction: profil?.deskripsi || '',
-          timeline: sejarahRes.rows.map((row) => ({
+          timeline: sejarahRows.map((row) => ({
             year: Number(row.tahun),
             era: row.label_era || '',
             mosqueName: row.nama_tempat || '',
@@ -214,7 +224,7 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
             description: row.deskripsi || '',
           })),
           managementPeriod: profil?.periode_pengurus || '',
-          members: pengurusRes.rows.map((row) => ({
+          members: pengurusRows.map((row) => ({
             initials: buildInitials(row.nama),
             role: row.jabatan,
             name: row.nama,

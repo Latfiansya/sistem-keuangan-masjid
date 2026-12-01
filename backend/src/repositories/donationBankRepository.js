@@ -16,17 +16,25 @@ function mapBankRow(row) {
   }
 }
 
+function isMissingTableError(error) {
+  return error?.errno === 1146 || error?.code === 'ER_NO_SUCH_TABLE'
+}
+
+function isUnknownColumnError(error) {
+  return error?.errno === 1054 || error?.code === 'ER_BAD_FIELD_ERROR'
+}
+
 // Membaca daftar rekening donasi aktif (maks 4) dari tabel rekening donasi baru,
 // dengan fallback aman ke kolom bank_* pada m_pengaturan_website bila tabel baru belum tersedia.
 export async function readDonationBankAccounts(client, legacyWebsiteRow = null) {
   for (const tableName of DONATION_BANK_TABLE_CANDIDATES) {
     try {
-      const { rows } = await client.query(
+      const [rows] = await client.query(
         `SELECT id, nama_bank, no_rekening, atas_nama, urutan
-         FROM keu_masjid.${tableName}
-         WHERE aktif = true
+         FROM ${tableName}
+         WHERE aktif = 1
          ORDER BY urutan ASC, id ASC
-         LIMIT $1`,
+         LIMIT ?`,
         [MAX_DONATION_BANKS]
       )
       return {
@@ -36,7 +44,7 @@ export async function readDonationBankAccounts(client, legacyWebsiteRow = null) 
           .filter((item) => item.bankName && item.accountNumber && item.accountName),
       }
     } catch (error) {
-      if (error?.code === '42P01') continue
+      if (isMissingTableError(error)) continue
       throw error
     }
   }
@@ -44,15 +52,15 @@ export async function readDonationBankAccounts(client, legacyWebsiteRow = null) 
   let row = legacyWebsiteRow
   if (!row || !Object.hasOwn(row, 'bank_nama')) {
     try {
-      const res = await client.query(
+      const [rows] = await client.query(
         `SELECT bank_nama, bank_no_rekening, bank_atas_nama
-         FROM keu_masjid.m_pengaturan_website
+         FROM m_pengaturan_website
          WHERE id = 1
          LIMIT 1`
       )
-      row = res.rows[0] ?? null
+      row = rows[0] ?? null
     } catch (error) {
-      if (error?.code !== '42703') throw error
+      if (!isUnknownColumnError(error)) throw error
       row = null
     }
   }
@@ -69,12 +77,18 @@ export async function readDonationBankAccounts(client, legacyWebsiteRow = null) 
 }
 
 export async function inspectDonationSchema(client) {
-  const { rows } = await client.query(
-    `SELECT table_name, column_name
+  const targetTables = ['m_pengaturan_website', ...DONATION_BANK_TABLE_CANDIDATES]
+  if (!targetTables.length) {
+    return { bankTable: null, hasLegacyBankColumns: false }
+  }
+
+  const placeholders = targetTables.map(() => '?').join(', ')
+  const [rows] = await client.query(
+    `SELECT table_name AS table_name, column_name AS column_name
      FROM information_schema.columns
-     WHERE table_schema = 'keu_masjid'
-       AND table_name = ANY($1::text[])`,
-    [['m_pengaturan_website', ...DONATION_BANK_TABLE_CANDIDATES]]
+     WHERE table_schema = DATABASE()
+       AND table_name IN (${placeholders})`,
+    targetTables
   )
 
   const columnsByTable = new Map()
@@ -97,9 +111,9 @@ export async function inspectDonationSchema(client) {
 
 // Menyinkronkan 0..4 rekening donasi aktif ke tabel rekening baru (update in-place, insert tambah, delete sisa).
 export async function syncDonationBankTable(client, bankTable, bankAccounts, userId) {
-  const { rows: existingRows } = await client.query(
+  const [existingRows] = await client.query(
     `SELECT id
-     FROM keu_masjid.${bankTable}
+     FROM ${bankTable}
      ORDER BY urutan ASC, id ASC`
   )
 
@@ -110,23 +124,23 @@ export async function syncDonationBankTable(client, bankTable, bankAccounts, use
     const existing = existingRows[index]
     if (existing) {
       await client.query(
-        `UPDATE keu_masjid.${bankTable}
-         SET nama_bank = $2,
-             no_rekening = $3,
-             atas_nama = $4,
-             urutan = $5,
-             aktif = true,
+        `UPDATE ${bankTable}
+         SET nama_bank = ?,
+             no_rekening = ?,
+             atas_nama = ?,
+             urutan = ?,
+             aktif = 1,
              updated_at = CURRENT_TIMESTAMP,
-             updated_by = $6
-         WHERE id = $1`,
-        [existing.id, account.bankName, account.accountNumber, account.accountName, order, userId]
+             updated_by = ?
+         WHERE id = ?`,
+        [account.bankName, account.accountNumber, account.accountName, order, userId, existing.id]
       )
     } else {
       await client.query(
-        `INSERT INTO keu_masjid.${bankTable} (
+        `INSERT INTO ${bankTable} (
            nama_bank, no_rekening, atas_nama, urutan, aktif, created_by
          )
-         VALUES ($1, $2, $3, $4, true, $5)`,
+         VALUES (?, ?, ?, ?, 1, ?)`,
         [account.bankName, account.accountNumber, account.accountName, order, userId]
       )
     }
@@ -134,19 +148,22 @@ export async function syncDonationBankTable(client, bankTable, bankAccounts, use
 
   if (existingRows.length > normalized.length) {
     const idsToDelete = existingRows.slice(normalized.length).map((row) => row.id)
-    await client.query(
-      `DELETE FROM keu_masjid.${bankTable}
-       WHERE id = ANY($1::bigint[])`,
-      [idsToDelete]
-    )
+    if (idsToDelete.length > 0) {
+      const placeholders = idsToDelete.map(() => '?').join(', ')
+      await client.query(
+        `DELETE FROM ${bankTable}
+         WHERE id IN (${placeholders})`,
+        idsToDelete
+      )
+    }
   }
 
-  const { rows: savedRows } = await client.query(
+  const [savedRows] = await client.query(
     `SELECT id, nama_bank, no_rekening, atas_nama, urutan
-     FROM keu_masjid.${bankTable}
-     WHERE aktif = true
+     FROM ${bankTable}
+     WHERE aktif = 1
      ORDER BY urutan ASC, id ASC
-     LIMIT $1`,
+     LIMIT ?`,
     [MAX_DONATION_BANKS]
   )
   return savedRows.map(mapBankRow)
