@@ -2,22 +2,25 @@ import { getDefaultDatabasePool, withDatabaseTransaction } from '../config/datab
 import { createHttpError } from '../utils/httpError.js'
 import {
   mapCategoryApiId,
-  mapPgErrorToHttpError,
+  mapDbErrorToHttpError,
   resolveAuditPenggunaId,
   toRupiahInteger,
 } from '../utils/financeMapping.js'
 import { buildReceiptNumber, getReceiptNumberPrefix, nextReceiptSequence } from '../utils/receiptNumber.js'
 
-// Data access layer kwitansi (keu_masjid.t_kwitansi); mendukung kwitansi mandiri & terhubung transaksi.
+export const RECEIPT_NUMBER_LOCK_KEY = 't_kwitansi.no_kwitansi'
+
+// Data access layer kwitansi (t_kwitansi); mendukung kwitansi mandiri & terhubung transaksi.
 const RECEIPT_SELECT = `
   SELECT k.id, k.no_kwitansi, k.jenis, k.telah_terima_dari, k.untuk_pembayaran, k.metode_pembayaran,
-         k.created_by_nama, to_char(k.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at,
-         to_char(k.dibatalkan_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS') AS dibatalkan_at,
-         k.transaksi_id, to_char(k.tanggal, 'YYYY-MM-DD') AS tanggal,
+         k.created_by_nama,
+         DATE_FORMAT(CONVERT_TZ(k.created_at, '+00:00', '+07:00'), '%Y-%m-%dT%H:%i:%s') AS created_at,
+         DATE_FORMAT(CONVERT_TZ(k.dibatalkan_at, '+00:00', '+07:00'), '%Y-%m-%dT%H:%i:%s') AS dibatalkan_at,
+         k.transaksi_id, DATE_FORMAT(k.tanggal, '%Y-%m-%d') AS tanggal,
          k.nominal, t.kategori_dana_id, kd.nama_kategori
-  FROM keu_masjid.t_kwitansi k
-  LEFT JOIN keu_masjid.t_transaksi t ON t.id = k.transaksi_id
-  LEFT JOIN keu_masjid.m_kategori_dana kd ON kd.id = t.kategori_dana_id`
+  FROM t_kwitansi k
+  LEFT JOIN t_transaksi t ON t.id = k.transaksi_id
+  LEFT JOIN m_kategori_dana kd ON kd.id = t.kategori_dana_id`
 
 function mapReceiptRow(row) {
   const cancelled = Boolean(row.dibatalkan_at)
@@ -40,19 +43,19 @@ function mapReceiptRow(row) {
   }
 }
 
-async function setAuditUser(client, auditUserId) {
-  const userId = auditUserId ? Number(auditUserId) : await resolveAuditPenggunaId(client)
-  await client.query("SELECT set_config('app.user_id', $1, true)", [String(userId)])
-  return userId
+async function resolveUserId(db, auditUserId) {
+  return auditUserId !== null && auditUserId !== undefined
+    ? Number(auditUserId)
+    : await resolveAuditPenggunaId(db)
 }
 
 // Mengunci baris kwitansi; status dibatalkan hanya ditentukan oleh dibatalkan_at IS NOT NULL.
-async function lockActiveReceipt(client, id) {
-  const found = await client.query(
-    `SELECT id, jenis, transaksi_id, dibatalkan_at FROM keu_masjid.t_kwitansi WHERE id = $1 FOR UPDATE`,
+async function lockActiveReceipt(conn, id) {
+  const [rows] = await conn.query(
+    `SELECT id, jenis, transaksi_id, dibatalkan_at FROM t_kwitansi WHERE id = ? FOR UPDATE`,
     [id]
   )
-  const row = found.rows[0]
+  const row = rows[0]
   if (!row) return null
   if (row.dibatalkan_at) {
     throw createHttpError(409, 'CONFLICT', 'Kwitansi sudah dibatalkan sehingga tidak dapat diubah.')
@@ -60,63 +63,65 @@ async function lockActiveReceipt(client, id) {
   return row
 }
 
-// Menyisipkan kwitansi bernomor urut berikutnya dalam transaksi DB aktif (dipakai kwitansi mandiri & transaksi pemasukan).
-export async function insertReceiptInTransaction(client, { transactionId = null, type = 'pemasukan', payer, purpose, method, amount, date, userId }) {
-  // Kunci antrean penomoran agar dua kwitansi yang dibuat bersamaan tidak mendapat nomor sama.
-  // Kwitansi dibatalkan tetap ikut dihitung sehingga nomornya tidak pernah dipakai ulang.
-  await client.query(`SELECT pg_advisory_xact_lock(hashtext('keu_masjid.t_kwitansi.no_kwitansi'))`)
+// Menyisipkan kwitansi bernomor urut berikutnya dalam transaksi DB aktif (dipakai kwitansi mandiri, transaksi, & verifikasi infaq).
+// Pemanggil wajib membungkus transaksi dengan withDatabaseTransaction(..., { advisoryLockKey: RECEIPT_NUMBER_LOCK_KEY })
+// agar GET_LOCK diambil sebelum BEGIN dan RELEASE_LOCK dijalankan di finally setelah COMMIT/ROLLBACK.
+export async function insertReceiptInTransaction(conn, { transactionId = null, type = 'pemasukan', payer, purpose, method, amount, date, userId }) {
   const prefix = getReceiptNumberPrefix(date)
-  const existing = prefix
-    ? await client.query(
-        `SELECT no_kwitansi FROM keu_masjid.t_kwitansi WHERE no_kwitansi LIKE $1`,
+  const [existingRows] = prefix
+    ? await conn.query(
+        `SELECT no_kwitansi FROM t_kwitansi WHERE no_kwitansi LIKE ?`,
         [`${prefix}%`]
       )
-    : await client.query(
-        `SELECT no_kwitansi FROM keu_masjid.t_kwitansi WHERE no_kwitansi ~ '^[0-9]+$'`
+    : await conn.query(
+        `SELECT no_kwitansi FROM t_kwitansi WHERE no_kwitansi REGEXP '^[0-9]+$'`
       )
-  const number = buildReceiptNumber(date, nextReceiptSequence(existing.rows.map((row) => row.no_kwitansi), prefix))
+  const number = buildReceiptNumber(date, nextReceiptSequence(existingRows.map((row) => row.no_kwitansi), prefix))
 
-  const receipt = await client.query(
-    `INSERT INTO keu_masjid.t_kwitansi (
+  const [insertResult] = await conn.query(
+    `INSERT INTO t_kwitansi (
        transaksi_id, jenis, no_kwitansi, telah_terima_dari, untuk_pembayaran, metode_pembayaran, nominal, tanggal, created_by
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::date, $9)
-     RETURNING id`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [transactionId, type, number, payer, purpose, method, amount, date, userId]
   )
-  const { rows } = await client.query(`${RECEIPT_SELECT} WHERE k.id = $1`, [receipt.rows[0].id])
+  const [rows] = await conn.query(`${RECEIPT_SELECT} WHERE k.id = ?`, [insertResult.insertId])
   return mapReceiptRow(rows[0])
 }
 
-// Data access layer kwitansi (keu_masjid.t_kwitansi).
+// Data access layer kwitansi (t_kwitansi).
 export function createReceiptRepository(db = getDefaultDatabasePool()) {
   return {
     async findAll() {
-      const { rows } = await db.query(`${RECEIPT_SELECT} ORDER BY k.id DESC`)
+      const [rows] = await db.query(`${RECEIPT_SELECT} ORDER BY k.id DESC`)
       return rows.map(mapReceiptRow)
     },
 
     // Menerbitkan kwitansi mandiri (transaksi_id NULL) tanpa menyisipkan baris ke t_transaksi.
     async create({ type = 'pemasukan', payer, purpose, method, amount, date }, auditUserId = null) {
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = await setAuditUser(client, auditUserId)
-          return insertReceiptInTransaction(client, {
-            transactionId: null,
-            type,
-            payer,
-            purpose,
-            method,
-            amount,
-            date,
-            userId,
-          })
-        })
+        const userId = await resolveUserId(db, auditUserId)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) =>
+            insertReceiptInTransaction(conn, {
+              transactionId: null,
+              type,
+              payer,
+              purpose,
+              method,
+              amount,
+              date,
+              userId,
+            }),
+          userId,
+          { advisoryLockKey: RECEIPT_NUMBER_LOCK_KEY }
+        )
       } catch (error) {
-        if (error?.code === '23505') {
+        if (error?.errno === 1062 || error?.code === 'ER_DUP_ENTRY') {
           throw createHttpError(409, 'CONFLICT', 'Nomor kwitansi bentrok dengan kwitansi lain. Silakan simpan ulang.')
         }
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
 
@@ -124,23 +129,27 @@ export function createReceiptRepository(db = getDefaultDatabasePool()) {
     async update(rawId, { type = 'pemasukan', payer, purpose, method, amount, date }, auditUserId = null) {
       if (!/^\d+$/.test(String(rawId))) return null
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = await setAuditUser(client, auditUserId)
-          const found = await lockActiveReceipt(client, Number(rawId))
-          if (!found) return null
+        const userId = await resolveUserId(db, auditUserId)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            const found = await lockActiveReceipt(conn, Number(rawId))
+            if (!found) return null
 
-          await client.query(
-            `UPDATE keu_masjid.t_kwitansi
-             SET jenis = $2, telah_terima_dari = $3, untuk_pembayaran = $4, metode_pembayaran = $5,
-                 nominal = $6, tanggal = $7::date, updated_at = CURRENT_TIMESTAMP, updated_by = $8
-             WHERE id = $1`,
-            [Number(rawId), type, payer, purpose, method, amount, date, userId]
-          )
-          const { rows } = await client.query(`${RECEIPT_SELECT} WHERE k.id = $1`, [Number(rawId)])
-          return mapReceiptRow(rows[0])
-        })
+            await conn.query(
+              `UPDATE t_kwitansi
+               SET jenis = ?, telah_terima_dari = ?, untuk_pembayaran = ?, metode_pembayaran = ?,
+                   nominal = ?, tanggal = ?, updated_at = CURRENT_TIMESTAMP, updated_by = ?
+               WHERE id = ?`,
+              [type, payer, purpose, method, amount, date, userId, Number(rawId)]
+            )
+            const [rows] = await conn.query(`${RECEIPT_SELECT} WHERE k.id = ?`, [Number(rawId)])
+            return mapReceiptRow(rows[0])
+          },
+          userId
+        )
       } catch (error) {
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
 
@@ -149,23 +158,27 @@ export function createReceiptRepository(db = getDefaultDatabasePool()) {
       if (!/^\d+$/.test(String(rawId))) return null
       const resolvedAuditUserId = typeof auditUserId === 'object' && auditUserId !== null ? null : auditUserId
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = await setAuditUser(client, resolvedAuditUserId)
-          const found = await lockActiveReceipt(client, Number(rawId))
-          if (!found) return null
+        const userId = await resolveUserId(db, resolvedAuditUserId)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            const found = await lockActiveReceipt(conn, Number(rawId))
+            if (!found) return null
 
-          await client.query(
-            `UPDATE keu_masjid.t_kwitansi
-             SET dibatalkan_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP, updated_by = $2
-             WHERE id = $1`,
-            [Number(rawId), userId]
-          )
+            await conn.query(
+              `UPDATE t_kwitansi
+               SET dibatalkan_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP, updated_by = ?
+               WHERE id = ?`,
+              [userId, Number(rawId)]
+            )
 
-          const { rows } = await client.query(`${RECEIPT_SELECT} WHERE k.id = $1`, [Number(rawId)])
-          return { receipt: mapReceiptRow(rows[0]), deletedTransactionId: null }
-        })
+            const [rows] = await conn.query(`${RECEIPT_SELECT} WHERE k.id = ?`, [Number(rawId)])
+            return { receipt: mapReceiptRow(rows[0]), deletedTransactionId: null }
+          },
+          userId
+        )
       } catch (error) {
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
   }

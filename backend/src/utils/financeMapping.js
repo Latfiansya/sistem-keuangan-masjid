@@ -72,16 +72,15 @@ export function toRupiahInteger(value, fieldLabel = 'Nominal') {
   return parsed
 }
 
-export async function resolveAuditPenggunaId(client) {
-  const activeRes = await client.query(
-    `SELECT id FROM keu_masjid.m_pengguna WHERE status = 'Aktif' ORDER BY id ASC LIMIT 1`
+// Menentukan ID pelaku audit dari akun pengurus aktif pertama di MariaDB (dipakai bila auditUserId belum diberikan).
+export async function resolveAuditPenggunaId(db) {
+  const [activeRows] = await db.query(
+    `SELECT id FROM m_pengguna WHERE status = 'Aktif' ORDER BY id ASC LIMIT 1`
   )
-  if (activeRes.rows[0]?.id) return Number(activeRes.rows[0].id)
+  if (activeRows[0]?.id) return Number(activeRows[0].id)
 
-  const fallbackRes = await client.query(
-    `SELECT id FROM keu_masjid.m_pengguna ORDER BY id ASC LIMIT 1`
-  )
-  if (fallbackRes.rows[0]?.id) return Number(fallbackRes.rows[0].id)
+  const [fallbackRows] = await db.query(`SELECT id FROM m_pengguna ORDER BY id ASC LIMIT 1`)
+  if (fallbackRows[0]?.id) return Number(fallbackRows[0].id)
 
   throw createHttpError(
     503,
@@ -90,7 +89,7 @@ export async function resolveAuditPenggunaId(client) {
   )
 }
 
-// Memetakan error driver MariaDB/MySQL (mysql2) — dengan kompatibilitas transisi PostgreSQL — ke HttpError.
+// Memetakan error driver MariaDB/MySQL (mysql2) ke HttpError.
 export function mapDbErrorToHttpError(error) {
   if (error?.isAppError) return error
 
@@ -120,7 +119,7 @@ export function mapDbErrorToHttpError(error) {
   }
 
   // Pelanggaran CHECK constraint MariaDB (errno 4025).
-  if (errno === 4025 || error?.code === '23514') {
+  if (errno === 4025) {
     const msg = rawMessage.includes('Saldo kategori dana')
       ? rawMessage
       : 'Data melanggar batasan aturan database.'
@@ -128,7 +127,7 @@ export function mapDbErrorToHttpError(error) {
   }
 
   // Pelanggaran unique constraint (MariaDB errno 1062 / ER_DUP_ENTRY).
-  if (errno === 1062 || error?.code === 'ER_DUP_ENTRY' || error?.code === '23505') {
+  if (errno === 1062 || error?.code === 'ER_DUP_ENTRY') {
     return createHttpError(400, 'BAD_REQUEST', 'Data dengan nilai unik tersebut sudah terdaftar.')
   }
 
@@ -137,18 +136,10 @@ export function mapDbErrorToHttpError(error) {
     errno === 1451 ||
     errno === 1452 ||
     error?.code === 'ER_ROW_IS_REFERENCED_2' ||
-    error?.code === 'ER_NO_REFERENCED_ROW_2' ||
-    error?.code === '23503'
+    error?.code === 'ER_NO_REFERENCED_ROW_2'
   ) {
     return createHttpError(400, 'BAD_REQUEST', 'Data masih berelasi atau referensi tidak ditemukan.')
   }
 
-  if (error?.code === '23001') {
-    return createHttpError(400, 'BAD_REQUEST', 'Operasi ditolak karena aturan integritas data.')
-  }
-
   return error
 }
-
-// Alias kompatibilitas sementara untuk repository yang belum dimigrasikan pada Fase 1.
-export const mapPgErrorToHttpError = mapDbErrorToHttpError

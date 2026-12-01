@@ -1,8 +1,8 @@
-import { getDefaultDatabasePool, withDatabaseTransaction } from '../config/database.js'
+import { getDefaultDatabasePool, toBool, withDatabaseTransaction } from '../config/database.js'
 import { createHttpError } from '../utils/httpError.js'
 import {
   mapCategoryApiId,
-  mapPgErrorToHttpError,
+  mapDbErrorToHttpError,
   resolveAuditPenggunaId,
   resolveCategoryDbId,
   toRupiahInteger,
@@ -18,7 +18,9 @@ import {
   getWibDateParts,
   nextInfaqSequence,
 } from '../utils/infaqWhatsapp.js'
-import { insertReceiptInTransaction } from './receiptRepository.js'
+import { RECEIPT_NUMBER_LOCK_KEY, insertReceiptInTransaction } from './receiptRepository.js'
+
+export const INFAQ_REFERENCE_LOCK_KEY = 't_konfirmasi_infaq.kode_referensi'
 
 const CONFIRMATION_SELECT = `
   SELECT ki.id,
@@ -37,13 +39,13 @@ const CONFIRMATION_SELECT = `
          ki.catatan_admin,
          ki.verified_by,
          pv.nama AS verified_by_nama,
-         to_char(ki.verified_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS') AS verified_at,
-         to_char(ki.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at,
-         to_char(ki.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS created_date_wib
-  FROM keu_masjid.t_konfirmasi_infaq ki
-  LEFT JOIN keu_masjid.m_kategori_dana kd ON kd.id = ki.kategori_dana_id
-  LEFT JOIN keu_masjid.t_kwitansi kw ON kw.id = ki.kwitansi_id
-  LEFT JOIN keu_masjid.m_pengguna pv ON pv.id = ki.verified_by`
+         DATE_FORMAT(CONVERT_TZ(ki.verified_at, '+00:00', '+07:00'), '%Y-%m-%dT%H:%i:%s') AS verified_at,
+         DATE_FORMAT(CONVERT_TZ(ki.created_at, '+00:00', '+07:00'), '%Y-%m-%dT%H:%i:%s') AS created_at,
+         DATE_FORMAT(CONVERT_TZ(ki.created_at, '+00:00', '+07:00'), '%Y-%m-%d') AS created_date_wib
+  FROM t_konfirmasi_infaq ki
+  LEFT JOIN m_kategori_dana kd ON kd.id = ki.kategori_dana_id
+  LEFT JOIN t_kwitansi kw ON kw.id = ki.kwitansi_id
+  LEFT JOIN m_pengguna pv ON pv.id = ki.verified_by`
 
 function mapConfirmationRow(row) {
   const decoded = decodeConfirmationNote(row.catatan)
@@ -82,30 +84,33 @@ function mapConfirmationRow(row) {
   }
 }
 
-async function setAuditUser(client, auditUserId) {
-  const userId = auditUserId ? Number(auditUserId) : await resolveAuditPenggunaId(client)
-  await client.query("SELECT set_config('app.user_id', $1, true)", [String(userId)])
-  return userId
+async function resolveUserId(db, auditUserId) {
+  return auditUserId !== null && auditUserId !== undefined
+    ? Number(auditUserId)
+    : await resolveAuditPenggunaId(db)
 }
 
-// Data access layer Konfirmasi Infaq (keu_masjid.t_konfirmasi_infaq).
+// Data access layer Konfirmasi Infaq (t_konfirmasi_infaq).
 export function createInfaqConfirmationRepository(db = getDefaultDatabasePool()) {
   return {
     async getWhatsappConfig() {
-      const { rows } = await db.query(
+      const [rows] = await db.query(
         `SELECT telepon,
                 konfirmasi_wa_aktif,
                 template_wa_konfirmasi,
                 template_wa_terverifikasi,
                 template_wa_belum_terverifikasi
-         FROM keu_masjid.m_pengaturan_website
+         FROM m_pengaturan_website
          WHERE id = 1
          LIMIT 1`
       )
       const row = rows[0]
       return {
         contactPhone: row?.telepon?.trim() || '',
-        whatsappEnabled: row ? row.konfirmasi_wa_aktif !== false : true,
+        whatsappEnabled:
+          row && row.konfirmasi_wa_aktif !== null && row.konfirmasi_wa_aktif !== undefined
+            ? toBool(row.konfirmasi_wa_aktif)
+            : true,
         confirmationTemplate: row?.template_wa_konfirmasi?.trim() || DEFAULT_WA_CONFIRMATION_TEMPLATE,
         verifiedTemplate: row?.template_wa_terverifikasi?.trim() || DEFAULT_WA_VERIFIED_TEMPLATE,
         unverifiedTemplate: row?.template_wa_belum_terverifikasi?.trim() || DEFAULT_WA_UNVERIFIED_TEMPLATE,
@@ -117,40 +122,45 @@ export function createInfaqConfirmationRepository(db = getDefaultDatabasePool())
       const encodedNote = encodeConfirmationNote(paymentMethod, note)
 
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          // Kunci antrean penomoran harian agar submit bersamaan tidak pernah menghasilkan kode referensi sama.
-          await client.query(`SELECT pg_advisory_xact_lock(hashtext('keu_masjid.t_konfirmasi_infaq.kode_referensi'))`)
-          const now = new Date()
-          const prefix = getInfaqReferencePrefix(now)
-          const existing = await client.query(
-            `SELECT kode_referensi
-             FROM keu_masjid.t_konfirmasi_infaq
-             WHERE kode_referensi LIKE $1`,
-            [`${prefix}%`]
-          )
-          const nextSeq = nextInfaqSequence(
-            existing.rows.map((row) => row.kode_referensi),
-            prefix
-          )
-          const kodeReferensi = buildInfaqReferenceCode(now, nextSeq)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            const now = new Date()
+            const prefix = getInfaqReferencePrefix(now)
+            const [existingRows] = await conn.query(
+              `SELECT kode_referensi
+               FROM t_konfirmasi_infaq
+               WHERE kode_referensi LIKE ?`,
+              [`${prefix}%`]
+            )
+            const nextSeq = nextInfaqSequence(
+              existingRows.map((row) => row.kode_referensi),
+              prefix
+            )
+            const kodeReferensi = buildInfaqReferenceCode(now, nextSeq)
 
-          const insertRes = await client.query(
-            `INSERT INTO keu_masjid.t_konfirmasi_infaq (
-               kode_referensi, nama_pemberi, nomor_whatsapp, nominal_dilaporkan, catatan, status
-             )
-             VALUES ($1, $2, $3, $4, $5, 'menunggu')
-             RETURNING id`,
-            [kodeReferensi, storedName, whatsappNumber, claimedAmount, encodedNote]
-          )
-          const { rows } = await client.query(`${CONFIRMATION_SELECT} WHERE ki.id = $1`, [insertRes.rows[0].id])
-          return mapConfirmationRow(rows[0])
-        })
+            const [insertResult] = await conn.query(
+              `INSERT INTO t_konfirmasi_infaq (
+                 kode_referensi, nama_pemberi, nomor_whatsapp, nominal_dilaporkan, catatan, status
+               )
+               VALUES (?, ?, ?, ?, ?, 'menunggu')`,
+              [kodeReferensi, storedName, whatsappNumber, claimedAmount, encodedNote]
+            )
+            const [rows] = await conn.query(`${CONFIRMATION_SELECT} WHERE ki.id = ?`, [insertResult.insertId])
+            return mapConfirmationRow(rows[0])
+          },
+          null,
+          { advisoryLockKey: INFAQ_REFERENCE_LOCK_KEY }
+        )
       } catch (error) {
         if (error?.isAppError) throw error
-        if (error?.code === '23505' && error.constraint === 'uq_t_konfirmasi_infaq_kode') {
+        if (
+          (error?.errno === 1062 || error?.code === 'ER_DUP_ENTRY') &&
+          String(error?.sqlMessage ?? '').includes('uq_t_konfirmasi_infaq_kode')
+        ) {
           throw createHttpError(409, 'CONFLICT', 'Kode referensi konfirmasi bentrok. Silakan kirim ulang.')
         }
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
 
@@ -160,18 +170,18 @@ export function createInfaqConfirmationRepository(db = getDefaultDatabasePool())
 
       if (status) {
         params.push(status)
-        whereParts.push(`ki.status = $${params.length}`)
+        whereParts.push('ki.status = ?')
       }
       if (search) {
-        params.push(`%${search}%`)
-        const idx = params.length
+        const likeTerm = `%${search}%`
+        params.push(likeTerm, likeTerm, likeTerm, likeTerm, likeTerm)
         whereParts.push(
-          `(ki.kode_referensi ILIKE $${idx} OR ki.nama_pemberi ILIKE $${idx} OR ki.nomor_whatsapp ILIKE $${idx} OR COALESCE(ki.catatan, '') ILIKE $${idx} OR COALESCE(ki.catatan_admin, '') ILIKE $${idx})`
+          "(ki.kode_referensi LIKE ? OR ki.nama_pemberi LIKE ? OR ki.nomor_whatsapp LIKE ? OR COALESCE(ki.catatan, '') LIKE ? OR COALESCE(ki.catatan_admin, '') LIKE ?)"
         )
       }
 
       const whereSql = whereParts.length ? `WHERE ${whereParts.join(' AND ')}` : ''
-      const listRes = await db.query(
+      const [listRows] = await db.query(
         `${CONFIRMATION_SELECT}
          ${whereSql}
          ORDER BY
@@ -185,9 +195,9 @@ export function createInfaqConfirmationRepository(db = getDefaultDatabasePool())
         params
       )
 
-      const countRes = await db.query(
-        `SELECT status, COUNT(*)::int AS total
-         FROM keu_masjid.t_konfirmasi_infaq
+      const [countRows] = await db.query(
+        `SELECT status, COUNT(*) AS total
+         FROM t_konfirmasi_infaq
          GROUP BY status`
       )
 
@@ -197,7 +207,7 @@ export function createInfaqConfirmationRepository(db = getDefaultDatabasePool())
         terverifikasi: 0,
         belum_terverifikasi: 0,
       }
-      for (const row of countRes.rows) {
+      for (const row of countRows) {
         const total = Number(row.total ?? 0)
         counts.all += total
         if (Object.hasOwn(counts, row.status)) {
@@ -206,7 +216,7 @@ export function createInfaqConfirmationRepository(db = getDefaultDatabasePool())
       }
 
       return {
-        items: listRes.rows.map(mapConfirmationRow),
+        items: listRows.map(mapConfirmationRow),
         counts,
       }
     },
@@ -221,114 +231,128 @@ export function createInfaqConfirmationRepository(db = getDefaultDatabasePool())
       }
 
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = await setAuditUser(client, auditUserId)
+        const userId = await resolveUserId(db, auditUserId)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            const [lockRows] = await conn.query(
+              `SELECT id, kode_referensi, nama_pemberi, nomor_whatsapp, nominal_dilaporkan, catatan, status,
+                      DATE_FORMAT(CONVERT_TZ(created_at, '+00:00', '+07:00'), '%Y-%m-%d') AS created_date_wib
+               FROM t_konfirmasi_infaq
+               WHERE id = ?
+               FOR UPDATE`,
+              [confirmationId]
+            )
+            const lockedRow = lockRows[0]
+            if (!lockedRow) return null
+            if (lockedRow.status === 'terverifikasi') {
+              throw createHttpError(409, 'CONFLICT', 'Konfirmasi infaq ini sudah diverifikasi sebelumnya.')
+            }
 
-          const lockRes = await client.query(
-            `SELECT id, kode_referensi, nama_pemberi, nomor_whatsapp, nominal_dilaporkan, catatan, status,
-                    to_char(created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS created_date_wib
-             FROM keu_masjid.t_konfirmasi_infaq
-             WHERE id = $1
-             FOR UPDATE`,
-            [confirmationId]
-          )
-          const lockedRow = lockRes.rows[0]
-          if (!lockedRow) return null
-          if (lockedRow.status === 'terverifikasi') {
-            throw createHttpError(409, 'CONFLICT', 'Konfirmasi infaq ini sudah diverifikasi sebelumnya.')
-          }
+            // Baca m_kategori_dana di statement terpisah sebelum INSERT t_transaksi agar bebas error 1442 MariaDB.
+            const [catRows] = await conn.query(
+              `SELECT id, nama_kategori
+               FROM m_kategori_dana
+               WHERE id = ? AND aktif = 1
+               LIMIT 1`,
+              [dbCategoryId]
+            )
+            if (!catRows[0]) {
+              throw createHttpError(400, 'BAD_REQUEST', 'Kategori dana tidak ditemukan atau tidak aktif.')
+            }
 
-          const catRes = await client.query(
-            `SELECT id, nama_kategori
-             FROM keu_masjid.m_kategori_dana
-             WHERE id = $1 AND aktif = true
-             LIMIT 1`,
-            [dbCategoryId]
-          )
-          if (!catRes.rows[0]) {
-            throw createHttpError(400, 'BAD_REQUEST', 'Kategori dana tidak ditemukan atau tidak aktif.')
-          }
+            const txDate = getWibDateParts().isoDate
+            const entries = buildVerifiedEntries(lockedRow)
+            const normalizedNotes = String(entries.transactionNotes ?? '').trim().slice(0, 1000) || null
+            const normalizedAdminNote = String(adminNote ?? '').trim().slice(0, 500) || null
 
-          const txDate = getWibDateParts().isoDate
-          const entries = buildVerifiedEntries(lockedRow)
-          const normalizedNotes = String(entries.transactionNotes ?? '').trim().slice(0, 1000) || null
-          const normalizedAdminNote = String(adminNote ?? '').trim().slice(0, 500) || null
+            const [txInsertResult] = await conn.query(
+              `INSERT INTO t_transaksi (
+                 kategori_dana_id, pengguna_id, jenis, nama_kategori, uraian, nominal, keterangan, tanggal, created_by
+               )
+               VALUES (?, ?, 'MASUK', ?, ?, ?, ?, ?, ?)`,
+              [
+                dbCategoryId,
+                userId,
+                catRows[0].nama_kategori,
+                entries.transactionDescription,
+                verifiedAmount,
+                normalizedNotes,
+                txDate,
+                userId,
+              ]
+            )
 
-          const txRes = await client.query(
-            `INSERT INTO keu_masjid.t_transaksi (
-               kategori_dana_id, pengguna_id, jenis, nama_kategori, uraian, nominal, keterangan, tanggal, created_by
-             )
-             VALUES ($1, $2, 'MASUK', $3, $4, $5, $6, $7::date, $8)
-             RETURNING id, kategori_dana_id, jenis, uraian, nominal, keterangan, to_char(tanggal, 'YYYY-MM-DD') AS tanggal`,
-            [
-              dbCategoryId,
+            const [txRows] = await conn.query(
+              `SELECT id, kategori_dana_id, jenis, uraian, nominal, keterangan,
+                      DATE_FORMAT(tanggal, '%Y-%m-%d') AS tanggal
+               FROM t_transaksi
+               WHERE id = ?
+               LIMIT 1`,
+              [txInsertResult.insertId]
+            )
+            const txRow = txRows[0]
+
+            const receipt = await insertReceiptInTransaction(conn, {
+              transactionId: txRow.id,
+              type: 'pemasukan',
+              payer: entries.receiptPayer,
+              purpose: entries.transactionDescription,
+              method: entries.receiptMethod,
+              amount: verifiedAmount,
+              date: txDate,
               userId,
-              catRes.rows[0].nama_kategori,
-              entries.transactionDescription,
-              verifiedAmount,
-              normalizedNotes,
-              txDate,
-              userId,
-            ]
-          )
-          const txRow = txRes.rows[0]
+            })
 
-          const receipt = await insertReceiptInTransaction(client, {
-            transactionId: txRow.id,
-            type: 'pemasukan',
-            payer: entries.receiptPayer,
-            purpose: entries.transactionDescription,
-            method: entries.receiptMethod,
-            amount: verifiedAmount,
-            date: txDate,
-            userId,
-          })
+            await conn.query(
+              `UPDATE t_konfirmasi_infaq
+               SET status = 'terverifikasi',
+                   nominal_terverifikasi = ?,
+                   kategori_dana_id = ?,
+                   transaksi_id = ?,
+                   kwitansi_id = ?,
+                   catatan_admin = ?,
+                   verified_by = ?,
+                   verified_at = CURRENT_TIMESTAMP,
+                   updated_at = CURRENT_TIMESTAMP,
+                   updated_by = ?
+               WHERE id = ?`,
+              [
+                verifiedAmount,
+                dbCategoryId,
+                txRow.id,
+                Number(receipt.id),
+                normalizedAdminNote,
+                userId,
+                userId,
+                confirmationId,
+              ]
+            )
 
-          await client.query(
-            `UPDATE keu_masjid.t_konfirmasi_infaq
-             SET status = 'terverifikasi',
-                 nominal_terverifikasi = $2,
-                 kategori_dana_id = $3,
-                 transaksi_id = $4,
-                 kwitansi_id = $5,
-                 catatan_admin = $6,
-                 verified_by = $7,
-                 verified_at = CURRENT_TIMESTAMP,
-                 updated_at = CURRENT_TIMESTAMP,
-                 updated_by = $7
-             WHERE id = $1`,
-            [
-              confirmationId,
-              verifiedAmount,
-              dbCategoryId,
-              txRow.id,
-              Number(receipt.id),
-              normalizedAdminNote,
-              userId,
-            ]
-          )
-
-          const { rows } = await client.query(`${CONFIRMATION_SELECT} WHERE ki.id = $1`, [confirmationId])
-          return {
-            confirmation: mapConfirmationRow(rows[0]),
-            transaction: {
-              id: String(txRow.id),
-              date: txRow.tanggal,
-              categoryId: mapCategoryApiId(txRow.kategori_dana_id),
-              type: 'income',
-              description: txRow.uraian,
-              amount: toRupiahInteger(txRow.nominal, 'Nominal transaksi'),
-              notes: txRow.keterangan || '',
-            },
-            receipt,
-          }
-        })
+            const [rows] = await conn.query(`${CONFIRMATION_SELECT} WHERE ki.id = ?`, [confirmationId])
+            return {
+              confirmation: mapConfirmationRow(rows[0]),
+              transaction: {
+                id: String(txRow.id),
+                date: txRow.tanggal,
+                categoryId: mapCategoryApiId(txRow.kategori_dana_id),
+                type: 'income',
+                description: txRow.uraian,
+                amount: toRupiahInteger(txRow.nominal, 'Nominal transaksi'),
+                notes: txRow.keterangan || '',
+              },
+              receipt,
+            }
+          },
+          userId,
+          { advisoryLockKey: RECEIPT_NUMBER_LOCK_KEY }
+        )
       } catch (error) {
         if (error?.isAppError) throw error
-        if (error?.code === '23505') {
+        if (error?.errno === 1062 || error?.code === 'ER_DUP_ENTRY') {
           throw createHttpError(409, 'CONFLICT', 'Konflik pencatatan verifikasi atau nomor kwitansi. Silakan coba ulang.')
         }
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
 
@@ -339,38 +363,42 @@ export function createInfaqConfirmationRepository(db = getDefaultDatabasePool())
       const normalizedAdminNote = String(adminNote ?? '').trim().slice(0, 500) || null
 
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = await setAuditUser(client, auditUserId)
-          const lockRes = await client.query(
-            `SELECT id, status FROM keu_masjid.t_konfirmasi_infaq WHERE id = $1 FOR UPDATE`,
-            [confirmationId]
-          )
-          const lockedRow = lockRes.rows[0]
-          if (!lockedRow) return null
-          if (lockedRow.status === 'terverifikasi') {
-            throw createHttpError(
-              409,
-              'CONFLICT',
-              'Konfirmasi infaq yang sudah terverifikasi tidak dapat diubah menjadi belum terverifikasi.'
+        const userId = await resolveUserId(db, auditUserId)
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            const [lockRows] = await conn.query(
+              `SELECT id, status FROM t_konfirmasi_infaq WHERE id = ? FOR UPDATE`,
+              [confirmationId]
             )
-          }
+            const lockedRow = lockRows[0]
+            if (!lockedRow) return null
+            if (lockedRow.status === 'terverifikasi') {
+              throw createHttpError(
+                409,
+                'CONFLICT',
+                'Konfirmasi infaq yang sudah terverifikasi tidak dapat diubah menjadi belum terverifikasi.'
+              )
+            }
 
-          await client.query(
-            `UPDATE keu_masjid.t_konfirmasi_infaq
-             SET status = 'belum_terverifikasi',
-                 catatan_admin = $2,
-                 updated_at = CURRENT_TIMESTAMP,
-                 updated_by = $3
-             WHERE id = $1`,
-            [confirmationId, normalizedAdminNote, userId]
-          )
+            await conn.query(
+              `UPDATE t_konfirmasi_infaq
+               SET status = 'belum_terverifikasi',
+                   catatan_admin = ?,
+                   updated_at = CURRENT_TIMESTAMP,
+                   updated_by = ?
+               WHERE id = ?`,
+              [normalizedAdminNote, userId, confirmationId]
+            )
 
-          const { rows } = await client.query(`${CONFIRMATION_SELECT} WHERE ki.id = $1`, [confirmationId])
-          return mapConfirmationRow(rows[0])
-        })
+            const [rows] = await conn.query(`${CONFIRMATION_SELECT} WHERE ki.id = ?`, [confirmationId])
+            return mapConfirmationRow(rows[0])
+          },
+          userId
+        )
       } catch (error) {
         if (error?.isAppError) throw error
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
   }

@@ -1,4 +1,4 @@
-import { getDefaultDatabasePool, withDatabaseClient } from '../config/database.js'
+import { getDefaultDatabasePool, toBool, withDatabaseClient } from '../config/database.js'
 import {
   mapCategoryApiId,
   resolveCategoryColor,
@@ -37,55 +37,55 @@ function getMonthCalendarRange(monthKey) {
   }
 }
 
-// Data access layer laporan keuangan publik dari PostgreSQL (keu_masjid.*).
+// Data access layer laporan keuangan publik dari MariaDB.
 export function createFinanceReportRepository(db = getDefaultDatabasePool()) {
   return {
     async findFinanceReportMetadata() {
-      const { profilRes, rangeRes, monthsRes, categoriesRes } = await withDatabaseClient(db, async (client) => {
-        const profilResult = await client.query(
-          `SELECT nama_masjid FROM keu_masjid.m_profil_masjid WHERE id = 1 LIMIT 1`
+      const { profilRows, rangeRows, monthsRows, categoriesRows } = await withDatabaseClient(db, async (conn) => {
+        const [profilResult] = await conn.query(
+          `SELECT nama_masjid FROM m_profil_masjid WHERE id = 1 LIMIT 1`
         )
-        const rangeResult = await client.query(
-          `SELECT to_char(date_trunc('month', MIN(tanggal)), 'YYYY-MM-DD') AS coverage_start,
-                  to_char((date_trunc('month', MAX(tanggal)) + interval '1 month - 1 day')::date, 'YYYY-MM-DD') AS coverage_end,
-                  to_char(MAX(tanggal), 'YYYY-MM') AS latest_month
-           FROM keu_masjid.t_transaksi`
+        const [rangeResult] = await conn.query(
+          `SELECT DATE_FORMAT(MIN(tanggal), '%Y-%m-01') AS coverage_start,
+                  DATE_FORMAT(LAST_DAY(MAX(tanggal)), '%Y-%m-%d') AS coverage_end,
+                  DATE_FORMAT(MAX(tanggal), '%Y-%m') AS latest_month
+           FROM t_transaksi`
         )
-        const monthsResult = await client.query(
-          `SELECT DISTINCT to_char(tanggal, 'YYYY-MM') AS month_key
-           FROM keu_masjid.t_transaksi
+        const [monthsResult] = await conn.query(
+          `SELECT DISTINCT DATE_FORMAT(tanggal, '%Y-%m') AS month_key
+           FROM t_transaksi
            ORDER BY month_key ASC`
         )
-        const categoriesResult = await client.query(
+        const [categoriesResult] = await conn.query(
           `SELECT id, nama_kategori, saldo_awal
-           FROM keu_masjid.m_kategori_dana
-           WHERE aktif = true
+           FROM m_kategori_dana
+           WHERE aktif = 1
            ORDER BY id ASC`
         )
         return {
-          profilRes: profilResult,
-          rangeRes: rangeResult,
-          monthsRes: monthsResult,
-          categoriesRes: categoriesResult,
+          profilRows: profilResult,
+          rangeRows: rangeResult,
+          monthsRows: monthsResult,
+          categoriesRows: categoriesResult,
         }
       })
 
-      const coverageStart = rangeRes.rows[0]?.coverage_start || null
-      const coverageEnd = rangeRes.rows[0]?.coverage_end || null
-      const latestMonth = rangeRes.rows[0]?.latest_month || null
+      const coverageStart = rangeRows[0]?.coverage_start || null
+      const coverageEnd = rangeRows[0]?.coverage_end || null
+      const latestMonth = rangeRows[0]?.latest_month || null
       const defaultRange = latestMonth ? getMonthCalendarRange(latestMonth) : null
 
       return {
-        name: profilRes.rows[0]?.nama_masjid || 'Masjid Al-Hidayah',
+        name: profilRows[0]?.nama_masjid || 'Masjid Al-Hidayah',
         coverage: coverageStart && coverageEnd
           ? { startDate: coverageStart, endDate: coverageEnd }
           : null,
         defaultRange,
-        months: monthsRes.rows.map((row) => ({
+        months: monthsRows.map((row) => ({
           id: row.month_key,
           label: formatMonthLabel(row.month_key),
         })),
-        categories: categoriesRes.rows.map((row) => ({
+        categories: categoriesRows.map((row) => ({
           dbId: Number(row.id),
           id: mapCategoryApiId(row.id),
           label: row.nama_kategori,
@@ -107,47 +107,47 @@ export function createFinanceReportRepository(db = getDefaultDatabasePool()) {
         }
       }
 
-      const { priorTrxRes, priorTransferInRes, priorTransferOutRes, rangeTrxRes, transfers } =
-        await withDatabaseClient(db, async (client) => {
-          const priorTrxResult = await client.query(
+      const { priorTrxRows, priorTransferInRows, priorTransferOutRows, rangeTrxRows, transfers } =
+        await withDatabaseClient(db, async (conn) => {
+          const [priorTrxResult] = await conn.query(
             `SELECT kategori_dana_id,
                     COALESCE(SUM(CASE WHEN jenis = 'MASUK' THEN nominal ELSE 0 END), 0) AS total_masuk,
                     COALESCE(SUM(CASE WHEN jenis = 'KELUAR' THEN nominal ELSE 0 END), 0) AS total_keluar
-             FROM keu_masjid.t_transaksi
-             WHERE tanggal < $1::date
+             FROM t_transaksi
+             WHERE tanggal < ?
              GROUP BY kategori_dana_id`,
             [startDate]
           )
-          const priorTransferInResult = await client.query(
+          const [priorTransferInResult] = await conn.query(
             `SELECT kategori_dana_tujuan_id AS kategori_dana_id,
                     COALESCE(SUM(nominal), 0) AS total_transfer_masuk
-             FROM keu_masjid.t_transfer_dana
-             WHERE tanggal < $1::date
+             FROM t_transfer_dana
+             WHERE tanggal < ?
              GROUP BY kategori_dana_tujuan_id`,
             [startDate]
           )
-          const priorTransferOutResult = await client.query(
+          const [priorTransferOutResult] = await conn.query(
             `SELECT kategori_dana_asal_id AS kategori_dana_id,
                     COALESCE(SUM(nominal), 0) AS total_transfer_keluar
-             FROM keu_masjid.t_transfer_dana
-             WHERE tanggal < $1::date
+             FROM t_transfer_dana
+             WHERE tanggal < ?
              GROUP BY kategori_dana_asal_id`,
             [startDate]
           )
-          const rangeTrxResult = await client.query(
+          const [rangeTrxResult] = await conn.query(
             `SELECT id, kategori_dana_id, jenis, uraian, nominal,
-                    to_char(tanggal, 'YYYY-MM-DD') AS tanggal
-             FROM keu_masjid.t_transaksi
-             WHERE tanggal >= $1::date AND tanggal <= $2::date
+                    DATE_FORMAT(tanggal, '%Y-%m-%d') AS tanggal
+             FROM t_transaksi
+             WHERE tanggal >= ? AND tanggal <= ?
              ORDER BY tanggal ASC, id ASC`,
             [startDate, endDate]
           )
-          const transferRows = await findTransfersInRange(client, startDate, endDate)
+          const transferRows = await findTransfersInRange(conn, startDate, endDate)
           return {
-            priorTrxRes: priorTrxResult,
-            priorTransferInRes: priorTransferInResult,
-            priorTransferOutRes: priorTransferOutResult,
-            rangeTrxRes: rangeTrxResult,
+            priorTrxRows: priorTrxResult,
+            priorTransferInRows: priorTransferInResult,
+            priorTransferOutRows: priorTransferOutResult,
+            rangeTrxRows: rangeTrxResult,
             transfers: transferRows,
           }
         })
@@ -160,22 +160,22 @@ export function createFinanceReportRepository(db = getDefaultDatabasePool()) {
         return priorMutationsByCategory.get(dbId)
       }
 
-      for (const row of priorTrxRes.rows) {
+      for (const row of priorTrxRows) {
         const entry = ensurePrior(Number(row.kategori_dana_id))
         entry.net +=
           toRupiahInteger(row.total_masuk, 'Total masuk sebelum periode') -
           toRupiahInteger(row.total_keluar, 'Total keluar sebelum periode')
       }
-      for (const row of priorTransferInRes.rows) {
+      for (const row of priorTransferInRows) {
         const entry = ensurePrior(Number(row.kategori_dana_id))
         entry.net += toRupiahInteger(row.total_transfer_masuk, 'Total transfer masuk')
       }
-      for (const row of priorTransferOutRes.rows) {
+      for (const row of priorTransferOutRows) {
         const entry = ensurePrior(Number(row.kategori_dana_id))
         entry.net -= toRupiahInteger(row.total_transfer_keluar, 'Total transfer keluar')
       }
 
-      const transactions = rangeTrxRes.rows.map((row) => ({
+      const transactions = rangeTrxRows.map((row) => ({
         id: String(row.id),
         date: row.tanggal,
         type: row.jenis === 'MASUK' ? 'income' : 'expense',
@@ -193,22 +193,22 @@ export function createFinanceReportRepository(db = getDefaultDatabasePool()) {
     },
 
     async findPublicReportEnabled() {
-      const { rows } = await db.query(
+      const [rows] = await db.query(
         `SELECT laporan_publik_aktif
-         FROM keu_masjid.m_pengaturan_website
+         FROM m_pengaturan_website
          WHERE id = 1
          LIMIT 1`
       )
       if (!rows.length || rows[0].laporan_publik_aktif === null || rows[0].laporan_publik_aktif === undefined) {
         return true
       }
-      return rows[0].laporan_publik_aktif === true
+      return toBool(rows[0].laporan_publik_aktif)
     },
 
     async findReportAccessPasswordHash() {
-      const { rows } = await db.query(
+      const [rows] = await db.query(
         `SELECT kode_akses_laporan
-         FROM keu_masjid.m_pengaturan_website
+         FROM m_pengaturan_website
          WHERE id = 1
          LIMIT 1`
       )

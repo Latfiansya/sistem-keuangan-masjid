@@ -1,10 +1,11 @@
 import mysql from 'mysql2/promise'
+import { createHttpError } from '../utils/httpError.js'
 import { loadEnv } from './env.js'
 
 export const SESSION_SET_NAMES_SQL = 'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci'
 export const SESSION_SET_TIMEZONE_SQL = "SET time_zone = '+00:00'"
 
-// Menormalisasi nilai boolean dari MariaDB/MySQL (TINYINT(1) maupun ekspresi EXISTS 0/1).
+// Menormalisasi nilai boolean dari MariaDB/MySQL (TINYINT(1) maupun ekspresi EXISTS/logika 0/1).
 export function toBool(value) {
   return value === true || value === 1 || value === '1'
 }
@@ -75,76 +76,87 @@ export function getDefaultDatabasePool() {
 }
 
 export async function checkDatabaseConnection(pool = getDefaultDatabasePool()) {
-  const result = await pool.query(
+  const [rows] = await pool.query(
     'SELECT DATABASE() AS db_name, @@session.time_zone AS session_tz, @@character_set_connection AS conn_charset'
   )
-  const rows = Array.isArray(result) ? result[0] : result?.rows
   return rows?.[0] ?? null
 }
 
 // Menjalankan beberapa query baca pada satu koneksi pool agar tidak membuka banyak koneksi paralel.
 export async function withDatabaseClient(db, work) {
-  if (typeof db?.getConnection === 'function') {
-    const conn = await db.getConnection()
-    try {
-      return await work(conn)
-    } finally {
-      conn.release()
-    }
+  if (typeof db?.getConnection !== 'function') {
+    return work(db)
   }
-  // Fallback transisi Fase 1-2 untuk mock pool pg pada unit test repository lama; dihapus di Fase 3.
-  if (typeof db?.connect === 'function') {
-    const client = await db.connect()
-    try {
-      return await work(client)
-    } finally {
-      client.release()
-    }
+  const conn = await db.getConnection()
+  try {
+    return await work(conn)
+  } finally {
+    conn.release()
   }
-  return work(db)
 }
 
-// Menjalankan beberapa query tulis dalam satu transaksi MariaDB (dengan pembersihan @app_user_id di finally).
-export async function withDatabaseTransaction(pool, work, auditUserId = null) {
-  // Fallback transisi Fase 1-2 untuk mock pool pg pada unit test repository lama; dihapus di Fase 3.
-  if (typeof pool?.getConnection !== 'function' && typeof pool?.connect === 'function') {
-    const client = await pool.connect()
-    try {
-      await client.query('BEGIN')
-      if (auditUserId !== null && auditUserId !== undefined) {
-        await client.query("SELECT set_config('app.user_id', $1, true)", [String(auditUserId)])
-      }
-      const result = await work(client)
-      await client.query('COMMIT')
-      return result
-    } catch (error) {
-      try {
-        await client.query('ROLLBACK')
-      } catch {
-        // Abaikan kegagalan rollback agar error utama tetap diteruskan.
-      }
-      throw error
-    } finally {
-      client.release()
+function normalizeTransactionOptions(auditUserIdOrOptions, extraOptions = {}) {
+  if (auditUserIdOrOptions && typeof auditUserIdOrOptions === 'object') {
+    return {
+      auditUserId: auditUserIdOrOptions.auditUserId ?? null,
+      advisoryLockKey: auditUserIdOrOptions.advisoryLockKey ?? null,
+      advisoryLockTimeoutSec: auditUserIdOrOptions.advisoryLockTimeoutSec ?? 10,
     }
   }
+  return {
+    auditUserId: auditUserIdOrOptions ?? null,
+    advisoryLockKey: extraOptions?.advisoryLockKey ?? null,
+    advisoryLockTimeoutSec: extraOptions?.advisoryLockTimeoutSec ?? 10,
+  }
+}
+
+// Menjalankan beberapa query tulis dalam satu transaksi MariaDB.
+// Mendukung pelaku audit (@app_user_id) dan advisoryLockKey (GET_LOCK sebelum BEGIN, RELEASE_LOCK di finally setelah COMMIT/ROLLBACK).
+export async function withDatabaseTransaction(pool, work, auditUserIdOrOptions = null, extraOptions = {}) {
+  const { auditUserId, advisoryLockKey, advisoryLockTimeoutSec } = normalizeTransactionOptions(
+    auditUserIdOrOptions,
+    extraOptions
+  )
 
   const conn = await pool.getConnection()
   let shouldDestroy = false
+  let lockAcquired = false
+  let transactionStarted = false
 
   try {
+    if (advisoryLockKey) {
+      const [lockRows] = await conn.query('SELECT GET_LOCK(?, ?) AS lock_acquired', [
+        String(advisoryLockKey),
+        Number(advisoryLockTimeoutSec),
+      ])
+      if (Number(lockRows?.[0]?.lock_acquired) !== 1) {
+        throw createHttpError(
+          503,
+          'SERVICE_UNAVAILABLE',
+          'Antrean penomoran sedang sibuk. Silakan coba sesaat lagi.'
+        )
+      }
+      lockAcquired = true
+    }
+
     await conn.beginTransaction()
+    transactionStarted = true
+
     if (auditUserId !== null && auditUserId !== undefined) {
       await conn.query('SET @app_user_id = ?', [Number(auditUserId)])
     }
+
     const result = await work(conn)
     await conn.commit()
+    transactionStarted = false
     return result
   } catch (error) {
-    try {
-      await conn.rollback()
-    } catch {
-      // Abaikan kegagalan rollback agar error utama tetap diteruskan.
+    if (transactionStarted) {
+      try {
+        await conn.rollback()
+      } catch {
+        // Abaikan kegagalan rollback agar error utama tetap diteruskan.
+      }
     }
     throw error
   } finally {
@@ -153,6 +165,14 @@ export async function withDatabaseTransaction(pool, work, auditUserId = null) {
     } catch {
       // Jika reset session state gagal (mis. koneksi terputus), hancurkan koneksi agar tidak mencemari pool.
       shouldDestroy = true
+    }
+
+    if (lockAcquired) {
+      try {
+        await conn.query('SELECT RELEASE_LOCK(?)', [String(advisoryLockKey)])
+      } catch {
+        shouldDestroy = true
+      }
     }
 
     if (shouldDestroy && typeof conn.destroy === 'function') {

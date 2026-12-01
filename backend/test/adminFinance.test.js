@@ -336,115 +336,115 @@ describe('Endpoint keuangan, kategori, dan transaksi pengurus (/api/admin)', () 
     assert.equal(createdExpenseWithReceipt.receipt.status, 'Aktif')
   })
 
-  it('adminFinanceRepository menyertakan kolom keterangan (notes) pada query laporan, detail, INSERT, dan UPDATE', async () => {
+  it('adminFinanceRepository menyertakan kolom keterangan (notes) pada query laporan, detail, INSERT, dan UPDATE (MariaDB mysql2)', async () => {
     const queries = []
-    const mockClient = {
+    let lastInsertedNotes = null
+    let lastUpdatedNotes = null
+
+    const mockConn = {
+      async beginTransaction() {
+        queries.push({ sql: 'BEGIN', params: [] })
+      },
+      async commit() {
+        queries.push({ sql: 'COMMIT', params: [] })
+      },
+      async rollback() {
+        queries.push({ sql: 'ROLLBACK', params: [] })
+      },
       async query(sql, params = []) {
         queries.push({ sql, params })
-        if (sql.includes('FROM keu_masjid.m_pengguna')) {
-          return { rows: [{ id: 1, nama: 'Super Admin', email: 'superadmin@masjid.id' }] }
+        if (sql.includes('FROM m_pengguna')) {
+          return [[{ id: 1, nama: 'Super Admin', email: 'superadmin@masjid.id' }], []]
         }
-        if (sql.includes('FROM keu_masjid.v_saldo_kategori_dana')) {
-          return {
-            rows: [
-              {
-                kategori_dana_id: 1,
-                nama_kategori: 'Kas Masjid',
-                aktif: true,
-                saldo_awal: 0,
-                total_masuk: 0,
-                total_keluar: 0,
-                transfer_masuk: 0,
-                transfer_keluar: 0,
-                saldo_terkini: 0,
-              },
-            ],
-          }
+        if (sql.includes('FROM v_saldo_kategori_dana')) {
+          return [[
+            {
+              kategori_dana_id: 1,
+              nama_kategori: 'Kas Masjid',
+              aktif: 1,
+              saldo_awal: 0,
+              total_masuk: 0,
+              total_keluar: 0,
+              transfer_masuk: 0,
+              transfer_keluar: 0,
+              saldo_terkini: 0,
+            },
+          ], []]
         }
         if (sql.includes('MIN(tanggal)')) {
-          return { rows: [{ min_date: '2026-10-01', max_date: '2026-10-20', total_count: 1 }] }
+          return [[{ min_date: '2026-10-01', max_date: '2026-10-20', total_count: 1 }], []]
         }
-        if (sql.includes('FROM keu_masjid.m_kategori_dana')) {
-          return { rows: [{ id: 1, nama_kategori: 'Kas Masjid' }] }
+        if (sql.includes('FROM m_kategori_dana')) {
+          return [[{ id: 1, nama_kategori: 'Kas Masjid' }], []]
         }
-        if (sql.startsWith('INSERT INTO keu_masjid.t_transaksi')) {
-          return {
-            rows: [
-              {
-                id: 77,
-                kategori_dana_id: 1,
-                jenis: 'MASUK',
-                uraian: 'Infaq Jumatan',
-                nominal: 50000,
-                keterangan: params[6],
-                tanggal: '2026-10-18',
-              },
-            ],
-          }
+        if (sql.startsWith('INSERT INTO t_transaksi')) {
+          lastInsertedNotes = params[6]
+          return [{ insertId: 77, affectedRows: 1 }, []]
         }
-        if (sql.startsWith('UPDATE keu_masjid.t_transaksi')) {
-          return {
-            rows: [
-              {
-                id: 77,
-                kategori_dana_id: 1,
-                jenis: 'MASUK',
-                uraian: 'Infaq Jumatan Revisi',
-                nominal: 75000,
-                keterangan: params[4],
-                tanggal: '2026-10-19',
-              },
-            ],
-          }
+        if (sql.startsWith('UPDATE t_transaksi')) {
+          lastUpdatedNotes = params[4]
+          return [{ affectedRows: 1 }, []]
         }
-        return { rows: [] }
+        if (sql.includes('FROM t_transaksi') && sql.includes('WHERE id = ?')) {
+          return [[
+            {
+              id: 77,
+              kategori_dana_id: 1,
+              jenis: 'MASUK',
+              uraian: lastUpdatedNotes !== null ? 'Infaq Jumatan Revisi' : 'Infaq Jumatan',
+              nominal: lastUpdatedNotes !== null ? 75000 : 50000,
+              keterangan: lastUpdatedNotes !== null ? lastUpdatedNotes : lastInsertedNotes,
+              tanggal: lastUpdatedNotes !== null ? '2026-10-19' : '2026-10-18',
+            },
+          ], []]
+        }
+        return [[], []]
       },
       release() {},
     }
     const mockDb = {
-      async connect() {
-        return mockClient
+      async getConnection() {
+        return mockConn
       },
       async query(sql, params = []) {
         queries.push({ sql, params })
         if (sql.includes('SUM(CASE WHEN jenis')) {
-          return { rows: [{ count: 1, total_income: 50000, total_expense: 0 }] }
+          return [[{ count: 1, total_income: 50000, total_expense: 0 }], []]
         }
-        if (sql.includes('WHERE id = $1')) {
-          return {
-            rows: [
-              {
-                id: 77,
-                kategori_dana_id: 1,
-                pengguna_id: 1,
-                jenis: 'MASUK',
-                nama_kategori: 'Kas Masjid',
-                uraian: 'Infaq Jumatan',
-                nominal: 50000,
-                keterangan: 'Catatan detail transaksi',
-                tanggal: '2026-10-18',
-                created_by_nama: 'Super Admin',
-              },
-            ],
-          }
+        if (sql.includes('EXISTS (SELECT 1 FROM t_transaksi')) {
+          return [[{ is_used: 1 }], []]
         }
-        if (sql.includes('FROM keu_masjid.t_transaksi') && sql.includes('LIMIT')) {
-          return {
-            rows: [
-              {
-                id: 77,
-                tanggal: '2026-10-18',
-                kategori_dana_id: 1,
-                jenis: 'MASUK',
-                uraian: 'Infaq Jumatan',
-                nominal: 50000,
-                keterangan: 'Catatan laporan admin',
-                created_by_nama: 'Super Admin',
-              },
-            ],
-          }
+        if (sql.includes('WHERE id = ?')) {
+          return [[
+            {
+              id: 77,
+              kategori_dana_id: 1,
+              pengguna_id: 1,
+              jenis: 'MASUK',
+              nama_kategori: 'Kas Masjid',
+              uraian: 'Infaq Jumatan',
+              nominal: 50000,
+              keterangan: 'Catatan detail transaksi',
+              tanggal: '2026-10-18',
+              created_by_nama: 'Super Admin',
+            },
+          ], []]
         }
-        return { rows: [] }
+        if (sql.includes('FROM t_transaksi') && sql.includes('LIMIT ? OFFSET ?')) {
+          return [[
+            {
+              id: 77,
+              tanggal: '2026-10-18',
+              kategori_dana_id: 1,
+              jenis: 'MASUK',
+              uraian: 'Infaq Jumatan',
+              nominal: 50000,
+              keterangan: 'Catatan laporan admin',
+              created_by_nama: 'Super Admin',
+            },
+          ], []]
+        }
+        return [[], []]
       },
     }
 
@@ -481,31 +481,48 @@ describe('Endpoint keuangan, kategori, dan transaksi pengurus (/api/admin)', () 
     const report = await repo.queryFinanceReport({
       startDate: '2026-10-01',
       endDate: '2026-10-20',
+      query: 'Jumatan',
     })
     assert.equal(report.transactions[0].notes, 'Catatan laporan admin')
 
+    const used = await repo.hasCategoryUsage('mosque')
+    assert.equal(used, true)
+
     const sqlTexts = queries.map((item) => item.sql)
-    assert.ok(sqlTexts.some((sql) => sql.includes('INSERT INTO keu_masjid.t_transaksi') && sql.includes('keterangan')))
-    assert.ok(sqlTexts.some((sql) => sql.includes('UPDATE keu_masjid.t_transaksi') && sql.includes('keterangan = $5')))
-    assert.ok(sqlTexts.some((sql) => sql.includes('WHERE id = $1') && sql.includes('keterangan')))
-    assert.ok(sqlTexts.some((sql) => sql.includes('LIMIT') && sql.includes('keterangan')))
+    assert.ok(sqlTexts.some((sql) => sql.includes('INSERT INTO t_transaksi') && sql.includes('keterangan')))
+    assert.ok(sqlTexts.some((sql) => sql.includes('UPDATE t_transaksi') && sql.includes('keterangan = ?')))
+    assert.ok(sqlTexts.some((sql) => sql.includes('WHERE id = ?') && sql.includes('keterangan')))
+    assert.ok(sqlTexts.some((sql) => sql.includes('LIMIT ? OFFSET ?') && sql.includes('keterangan')))
+    assert.equal(
+      sqlTexts.some((sql) => /keu_masjid\.|RETURNING|ILIKE|to_char|set_config|\$\d|::date|::int/.test(sql)),
+      false
+    )
   })
 
   it('adminFinanceRepository.deleteTransactionById melepas transaksi_id pada t_konfirmasi_infaq sebelum menghapus t_transaksi', async () => {
     const executed = []
-    const mockClient = {
+    const mockConn = {
+      async beginTransaction() {
+        executed.push({ sql: 'BEGIN', params: [] })
+      },
+      async commit() {
+        executed.push({ sql: 'COMMIT', params: [] })
+      },
+      async rollback() {
+        executed.push({ sql: 'ROLLBACK', params: [] })
+      },
       async query(sql, params = []) {
         executed.push({ sql, params })
-        if (sql.includes('DELETE FROM keu_masjid.t_transaksi')) {
-          return { rows: [{ id: 389 }] }
+        if (sql.includes('DELETE FROM t_transaksi')) {
+          return [{ affectedRows: 1 }, []]
         }
-        return { rows: [] }
+        return [[], []]
       },
       release() {},
     }
     const repo = createAdminFinanceRepository({
-      async connect() {
-        return mockClient
+      async getConnection() {
+        return mockConn
       },
     })
 
@@ -514,15 +531,15 @@ describe('Endpoint keuangan, kategori, dan transaksi pengurus (/api/admin)', () 
 
     const unlinkIdx = executed.findIndex(
       (entry) =>
-        entry.sql.includes('UPDATE keu_masjid.t_konfirmasi_infaq') &&
+        entry.sql.includes('UPDATE t_konfirmasi_infaq') &&
         entry.sql.includes('SET transaksi_id = NULL')
     )
     const deleteIdx = executed.findIndex((entry) =>
-      entry.sql.includes('DELETE FROM keu_masjid.t_transaksi')
+      entry.sql.includes('DELETE FROM t_transaksi')
     )
     assert.ok(unlinkIdx > 0, 'Harus menjalankan UPDATE unlink t_konfirmasi_infaq')
     assert.ok(deleteIdx > unlinkIdx, 'UPDATE unlink harus dieksekusi sebelum DELETE t_transaksi')
-    assert.deepEqual(executed[unlinkIdx].params, [389, 1])
+    assert.deepEqual(executed[unlinkIdx].params, [1, 389])
     assert.deepEqual(executed[deleteIdx].params, [389])
   })
 })

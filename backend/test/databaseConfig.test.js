@@ -16,7 +16,6 @@ import { loadEnv } from '../src/config/env.js'
 import {
   mapCategoryApiId,
   mapDbErrorToHttpError,
-  mapPgErrorToHttpError,
   resolveCategoryColor,
   resolveCategoryDbId,
   toRupiahInteger,
@@ -105,7 +104,6 @@ test('financeMapping memetakan ID kategori, nominal Rupiah, dan error MariaDB/my
   assert.equal(resolveCategoryColor(3, "Kotak Jum'at Berkah"), 'blue')
 
   assert.equal(toRupiahInteger('12868200.00'), 12868200)
-  assert.equal(mapPgErrorToHttpError, mapDbErrorToHttpError)
 
   const saldoErr = mapDbErrorToHttpError({
     errno: 1644,
@@ -308,6 +306,96 @@ test('checkDatabaseConnection, withDatabaseClient, dan withDatabaseTransaction m
     'BEGIN',
     { sql: 'SET @app_user_id = ?', params: [9] },
     'ROLLBACK',
+    { sql: 'SET @app_user_id = NULL', params: undefined },
+    'RELEASE',
+  ])
+
+  // withDatabaseTransaction dengan advisoryLockKey: GET_LOCK sebelum BEGIN, RELEASE_LOCK di finally setelah COMMIT
+  const lockSuccessEvents = []
+  const fakeLockPoolSuccess = {
+    async getConnection() {
+      return {
+        async beginTransaction() {
+          lockSuccessEvents.push('BEGIN')
+        },
+        async query(sql, params) {
+          lockSuccessEvents.push({ sql, params })
+          if (sql.includes('GET_LOCK')) {
+            return [[{ lock_acquired: 1 }], []]
+          }
+          return [[{ ok: 1 }], []]
+        },
+        async commit() {
+          lockSuccessEvents.push('COMMIT')
+        },
+        async rollback() {
+          lockSuccessEvents.push('ROLLBACK')
+        },
+        release() {
+          lockSuccessEvents.push('RELEASE')
+        },
+      }
+    },
+  }
+  const lockedResult = await withDatabaseTransaction(
+    fakeLockPoolSuccess,
+    async (conn) => {
+      await conn.query('INSERT INTO t_kwitansi VALUES (?)', ['KW-01'])
+      return 'locked-ok'
+    },
+    3,
+    { advisoryLockKey: 't_kwitansi.no_kwitansi', advisoryLockTimeoutSec: 10 }
+  )
+  assert.equal(lockedResult, 'locked-ok')
+  assert.deepEqual(lockSuccessEvents, [
+    { sql: 'SELECT GET_LOCK(?, ?) AS lock_acquired', params: ['t_kwitansi.no_kwitansi', 10] },
+    'BEGIN',
+    { sql: 'SET @app_user_id = ?', params: [3] },
+    { sql: 'INSERT INTO t_kwitansi VALUES (?)', params: ['KW-01'] },
+    'COMMIT',
+    { sql: 'SET @app_user_id = NULL', params: undefined },
+    { sql: 'SELECT RELEASE_LOCK(?)', params: ['t_kwitansi.no_kwitansi'] },
+    'RELEASE',
+  ])
+
+  // withDatabaseTransaction gagal memperoleh GET_LOCK (timeout -> 0) harus melempar 503 tanpa BEGIN/RELEASE_LOCK
+  const lockBusyEvents = []
+  const fakeLockPoolBusy = {
+    async getConnection() {
+      return {
+        async beginTransaction() {
+          lockBusyEvents.push('BEGIN')
+        },
+        async query(sql, params) {
+          lockBusyEvents.push({ sql, params })
+          if (sql.includes('GET_LOCK')) {
+            return [[{ lock_acquired: 0 }], []]
+          }
+          return [[], []]
+        },
+        async commit() {
+          lockBusyEvents.push('COMMIT')
+        },
+        async rollback() {
+          lockBusyEvents.push('ROLLBACK')
+        },
+        release() {
+          lockBusyEvents.push('RELEASE')
+        },
+      }
+    },
+  }
+  await assert.rejects(
+    withDatabaseTransaction(
+      fakeLockPoolBusy,
+      async () => 'never-runs',
+      3,
+      { advisoryLockKey: 't_kwitansi.no_kwitansi', advisoryLockTimeoutSec: 5 }
+    ),
+    (err) => err?.status === 503 && err?.code === 'SERVICE_UNAVAILABLE'
+  )
+  assert.deepEqual(lockBusyEvents, [
+    { sql: 'SELECT GET_LOCK(?, ?) AS lock_acquired', params: ['t_kwitansi.no_kwitansi', 5] },
     { sql: 'SET @app_user_id = NULL', params: undefined },
     'RELEASE',
   ])

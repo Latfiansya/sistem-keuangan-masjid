@@ -2,20 +2,20 @@ import { getDefaultDatabasePool, withDatabaseTransaction } from '../config/datab
 import { createHttpError } from '../utils/httpError.js'
 import {
   mapCategoryApiId,
-  mapPgErrorToHttpError,
+  mapDbErrorToHttpError,
   resolveAuditPenggunaId,
   resolveCategoryDbId,
   toRupiahInteger,
 } from '../utils/financeMapping.js'
 
 const TRANSFER_SELECT = `
-  SELECT t.id, to_char(t.tanggal, 'YYYY-MM-DD') AS tanggal,
+  SELECT t.id, DATE_FORMAT(t.tanggal, '%Y-%m-%d') AS tanggal,
          t.kategori_dana_asal_id, ka.nama_kategori AS asal_nama,
          t.kategori_dana_tujuan_id, kt.nama_kategori AS tujuan_nama,
          t.nominal, t.keterangan, t.created_by_nama
-  FROM keu_masjid.t_transfer_dana t
-  JOIN keu_masjid.m_kategori_dana ka ON ka.id = t.kategori_dana_asal_id
-  JOIN keu_masjid.m_kategori_dana kt ON kt.id = t.kategori_dana_tujuan_id`
+  FROM t_transfer_dana t
+  JOIN m_kategori_dana ka ON ka.id = t.kategori_dana_asal_id
+  JOIN m_kategori_dana kt ON kt.id = t.kategori_dana_tujuan_id`
 
 function mapTransferRow(row) {
   return {
@@ -33,69 +33,85 @@ function mapTransferRow(row) {
 
 // Daftar transfer pada rentang tanggal inklusif, untuk catatan transfer internal di laporan.
 export async function findTransfersInRange(db, startDate, endDate) {
-  const { rows } = await db.query(
+  const [rows] = await db.query(
     `${TRANSFER_SELECT}
-     WHERE t.tanggal >= $1::date AND t.tanggal <= $2::date
+     WHERE t.tanggal >= ? AND t.tanggal <= ?
      ORDER BY t.tanggal ASC, t.id ASC`,
     [startDate, endDate]
   )
   return rows.map(mapTransferRow)
 }
 
-// Data access layer transfer dana antar kategori (keu_masjid.t_transfer_dana).
+// Data access layer transfer dana antar kategori (t_transfer_dana).
 // Saldo kategori diperbarui oleh trigger trg_t_transfer_dana_saldo dan dijaga tidak negatif oleh database.
 export function createTransferRepository(db = getDefaultDatabasePool()) {
   return {
     async findAll() {
-      const { rows } = await db.query(`${TRANSFER_SELECT} ORDER BY t.tanggal DESC, t.id DESC`)
+      const [rows] = await db.query(`${TRANSFER_SELECT} ORDER BY t.tanggal DESC, t.id DESC`)
       return rows.map(mapTransferRow)
     },
 
     async insert({ fromCategoryId, toCategoryId, amount, date, note }, auditUserId = null) {
       const fromDbId = resolveCategoryDbId(fromCategoryId)
       const toDbId = resolveCategoryDbId(toCategoryId)
+      const categoryIds = [...new Set([fromDbId, toDbId].filter(Boolean))]
+      if (categoryIds.length !== 2) {
+        throw createHttpError(400, 'BAD_REQUEST', 'Kategori dana asal atau tujuan tidak ditemukan atau tidak aktif.')
+      }
+
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = auditUserId ? Number(auditUserId) : await resolveAuditPenggunaId(client)
-          await client.query("SELECT set_config('app.user_id', $1, true)", [String(userId)])
+        const userId =
+          auditUserId !== null && auditUserId !== undefined
+            ? Number(auditUserId)
+            : await resolveAuditPenggunaId(db)
 
-          const categories = await client.query(
-            `SELECT id FROM keu_masjid.m_kategori_dana WHERE id = ANY($1::bigint[]) AND aktif = true`,
-            [[fromDbId, toDbId]]
-          )
-          if (categories.rowCount !== 2) {
-            throw createHttpError(400, 'BAD_REQUEST', 'Kategori dana asal atau tujuan tidak ditemukan atau tidak aktif.')
-          }
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            const placeholders = categoryIds.map(() => '?').join(', ')
+            const [categoryRows] = await conn.query(
+              `SELECT id FROM m_kategori_dana WHERE id IN (${placeholders}) AND aktif = 1`,
+              categoryIds
+            )
+            if (categoryRows.length !== 2) {
+              throw createHttpError(400, 'BAD_REQUEST', 'Kategori dana asal atau tujuan tidak ditemukan atau tidak aktif.')
+            }
 
-          const inserted = await client.query(
-            `INSERT INTO keu_masjid.t_transfer_dana (
-               kategori_dana_asal_id, kategori_dana_tujuan_id, pengguna_id, nominal, tanggal, keterangan, created_by
-             )
-             VALUES ($1, $2, $3, $4, $5::date, $6, $3)
-             RETURNING id`,
-            [fromDbId, toDbId, userId, amount, date, note || null]
-          )
-          const { rows } = await client.query(`${TRANSFER_SELECT} WHERE t.id = $1`, [inserted.rows[0].id])
-          return mapTransferRow(rows[0])
-        })
+            const [insertResult] = await conn.query(
+              `INSERT INTO t_transfer_dana (
+                 kategori_dana_asal_id, kategori_dana_tujuan_id, pengguna_id, nominal, tanggal, keterangan, created_by
+               )
+               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              [fromDbId, toDbId, userId, amount, date, note || null, userId]
+            )
+            const [rows] = await conn.query(`${TRANSFER_SELECT} WHERE t.id = ?`, [insertResult.insertId])
+            return mapTransferRow(rows[0])
+          },
+          userId
+        )
       } catch (error) {
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
 
     async deleteById(rawId, auditUserId = null) {
       if (!/^\d+$/.test(String(rawId))) return false
       try {
-        return await withDatabaseTransaction(db, async (client) => {
-          const userId = auditUserId ? Number(auditUserId) : await resolveAuditPenggunaId(client)
-          await client.query("SELECT set_config('app.user_id', $1, true)", [String(userId)])
-          const res = await client.query(`DELETE FROM keu_masjid.t_transfer_dana WHERE id = $1 RETURNING id`, [
-            Number(rawId),
-          ])
-          return res.rowCount > 0
-        })
+        const userId =
+          auditUserId !== null && auditUserId !== undefined
+            ? Number(auditUserId)
+            : await resolveAuditPenggunaId(db)
+
+        return await withDatabaseTransaction(
+          db,
+          async (conn) => {
+            const [result] = await conn.query(`DELETE FROM t_transfer_dana WHERE id = ?`, [Number(rawId)])
+            return result.affectedRows > 0
+          },
+          userId
+        )
       } catch (error) {
-        throw mapPgErrorToHttpError(error)
+        throw mapDbErrorToHttpError(error)
       }
     },
   }
