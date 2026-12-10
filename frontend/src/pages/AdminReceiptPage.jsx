@@ -1,74 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Ban, CheckCircle2, CircleAlert, Download, Eye, LoaderCircle, Pencil, Receipt, Sparkles, TriangleAlert, X } from 'lucide-react'
+import { Ban, CheckCircle2, CircleAlert, Download, Eye, LoaderCircle, Pencil, Receipt, TriangleAlert, X } from 'lucide-react'
 import AdminReceiptForm from '../components/AdminReceiptForm.jsx'
+import ReceiptDocument from '../components/ReceiptDocument.jsx'
 import { resolveUploadedImage } from '../services/adminFileService.js'
 import { getAdminProfile } from '../services/adminProfileService.js'
-import { createReceiptPng } from '../services/adminReceiptExportService.js'
+import { createReceiptPng, DEFAULT_RECEIPT_LOGO_SRC } from '../services/adminReceiptExportService.js'
 import { cancelAdminReceipt, createAdminReceipt, getAdminReceipts, updateAdminReceipt } from '../services/adminReceiptService.js'
 import { downloadReportFile } from '../services/reportExportService.js'
-import { receiptAmountInWords } from '../utils/adminReceipt.js'
 import { dataSource } from '../utils/env.js'
 import { formatRupiah } from '../utils/reportFormatters.js'
 import '../components/AdminModalDialog.css'
 import './AdminReceiptPage.css'
-
-const DEFAULT_LOGO_SRC = `${import.meta.env.BASE_URL}assets/masjid-logo.webp`
-
-function ReceiptDocument({ receipt, logoSrc = DEFAULT_LOGO_SRC, onLogoError }) {
-  const issued = Boolean(receipt?.number)
-  const isExpense = receipt?.type === 'pengeluaran'
-  const fields = [
-    ['No', receipt?.number || 'Belum diterbitkan'],
-    [isExpense ? 'Telah diserahkan kepada' : 'Telah terima dari', receipt?.payer || (isExpense ? 'Nama penerima dana' : 'Nama pemberi infaq')],
-    ['Uang sejumlah', receipt ? formatRupiah(Number(receipt.amount)) : 'Nominal jumlah'],
-    [isExpense ? 'Untuk Keperluan' : 'Untuk Pembayaran', receipt?.purpose || (isExpense ? 'Keterangan pengeluaran' : 'Keterangan infaq')],
-    ['Metode Pembayaran', receipt?.method || 'Pilih metode pembayaran'],
-  ]
-
-  return (
-    <article className="admin-receipt-document" aria-label={issued ? `Kwitansi ${receipt.number}` : 'Pratinjau draft kwitansi'}>
-      <header className="admin-receipt-banner">
-        <div>
-          <img
-            className="admin-receipt-logo"
-            src={logoSrc}
-            alt="Logo Masjid Al-Hidayah"
-            onError={onLogoError}
-          />
-          <span className="admin-receipt-banner-divider" aria-hidden="true" />
-          <h3>KWITANSI</h3>
-        </div>
-      </header>
-      <div className="admin-receipt-body">
-        <div className="admin-receipt-meta-row">
-          <span className={`admin-receipt-kind-pill admin-receipt-kind-pill--${isExpense ? 'expense' : 'income'}`}>
-            {isExpense ? 'Kwitansi Pengeluaran' : 'Kwitansi Pemasukan'}
-          </span>
-          {!issued && <p className="admin-receipt-draft">Pratinjau Draf · Belum Diterbitkan</p>}
-          {receipt?.status === 'Dibatalkan' && <p className="admin-receipt-cancelled">Dibatalkan — kwitansi ini tidak berlaku</p>}
-        </div>
-        <dl>
-          {fields.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <span className="admin-receipt-colon" aria-hidden="true">:</span>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="admin-receipt-bottom">
-          <p><span>Terbilang:</span> <strong>{receipt ? receiptAmountInWords(Number(receipt.amount)) : 'Belum diisi'}</strong></p>
-          <p><strong>Yogyakarta,</strong> {receipt?.date || 'dd/mm/yyyy'}</p>
-        </div>
-        <p className="admin-receipt-generated">
-          <Sparkles size={16} aria-hidden="true" />
-          Diterbitkan secara digital oleh Masjid Al-Hidayah
-        </p>
-      </div>
-    </article>
-  )
-}
 
 // Riwayat kwitansi tersimpan (mode API), termasuk yang dibatalkan; memilih baris menampilkan kwitansi di pratinjau.
 function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCancel }) {
@@ -231,7 +174,7 @@ export default function AdminReceiptPage() {
   const requestedReceiptId = searchParams.get('receipt') || ''
   const [receipt, setReceipt] = useState(null)
   const [receipts, setReceipts] = useState(apiMode ? null : [])
-  const [logoSrc, setLogoSrc] = useState(DEFAULT_LOGO_SRC)
+  const [logoSrc, setLogoSrc] = useState(DEFAULT_RECEIPT_LOGO_SRC)
   const [historyError, setHistoryError] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -291,7 +234,7 @@ export default function AdminReceiptPage() {
   }, [toast])
 
   function handleLogoError() {
-    if (logoSrc !== DEFAULT_LOGO_SRC) setLogoSrc(DEFAULT_LOGO_SRC)
+    if (logoSrc !== DEFAULT_RECEIPT_LOGO_SRC) setLogoSrc(DEFAULT_RECEIPT_LOGO_SRC)
   }
 
   function handleSelectReceipt(item) {

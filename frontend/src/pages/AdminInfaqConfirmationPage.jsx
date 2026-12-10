@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import {
   Check,
@@ -6,17 +6,29 @@ import {
   CircleAlert,
   Clock,
   Copy,
+  Download,
   ExternalLink,
   FileText,
+  LoaderCircle,
   MessageCircle,
   Receipt,
   RefreshCw,
   Search,
+  Share2,
   X,
   XCircle,
 } from 'lucide-react'
 import AdminRupiahInput from '../components/AdminRupiahInput.jsx'
 import CustomSelect from '../components/CustomSelect.jsx'
+import { resolveUploadedImage } from '../services/adminFileService.js'
+import { getAdminProfile } from '../services/adminProfileService.js'
+import {
+  canShareReceiptFile,
+  DEFAULT_RECEIPT_LOGO_SRC,
+  shareReceiptPngFile,
+} from '../services/adminReceiptExportService.js'
+import { exportReceiptDocumentToPng } from '../services/exportReceiptDocument.js'
+import { getAdminReceipts, toReceiptView } from '../services/adminReceiptService.js'
 import {
   INFAQ_PAYMENT_METHODS,
   INFAQ_STATUS_META,
@@ -24,6 +36,8 @@ import {
   markAdminInfaqUnverified,
   verifyAdminInfaqConfirmation,
 } from '../services/infaqConfirmationService.js'
+import { downloadReportFile } from '../services/reportExportService.js'
+import { buildFallbackReceiptFromInfaqItem } from '../utils/adminReceipt.js'
 import { dataSource } from '../utils/env.js'
 import { formatReportDate, formatRupiah } from '../utils/reportFormatters.js'
 import './AdminInfaqConfirmationPage.css'
@@ -342,6 +356,44 @@ export default function AdminInfaqConfirmationPage() {
   const [unverifyingItem, setUnverifyingItem] = useState(null)
   const [actionResult, setActionResult] = useState(null)
   const [copiedBanner, setCopiedBanner] = useState(false)
+  const [exportingKey, setExportingKey] = useState('')
+  const [receiptToast, setReceiptToast] = useState(null)
+  const logoSrcRef = useRef(DEFAULT_RECEIPT_LOGO_SRC)
+  const logoPromiseRef = useRef(null)
+  const receiptCacheRef = useRef(new Map())
+  const receiptsLoadedRef = useRef(false)
+  const exportControllerRef = useRef(null)
+  const supportsShare = useMemo(() => canShareReceiptFile(), [])
+
+  useEffect(() => () => exportControllerRef.current?.abort(), [])
+
+  useEffect(() => {
+    if (dataSource === 'mock') {
+      logoSrcRef.current = DEFAULT_RECEIPT_LOGO_SRC
+      logoPromiseRef.current = Promise.resolve(DEFAULT_RECEIPT_LOGO_SRC)
+      return undefined
+    }
+    const controller = new AbortController()
+    const promise = getAdminProfile({ signal: controller.signal })
+      .then((profile) => {
+        const uploadedLogo = resolveUploadedImage(profile?.logoPath)
+        const resolved = uploadedLogo || DEFAULT_RECEIPT_LOGO_SRC
+        logoSrcRef.current = resolved
+        return resolved
+      })
+      .catch(() => {
+        logoSrcRef.current = DEFAULT_RECEIPT_LOGO_SRC
+        return DEFAULT_RECEIPT_LOGO_SRC
+      })
+    logoPromiseRef.current = promise
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    if (!receiptToast) return undefined
+    const timer = setTimeout(() => setReceiptToast(null), 4000)
+    return () => clearTimeout(timer)
+  }, [receiptToast])
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchInput.trim()), 180)
@@ -402,6 +454,10 @@ export default function AdminInfaqConfirmationPage() {
 
   async function handleVerifyConfirm(id, payload) {
     const res = await verifyAdminInfaqConfirmation(id, payload)
+    const receiptView = res.receipt ? toReceiptView(res.receipt) : null
+    if (receiptView?.id) {
+      receiptCacheRef.current.set(String(receiptView.id), receiptView)
+    }
     setVerifyingItem(null)
     setCopiedBanner(false)
     setActionResult({
@@ -409,13 +465,94 @@ export default function AdminInfaqConfirmationPage() {
       kodeReferensi: res.confirmation.kodeReferensi,
       donorName: res.confirmation.donorName,
       amount: res.confirmation.verifiedAmount,
-      receiptId: res.receipt?.id || res.confirmation.receiptId,
-      receiptNumber: res.receipt?.number || res.confirmation.receiptNumber,
+      receiptId: receiptView?.id || res.confirmation.receiptId,
+      receiptNumber: receiptView?.number || res.confirmation.receiptNumber,
+      receipt: receiptView,
       transactionId: res.transaction?.id || res.confirmation.transactionId,
       whatsappUrl: res.whatsappUrl,
       whatsappMessage: res.whatsappMessage,
     })
     await Promise.all([loadConfirmations(), reloadWorkspace?.()])
+  }
+
+  async function resolveReceiptForExport({ receiptId, directReceipt, item, signal }) {
+    if (directReceipt) return directReceipt
+    const key = receiptId ? String(receiptId) : ''
+    if (key && receiptCacheRef.current.has(key)) {
+      return receiptCacheRef.current.get(key)
+    }
+    if (dataSource !== 'mock' && key && !receiptsLoadedRef.current) {
+      const list = await getAdminReceipts({ signal })
+      receiptCacheRef.current.clear()
+      for (const entry of list) {
+        if (entry?.id) receiptCacheRef.current.set(String(entry.id), entry)
+      }
+      receiptsLoadedRef.current = true
+      if (receiptCacheRef.current.has(key)) {
+        return receiptCacheRef.current.get(key)
+      }
+    }
+    return buildFallbackReceiptFromInfaqItem(item)
+  }
+
+  async function handleExportReceipt({ key, receiptId, directReceipt = null, item = null, mode = 'download' }) {
+    if (exportControllerRef.current) return
+    const controller = new AbortController()
+    exportControllerRef.current = controller
+    setExportingKey(key)
+    setReceiptToast(null)
+    try {
+      const [receiptData, resolvedLogo] = await Promise.all([
+        resolveReceiptForExport({ receiptId, directReceipt, item, signal: controller.signal }),
+        logoPromiseRef.current ? logoPromiseRef.current : Promise.resolve(logoSrcRef.current),
+      ])
+      controller.signal.throwIfAborted()
+      if (!receiptData) {
+        throw new Error('Data kwitansi tidak ditemukan.')
+      }
+      if (receiptData.status === 'Dibatalkan') {
+        throw new Error(`Kwitansi No. ${receiptData.number || 'ini'} sudah dibatalkan sehingga tidak dapat diunduh.`)
+      }
+
+      const file = await exportReceiptDocumentToPng({
+        receipt: receiptData,
+        logoSrc: resolvedLogo || DEFAULT_RECEIPT_LOGO_SRC,
+        signal: controller.signal,
+      })
+      controller.signal.throwIfAborted()
+
+      const numberLabel = receiptData.number ? ` No. ${receiptData.number}` : ''
+      if (mode === 'share') {
+        const shareResult = await shareReceiptPngFile({
+          blob: file.blob,
+          filename: file.filename,
+          receipt: receiptData,
+        })
+        if (shareResult.status === 'shared') {
+          setReceiptToast({ type: 'success', message: `Kwitansi${numberLabel} siap dibagikan.` })
+        } else if (shareResult.status === 'fallback') {
+          downloadReportFile(file)
+          setReceiptToast({
+            type: 'success',
+            message: `Berbagi langsung tidak didukung saat ini; Kwitansi${numberLabel} berhasil diunduh sebagai PNG.`,
+          })
+        }
+        return
+      }
+
+      downloadReportFile(file)
+      setReceiptToast({ type: 'success', message: `Kwitansi${numberLabel} berhasil diunduh.` })
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setReceiptToast({
+          type: 'error',
+          message: `Kwitansi gagal diunduh. ${cause?.message || 'Silakan coba lagi.'}`,
+        })
+      }
+    } finally {
+      exportControllerRef.current = null
+      if (!controller.signal.aborted) setExportingKey('')
+    }
   }
 
   async function handleUnverifiedConfirm(id, payload) {
@@ -459,7 +596,12 @@ export default function AdminInfaqConfirmationPage() {
           type="button"
           className="admin-infaq-btn"
           disabled={loading}
-          onClick={() => { setLoading(true); setReloadTick((tick) => tick + 1) }}
+          onClick={() => {
+            receiptsLoadedRef.current = false
+            receiptCacheRef.current.clear()
+            setLoading(true)
+            setReloadTick((tick) => tick + 1)
+          }}
         >
           <RefreshCw size={15} aria-hidden="true" />
           Muat Ulang
@@ -519,14 +661,23 @@ export default function AdminInfaqConfirmationPage() {
             </button>
           </div>
           <div className="admin-infaq-result-actions">
-            {actionResult.kind === 'verified' && actionResult.receiptId && (
-              <Link
+            {actionResult.kind === 'verified' && (actionResult.receipt || actionResult.receiptId) && (
+              <button
+                type="button"
                 className="admin-infaq-btn admin-infaq-btn--primary"
-                to={`/admin/kwitansi?receipt=${encodeURIComponent(actionResult.receiptId)}`}
+                disabled={Boolean(exportingKey)}
+                onClick={() => handleExportReceipt({
+                  key: 'banner:download',
+                  receiptId: actionResult.receiptId,
+                  directReceipt: actionResult.receipt,
+                  mode: 'download',
+                })}
               >
-                <Receipt size={15} aria-hidden="true" />
-                Lihat &amp; Unduh Kwitansi
-              </Link>
+                {exportingKey === 'banner:download'
+                  ? <LoaderCircle size={15} className="admin-infaq-spinner" aria-hidden="true" />
+                  : <Download size={15} aria-hidden="true" />}
+                {exportingKey === 'banner:download' ? 'Membuat PNG…' : 'Unduh Kwitansi (PNG)'}
+              </button>
             )}
             {actionResult.whatsappUrl && (
               <a
@@ -540,11 +691,38 @@ export default function AdminInfaqConfirmationPage() {
                 <ExternalLink size={13} aria-hidden="true" />
               </a>
             )}
+            {actionResult.kind === 'verified' && supportsShare && (actionResult.receipt || actionResult.receiptId) && (
+              <button
+                type="button"
+                className="admin-infaq-btn"
+                disabled={Boolean(exportingKey)}
+                onClick={() => handleExportReceipt({
+                  key: 'banner:share',
+                  receiptId: actionResult.receiptId,
+                  directReceipt: actionResult.receipt,
+                  mode: 'share',
+                })}
+              >
+                {exportingKey === 'banner:share'
+                  ? <LoaderCircle size={15} className="admin-infaq-spinner" aria-hidden="true" />
+                  : <Share2 size={15} aria-hidden="true" />}
+                {exportingKey === 'banner:share' ? 'Menyiapkan…' : 'Bagikan Kwitansi'}
+              </button>
+            )}
             {actionResult.whatsappMessage && (
               <button type="button" className="admin-infaq-btn" onClick={copyBannerMessage}>
                 {copiedBanner ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
                 {copiedBanner ? 'Pesan Tersalin' : 'Salin Pesan WA'}
               </button>
+            )}
+            {actionResult.kind === 'verified' && actionResult.receiptId && (
+              <Link
+                className="admin-infaq-btn admin-infaq-btn--subtle"
+                to={`/admin/kwitansi?receipt=${encodeURIComponent(actionResult.receiptId)}`}
+              >
+                <Receipt size={15} aria-hidden="true" />
+                Buka di Menu Kwitansi
+              </Link>
             )}
           </div>
         </aside>
@@ -583,7 +761,7 @@ export default function AdminInfaqConfirmationPage() {
 
         {dataSource === 'mock' && (
           <p className="admin-infaq-notice">
-            Mode simulasi aktif. Data konfirmasi infaq nyata hanya tersedia pada mode API dengan database PostgreSQL.
+            Mode simulasi aktif. Data konfirmasi infaq nyata hanya tersedia pada mode API dengan database MariaDB.
           </p>
         )}
 
@@ -685,22 +863,22 @@ export default function AdminInfaqConfirmationPage() {
                     ) : (
                       <>
                         {item.receiptId && (
-                          <Link
+                          <button
+                            type="button"
                             className="admin-infaq-btn admin-infaq-btn--primary"
-                            to={`/admin/kwitansi?receipt=${encodeURIComponent(item.receiptId)}`}
+                            disabled={Boolean(exportingKey)}
+                            onClick={() => handleExportReceipt({
+                              key: `item:${item.id}:download`,
+                              receiptId: item.receiptId,
+                              item,
+                              mode: 'download',
+                            })}
                           >
-                            <Receipt size={15} aria-hidden="true" />
-                            Lihat Kwitansi
-                          </Link>
-                        )}
-                        {item.transactionId && (
-                          <Link
-                            className="admin-infaq-btn"
-                            to={`/admin/laporan/transaksi/${encodeURIComponent(item.transactionId)}`}
-                          >
-                            <FileText size={15} aria-hidden="true" />
-                            Detail Transaksi
-                          </Link>
+                            {exportingKey === `item:${item.id}:download`
+                              ? <LoaderCircle size={15} className="admin-infaq-spinner" aria-hidden="true" />
+                              : <Download size={15} aria-hidden="true" />}
+                            {exportingKey === `item:${item.id}:download` ? 'Membuat PNG…' : 'Unduh Kwitansi (PNG)'}
+                          </button>
                         )}
                         {item.whatsappReplyUrl && (
                           <a
@@ -713,6 +891,42 @@ export default function AdminInfaqConfirmationPage() {
                             Kirim WA Terverifikasi
                             <ExternalLink size={13} aria-hidden="true" />
                           </a>
+                        )}
+                        {item.receiptId && supportsShare && (
+                          <button
+                            type="button"
+                            className="admin-infaq-btn"
+                            disabled={Boolean(exportingKey)}
+                            onClick={() => handleExportReceipt({
+                              key: `item:${item.id}:share`,
+                              receiptId: item.receiptId,
+                              item,
+                              mode: 'share',
+                            })}
+                          >
+                            {exportingKey === `item:${item.id}:share`
+                              ? <LoaderCircle size={15} className="admin-infaq-spinner" aria-hidden="true" />
+                              : <Share2 size={15} aria-hidden="true" />}
+                            {exportingKey === `item:${item.id}:share` ? 'Menyiapkan…' : 'Bagikan Kwitansi'}
+                          </button>
+                        )}
+                        {item.receiptId && (
+                          <Link
+                            className="admin-infaq-btn admin-infaq-btn--subtle"
+                            to={`/admin/kwitansi?receipt=${encodeURIComponent(item.receiptId)}`}
+                          >
+                            <Receipt size={15} aria-hidden="true" />
+                            Buka di Menu Kwitansi
+                          </Link>
+                        )}
+                        {item.transactionId && (
+                          <Link
+                            className="admin-infaq-btn admin-infaq-btn--subtle"
+                            to={`/admin/laporan/transaksi/${encodeURIComponent(item.transactionId)}`}
+                          >
+                            <FileText size={15} aria-hidden="true" />
+                            Detail Transaksi
+                          </Link>
                         )}
                       </>
                     )}
@@ -739,6 +953,19 @@ export default function AdminInfaqConfirmationPage() {
           onConfirm={handleUnverifiedConfirm}
           onClose={() => setUnverifyingItem(null)}
         />
+      )}
+
+      {receiptToast && (
+        <div
+          className={`admin-infaq-toast admin-infaq-toast--${receiptToast.type}`}
+          role={receiptToast.type === 'error' ? 'alert' : 'status'}
+          aria-live="polite"
+        >
+          {receiptToast.type === 'success'
+            ? <Download size={18} aria-hidden="true" />
+            : <CircleAlert size={18} aria-hidden="true" />}
+          <span>{receiptToast.message}</span>
+        </div>
       )}
     </div>
   )

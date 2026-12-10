@@ -186,6 +186,9 @@ test('route/menu benar, loading/error, tiga jenis laporan saja dan aksi mutasi n
   assert.match(html, /bukan riwayat resmi.*Ringkasan saldo tetap snapshot/)
   assert.equal((html.match(/aria-label="Ubah [^"]+"/g) || []).length, 13)
   assert.equal((html.match(/aria-label="Hapus [^"]+"/g) || []).length, 13)
+  assert.equal((html.match(/aria-label="Duplikat [^"]+"/g) || []).length, 20)
+  assert.match(html, /admin-report-pagination-compact[^>]*>Hal 1 \/ 8<\/span>/)
+  assert.match(html, /admin-report-pagination-ellipsis[^>]*>…<\/span>/)
   assert.equal(html.includes('(belum tersedia)'), false)
 })
 

@@ -194,17 +194,35 @@
 .admin-report-month small { display: block; margin-top: 4px; color: #8b9fbf; font-size: 12px; font-weight: 400; }
 .admin-report-month-total { color: #61748e; background: #f1f5f9; }
 @media (max-width: 479px) { .admin-report-ledger-heading { align-items: flex-start; flex-wrap: wrap; } }
+.admin-report-ledger-row-actions { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.admin-report-duplicate-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 4px 10px; border: 1px solid #d5dfec; border-radius: 9px; color: #34465f; background: #f8fafd; font: inherit; font-size: 12px; font-weight: 650; line-height: 1.2; cursor: pointer; transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease; }
+.admin-report-duplicate-btn:hover { border-color: var(--category-color, #087815); color: var(--category-color, #087815); background: var(--category-soft, #ecfdf5); }
+.admin-report-duplicate-btn:focus-visible { outline: 3px solid #d58b00; outline-offset: 2px; }
 .admin-report-detail-link { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; color: var(--category-color, #087815); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .admin-report-detail-link:hover { text-decoration: underline; }
 .admin-report-detail-link:focus-visible, .admin-report-pagination button:focus-visible { outline: 3px solid #d58b00; outline-offset: 3px; }
 .admin-report-ledger-hint { display: flex; align-items: center; gap: 6px; margin: 0 0 16px; color: #7b8799; font-size: 12px; line-height: 1.5; }
 .admin-report-ledger-hint svg { flex-shrink: 0; color: var(--category-color); }
 .admin-report-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 16px; border-top: 1px solid #e1e9f4; color: #758296; background: #f7f9fc; font-size: 11px; line-height: 1.5; }
-.admin-report-pagination > div, .admin-report-page-size, .admin-report-pagination nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.admin-report-pagination > div, .admin-report-page-size, .admin-report-pagination nav, .admin-report-pagination-numbers { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .admin-report-pagination > div { gap: 12px; }
-.admin-report-pagination button { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; min-height: 32px; padding: 6px 9px; border: 1px solid #e1e9f4; border-radius: 7px; color: #758296; background: white; font: inherit; cursor: pointer; }
+.admin-report-pagination-nav { flex-wrap: nowrap; }
+.admin-report-pagination-numbers { flex-wrap: nowrap; }
+.admin-report-pagination-ellipsis { padding-inline: 2px; color: #758296; user-select: none; }
+.admin-report-pagination-compact { display: none; }
+.admin-report-pagination button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 30px; min-height: 32px; padding: 6px 9px; border: 1px solid #e1e9f4; border-radius: 7px; color: #758296; background: white; font: inherit; cursor: pointer; }
 .admin-report-pagination button[aria-current="page"], .admin-report-pagination button[aria-pressed="true"] { border-color: var(--category-color); color: white; background: var(--category-color); }
 .admin-report-pagination button:disabled { cursor: not-allowed; opacity: .4; }
 .admin-report-pagination button:not(:disabled):hover { border-color: var(--category-color); }
-@media (max-width: 767px) { .admin-report-pagination { align-items: flex-start; flex-direction: column; } .admin-report-pagination button { min-width: 38px; min-height: 44px; } .admin-report-pagination nav { max-width: 100%; gap: 4px; } .admin-report-pagination nav button { min-width: 32px; padding-inline: 8px; } }
+@media (max-width: 640px) {
+  .admin-report-pagination { align-items: stretch; flex-direction: column; gap: 10px; padding: 12px 14px; }
+  .admin-report-pagination > div { width: 100%; display: grid; gap: 8px; }
+  .admin-report-page-size { flex-wrap: nowrap; gap: 5px; overflow-x: auto; }
+  .admin-report-page-size > span { flex-shrink: 0; font-size: 12px; }
+  .admin-report-page-size button { min-width: 34px; min-height: 34px; padding: 4px 10px; font-size: 12px; }
+  .admin-report-pagination-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; width: 100%; gap: 8px; }
+  .admin-report-pagination-numbers { display: none; }
+  .admin-report-pagination-compact { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 auto; color: #34465f; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .admin-report-pagination-nav > button { min-width: 40px; min-height: 38px; padding: 6px 10px; }
+}
 .admin-report-transfer-note { margin: 0; padding: 12px 20px 16px; color: #61768e; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }

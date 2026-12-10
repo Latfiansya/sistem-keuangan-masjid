@@ -125,7 +125,7 @@ export default function AdminLayout() {
 
   async function addTransaction(values, type) {
     if (dataSource === 'mock') {
-      setDashboard(addMockAdminTransaction(dashboard, values, type))
+      setDashboard((previous) => addMockAdminTransaction(previous, values, type))
       return null
     }
     const created = await createApiAdminTransaction(values, type)

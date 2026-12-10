@@ -7,8 +7,10 @@
 .admin-transaction-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .admin-transaction-heading h2 { margin: 0; font-size: 32px; font-weight: 750; line-height: 1.25; letter-spacing: -.5px; }
 .admin-transaction-heading p { margin: 10px 0 0; color: #758296; font-size: 16px; line-height: 1.5; }
-.admin-transaction-heading > div:last-child:not(:first-child) { display: flex; gap: 12px; flex-shrink: 0; }
+.admin-transaction-heading > div:last-child:not(:first-child) { display: flex; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
 .admin-transaction-heading button, .admin-transaction-primary, .admin-transaction-edit-form footer a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 12px 18px; border: 1px solid transparent; border-radius: 14px; font: inherit; font-size: 14px; font-weight: 650; text-decoration: none; cursor: pointer; }
+.admin-transaction-secondary { color: #253247; border-color: #d5dfec; background: #fff; }
+.admin-transaction-secondary:hover { border-color: var(--transaction-accent); color: var(--transaction-accent); background: var(--transaction-soft); filter: none; }
 .admin-transaction-primary { color: white; background: var(--transaction-accent); }
 .admin-transaction-danger { color: white; background: #e52229; }
 .admin-transaction-session-note { margin: -8px 0 0; color: #687a90; font-size: 12px; line-height: 1.6; }
@@ -43,9 +45,11 @@
 .admin-transaction-summary-help p + p { margin-top: 12px; }
 .admin-transaction-edit-form > p, .admin-transaction-edit-fields { margin: 0; padding: 24px 26px; }
 .admin-transaction-edit-form > p { padding-bottom: 0; color: #7b8799; font-size: 13px; }
-.admin-transaction-edit-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.admin-transaction-edit-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.admin-transaction-edit-fields > .admin-transaction-row,
+.admin-transaction-edit-fields > .admin-transaction-field--category,
 .admin-transaction-edit-fields > :nth-child(n+3) { grid-column: 1 / -1; }
-.admin-transaction-edit-fields input, .admin-transaction-edit-fields select, .admin-transaction-edit-fields textarea { border-radius: 13px; background: #fff; min-height: 48px; }
+.admin-transaction-edit-fields input:not([type="radio"]):not([type="checkbox"]), .admin-transaction-edit-fields select, .admin-transaction-edit-fields textarea { border-radius: 13px; background: #fff; min-height: 44px; }
 .admin-transaction-edit-form footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; padding: 20px 24px; border-top: 1px solid #e1e9f4; }
 .admin-transaction-edit-form footer a { color: #43546b; border-color: #e1e9f4; }
 .admin-transaction-edit-form > .admin-transaction-error { padding: 0 24px 12px; }
