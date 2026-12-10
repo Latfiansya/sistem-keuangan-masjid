@@ -11,41 +11,7 @@
 .admin-receipt-preview-notice { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 16px; border: 1px solid #a7dfba; border-radius: 14px; color: #065f17; background: #edfaf2; font-size: 13px; font-weight: 600; line-height: 1.45; }
 .admin-receipt-preview-notice svg { flex-shrink: 0; color: #12853d; }
 
-/* Kartu pratinjau padat dengan lengkungan bersih; sudut luar transparan saat ekspor. */
-.admin-receipt-document { min-width: 0; overflow: hidden; border: 1px solid #e1e9f4; border-radius: 20px; background: #fff; color: #34465f; font-family: "Plus Jakarta Sans", Arial, sans-serif; box-shadow: 0 8px 24px #345d8310; }
-.admin-receipt-banner { display: flex; align-items: center; justify-content: center; min-height: 76px; padding: 14px 24px; border-bottom: 3px solid #eab308; background: linear-gradient(100deg, #023f0d 0%, #066617 48%, #159432 100%); color: #fff; }
-.admin-receipt-banner > div { display: flex; align-items: center; justify-content: center; gap: 16px; max-width: 100%; min-width: 0; }
-.admin-receipt-logo { display: block; flex-shrink: 0; width: auto; height: 36px; max-width: 136px; object-fit: contain; }
-.admin-receipt-banner-divider { flex-shrink: 0; width: 1.5px; height: 30px; background: #ffffff52; }
-.admin-receipt-banner h3 { margin: 0; font-size: clamp(18px, 2.4vw, 26px); font-weight: 800; line-height: 1.15; letter-spacing: 2.2px; white-space: nowrap; }
-.admin-receipt-body { padding: 16px 32px 14px; }
-.admin-receipt-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
-.admin-receipt-kind-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.4; }
-.admin-receipt-kind-pill--income { border: 1px solid #9bd8ae; color: #0b6b27; background: #edf9f1; }
-.admin-receipt-kind-pill--expense { border: 1px solid #f7b5be; color: #b51f35; background: #fff1f3; }
-.admin-receipt-draft { width: fit-content; margin: 0; padding: 3px 10px; border: 1px solid #ebcf80; border-radius: 999px; color: #815600; background: #fff8e0; font-size: 11px; font-weight: 700; line-height: 1.4; }
-.admin-receipt-cancelled { width: fit-content; margin: 0; padding: 3px 10px; border: 1px solid #ffc6cf; border-radius: 999px; color: #b81b35; background: #fff3f5; font-size: 11px; font-weight: 700; line-height: 1.4; }
-.admin-receipt-body dl { display: grid; margin: 0; }
-.admin-receipt-body dl > div { display: grid; grid-template-columns: 190px 10px minmax(0, 1fr); align-items: baseline; column-gap: 8px; padding: 6px 0; border-bottom: 1px solid #e7edf6; font-size: 14px; line-height: 1.45; }
-.admin-receipt-body dt { color: #006b00; font-weight: 600; }
-.admin-receipt-colon { color: #006b00; font-weight: 700; text-align: center; }
-.admin-receipt-body dd { min-width: 0; margin: 0; font-weight: 650; overflow-wrap: anywhere; }
-.admin-receipt-bottom { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; font-size: 13px; line-height: 1.5; }
-.admin-receipt-bottom p { margin: 0; }
-.admin-receipt-bottom p:first-child { max-width: 72%; padding: 6px 14px; border: 1px solid #006b00; border-radius: 12px; overflow-wrap: anywhere; }
-.admin-receipt-bottom span { margin-right: 4px; color: #758aa5; }
-.admin-receipt-bottom strong { color: #006b00; font-weight: 700; }
-.admin-receipt-bottom p:last-child { padding-block: 4px; white-space: nowrap; }
-.admin-receipt-generated { display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; margin: 14px auto 0; padding: 4px 14px; border-radius: 8px; color: #006b00; background: #e5f1e5; font-size: 12.5px; font-weight: 600; line-height: 1.4; }
 .admin-receipt-note { margin: -8px 0 0; color: #61748e; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-
-/* Kanvas ekspor tersembunyi (960px, sudut luar transparan tanpa bayangan). */
-.admin-receipt-export { position: fixed; left: -20000px; top: 0; width: 960px; background: transparent; pointer-events: none; }
-.admin-receipt-export .admin-receipt-document { width: 960px; border: 0; border-radius: 20px; box-shadow: none; }
-.admin-receipt-export .admin-receipt-banner { min-height: 76px; padding: 14px 32px; }
-.admin-receipt-export .admin-receipt-logo { height: 38px; max-width: 144px; }
-.admin-receipt-export .admin-receipt-banner h3 { font-size: 26px; letter-spacing: 2.4px; }
-.admin-receipt-export .admin-receipt-body { padding: 18px 34px 16px; }
 
 .admin-receipt-toast { position: fixed; right: 24px; bottom: 24px; z-index: 60; display: flex; align-items: center; gap: 12px; max-width: min(440px, calc(100vw - 32px)); padding: 16px 24px; border-radius: 14px; color: #fff; background: #13823d; box-shadow: 0 8px 24px #14372330; font-size: 14px; font-weight: 600; line-height: 1.5; pointer-events: none; }
 .admin-receipt-toast svg { flex-shrink: 0; }

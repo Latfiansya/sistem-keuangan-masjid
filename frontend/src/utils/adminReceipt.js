@@ -21,6 +21,32 @@ export function receiptDateFromIso(value) {
   return receiptDateToIso(formatted) === value ? formatted : ''
 }
 
+// Menyusun objek tampilan kwitansi dari item riwayat konfirmasi infaq sebagai fallback aman.
+export function buildFallbackReceiptFromInfaqItem(item) {
+  if (!item || !item.receiptId) return null
+  const verifiedIso = typeof item.verifiedAt === 'string' && item.verifiedAt.length >= 10
+    ? item.verifiedAt.slice(0, 10)
+    : item.createdDateWib || ''
+  const date = receiptDateFromIso(verifiedIso)
+  const payer = item.isAnonymous ? 'Hamba Allah' : (String(item.donorName || '').trim() || 'Hamba Allah')
+  const amount = item.verifiedAmount ?? item.claimedAmount ?? 0
+  return {
+    id: String(item.receiptId),
+    number: item.receiptNumber || '',
+    type: 'pemasukan',
+    payer,
+    purpose: `Infaq dari ${payer}`,
+    method: item.paymentMethod || 'Transfer Bank',
+    amount: String(amount),
+    date,
+    transactionId: item.transactionId || null,
+    categoryId: item.categoryId || null,
+    categoryLabel: item.categoryLabel || '',
+    status: 'Aktif',
+    cancelledAt: null,
+  }
+}
+
 export function getLocalReceiptDate(date = new Date()) {
   return [date.getDate(), date.getMonth() + 1, date.getFullYear()].map((part, index) => String(part).padStart(index === 2 ? 4 : 2, '0')).join('/')
 }

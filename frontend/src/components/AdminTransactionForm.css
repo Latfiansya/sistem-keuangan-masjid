@@ -1,0 +1,86 @@
+.admin-transaction-dialog { --transaction-accent: #00a83d; inset: 0; display: flex; flex-direction: column; width: min(540px, calc(100% - 24px)); max-width: none; max-height: calc(var(--transaction-viewport-height, 100dvh) - 24px); margin: auto; padding: 16px; overflow: hidden; border: 0; border-radius: 22px; color: #253247; background: #e5f0e5; box-shadow: 0 20px 64px #0b201a40; font-family: "Plus Jakarta Sans", Arial, sans-serif; }
+.admin-transaction-dialog--expense { --transaction-accent: #ca003a; background: #fff0f3; }
+.admin-transaction-dialog::backdrop { background: #14281e80; }
+.admin-transaction-dialog *, .admin-transaction-dialog *::before, .admin-transaction-dialog *::after { box-sizing: border-box; }
+.admin-transaction-dialog :focus-visible { outline: 3px solid #d58b00; outline-offset: 2px; }
+.admin-transaction-dialog > header { display: flex; align-items: center; flex-shrink: 0; gap: 10px; margin-bottom: 12px; }
+.admin-transaction-dialog > header button { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 10px; color: #526479; background: transparent; cursor: pointer; }
+.admin-transaction-dialog > header button:hover { background: #ffffff80; }
+.admin-transaction-dialog h2 { margin: 0; font-size: 20px; font-weight: 750; line-height: 1.25; }
+.admin-transaction-dialog > header p { margin: 2px 0 0; color: #64778f; font-size: 12.5px; line-height: 1.35; }
+.admin-transaction-dialog > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; border: 1px solid #83917f; border-radius: 18px; background: #fff; }
+.admin-transaction-dialog--expense > form { border-color: #d3adb8; }
+.admin-transaction-form-body { display: grid; align-content: start; gap: 11px; flex: 1 1 auto; min-height: 0; padding: 14px 16px; overflow-y: auto; overscroll-behavior: contain; }
+
+.admin-transaction-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.admin-transaction-field { min-width: 0; }
+.admin-transaction-field > label,
+.admin-transaction-field > .admin-transaction-field-label { display: block; margin-bottom: 4px; color: #34465f; font-size: 13px; font-weight: 650; line-height: 1.3; }
+.admin-transaction-field > label > span,
+.admin-transaction-field > .admin-transaction-field-label > span { margin-left: 2px; color: #f02841; }
+.admin-transaction-field > input,
+.admin-transaction-field .admin-rupiah-input > input,
+.admin-transaction-field .admin-transaction-combobox > input,
+.admin-transaction-field > textarea { display: block; width: 100%; min-width: 0; min-height: 38px; padding: 8px 11px; border: 1px solid #dbe4f0; border-radius: 11px; color: #34465f; background: #f7f9fc; font: inherit; font-size: 13.5px; line-height: 1.35; }
+.admin-transaction-field .admin-rupiah-input > input[type="text"] { padding-left: 38px; }
+.admin-transaction-field .admin-rupiah-input > span { left: 11px; font-size: 13px; }
+.admin-transaction-field > textarea { min-height: 58px; resize: vertical; }
+.admin-transaction-field [aria-invalid="true"] { border-color: #d0183e; }
+
+/* Radio button ringkas Kategori Dana (tanpa gaya pill besar) */
+.admin-transaction-category-radios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; padding: 2px 0; border-radius: 10px; }
+.admin-transaction-category-radios[aria-invalid="true"] { padding: 6px 8px; border: 1px solid #d0183e; background: #fff7f8; }
+.admin-transaction-radio { --category-color: #008b43; --category-soft: #ecfdf5; display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 32px; padding: 4px 6px; border-radius: 8px; color: #33455e; font-size: 13px; font-weight: 500; line-height: 1.3; cursor: pointer; user-select: none; }
+.admin-transaction-radio:hover { background: #f3f7fb; }
+.admin-transaction-radio.is-selected { color: #18263a; font-weight: 700; background: var(--category-soft); }
+.admin-transaction-radio input[type="radio"] { flex-shrink: 0; width: 15px; height: 15px; margin: 0; accent-color: var(--category-color); cursor: pointer; }
+.admin-transaction-radio-dot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--category-color); }
+.admin-transaction-radio-text { min-width: 0; overflow-wrap: anywhere; }
+
+/* Input Uraian dengan tombol dropdown popover saran */
+.admin-transaction-combobox { position: relative; display: flex; align-items: center; }
+.admin-transaction-combobox.has-presets > input { padding-right: 34px; }
+.admin-transaction-combobox-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; color: #64748b; background: transparent; cursor: pointer; }
+.admin-transaction-combobox-toggle:hover { color: #1e293b; background: #e8eef6; }
+.admin-transaction-combobox-toggle svg { transition: transform 140ms ease; }
+.admin-transaction-combobox-toggle svg.is-open { transform: rotate(180deg); }
+
+.admin-transaction-suggest-menu { margin: 0; padding: 5px; list-style: none; max-height: 210px; overflow-y: auto; }
+.admin-transaction-suggest-option { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 34px; padding: 7px 10px; border: 0; border-radius: 8px; color: #334155; background: transparent; font: inherit; font-size: 13px; font-weight: 550; line-height: 1.35; text-align: left; cursor: pointer; }
+.admin-transaction-suggest-option:hover { color: #0b6b27; background: #eef9f2; }
+.admin-transaction-suggest-option.is-selected { color: #0b6b27; background: #e5f6eb; font-weight: 700; }
+
+.admin-transaction-privacy { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 7px 12px; border-radius: 11px; color: #43546b; background: #f7f9fc; font-size: 13px; font-weight: 550; line-height: 1.4; cursor: pointer; }
+.admin-transaction-privacy input { flex-shrink: 0; width: 17px; height: 17px; margin: 0; accent-color: var(--transaction-accent); }
+.admin-transaction-receipt-box { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid #cce7d4; border-radius: 12px; background: #f4fbf6; }
+.admin-transaction-dialog--expense .admin-transaction-receipt-box { border-color: #f3c4ce; background: #fff7f9; }
+.admin-transaction-receipt-hint { margin: 0; color: #4e6357; font-size: 11.5px; line-height: 1.4; }
+.admin-transaction-dialog--expense .admin-transaction-receipt-hint { color: #7a4552; }
+
+.admin-transaction-notes-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 2px; border: 0; border-radius: 6px; color: #4b617b; background: transparent; font: inherit; font-size: 12.5px; font-weight: 650; line-height: 1.35; cursor: pointer; }
+.admin-transaction-notes-toggle:hover { color: var(--transaction-accent, #007500); text-decoration: underline; }
+
+.admin-transaction-error { margin: 4px 0 0; color: #b81b35; font-size: 11.5px; line-height: 1.4; }
+
+/* Sticky footer 2 tombol (Batal & Simpan) rapi di Desktop & Mobile */
+.admin-transaction-dialog > form > footer { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; gap: 10px; padding: 10px 16px; border-top: 1px solid #e7edf6; background: #fff; }
+.admin-transaction-dialog > form > footer button { display: inline-flex; align-items: center; justify-content: center; min-width: 96px; min-height: 38px; padding: 8px 18px; border: 1px solid #e1e9f4; border-radius: 11px; color: #34465f; background: #f7f9fc; font: inherit; font-size: 13.5px; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.admin-transaction-dialog > form > footer .admin-transaction-save { color: #fff; border-color: var(--transaction-accent); background: var(--transaction-accent); }
+.admin-transaction-dialog > form > footer button:hover:not(:disabled) { filter: brightness(.95); }
+.admin-transaction-dialog > form > footer button:disabled { opacity: .6; cursor: not-allowed; }
+
+@media (max-width: 639px) {
+  .admin-transaction-dialog { width: calc(100% - 16px); max-height: calc(var(--transaction-viewport-height, 100dvh) - 16px); padding: 12px; border-radius: 18px; }
+  .admin-transaction-dialog > header { gap: 8px; margin-bottom: 10px; }
+  .admin-transaction-dialog h2 { font-size: 18px; }
+  .admin-transaction-dialog > header p { font-size: 12px; }
+  .admin-transaction-form-body { gap: 10px; padding: 12px; }
+  .admin-transaction-field > input,
+  .admin-transaction-field .admin-rupiah-input > input,
+  .admin-transaction-field .admin-transaction-combobox > input,
+  .admin-transaction-field > textarea { min-height: 40px; font-size: 16px; }
+  .admin-transaction-category-radios { grid-template-columns: 1fr; gap: 2px; }
+  .admin-transaction-radio { min-height: 34px; padding: 5px 6px; font-size: 13.5px; }
+  .admin-transaction-dialog > form > footer { gap: 8px; padding: 10px 12px; }
+  .admin-transaction-dialog > form > footer button { flex: 1 1 0; min-height: 42px; padding: 8px 12px; font-size: 13.5px; }
+}

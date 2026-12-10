@@ -1,30 +1,60 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronLeft } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronLeft } from 'lucide-react'
 import AdminTransactionFields from './AdminTransactionFields.jsx'
 import { getLocalTransactionDate, validateAdminTransaction } from '../services/adminTransactionService.js'
-import { dataSource } from '../utils/env.js'
+import { getQuickDescriptionPresets } from '../utils/quickTransactionPresets.js'
+import './AdminTransactionForm.css'
 
-export default function AdminTransactionForm({ type, categories, onSave, onClose, returnFocusRef }) {
+function createFormValues(initialValues) {
+  return {
+    date: initialValues?.date || getLocalTransactionDate(),
+    categoryId: initialValues?.categoryId || '',
+    description: initialValues?.description || '',
+    amount: initialValues?.amount !== undefined && initialValues?.amount !== null ? String(initialValues.amount) : '',
+    personName: initialValues?.personName || '',
+    showDonorNamePublic: initialValues?.showDonorNamePublic === true,
+    notes: initialValues?.notes || '',
+    createReceipt: initialValues?.createReceipt === true,
+    receiptPaymentMethod: initialValues?.receiptPaymentMethod || 'Tunai',
+  }
+}
+
+export default function AdminTransactionForm({
+  type,
+  categories,
+  transactions = [],
+  initialValues = null,
+  isDuplicate = false,
+  onSave,
+  onClose,
+  returnFocusRef,
+}) {
   const dialogRef = useRef(null)
-  const [values, setValues] = useState(() => ({
-    date: getLocalTransactionDate(),
-    categoryId: '',
-    description: '',
-    amount: '',
-    personName: '',
-    showDonorNamePublic: false,
-    notes: '',
-    createReceipt: false,
-    receiptPaymentMethod: 'Tunai',
-  }))
+  const [values, setValues] = useState(() => createFormValues(initialValues))
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  const initTrackerRef = useRef({ type, initialValues })
   const income = type === 'income'
   const label = income ? 'Pemasukan' : 'Pengeluaran'
 
+  // Reset form hanya saat `type` atau `initialValues` berubah (bukan saat `categories`/`transactions` diperbarui reloadWorkspace).
+  useEffect(() => {
+    if (initTrackerRef.current.type === type && initTrackerRef.current.initialValues === initialValues) {
+      return
+    }
+    initTrackerRef.current = { type, initialValues }
+    setValues(createFormValues(initialValues))
+    setErrors({})
+  }, [type, initialValues])
+
+  const quickDescriptions = useMemo(
+    () => getQuickDescriptionPresets(transactions, { type, categoryId: values.categoryId }),
+    [transactions, type, values.categoryId]
+  )
+
   useEffect(() => {
     const dialog = dialogRef.current
-    const trigger = returnFocusRef.current
+    const trigger = returnFocusRef?.current
     const overflow = document.body.style.overflow
     const viewport = window.visualViewport
     function updateViewport() {
@@ -36,7 +66,7 @@ export default function AdminTransactionForm({ type, categories, onSave, onClose
     viewport?.addEventListener('scroll', updateViewport)
     document.body.style.overflow = 'hidden'
     dialog.showModal()
-    dialog.querySelector('input')?.focus()
+    dialog.querySelector('#admin-transaction-amount')?.focus()
     return () => {
       viewport?.removeEventListener('resize', updateViewport)
       viewport?.removeEventListener('scroll', updateViewport)
@@ -73,20 +103,42 @@ export default function AdminTransactionForm({ type, categories, onSave, onClose
 
   function trapFocus(event) {
     if (event.key !== 'Tab') return
-    const controls = [...dialogRef.current.querySelectorAll('button:not(:disabled), input:not([type="hidden"]):not(:disabled), textarea:not(:disabled)')]
+    const controls = [...dialogRef.current.querySelectorAll('button:not(:disabled):not([tabindex="-1"]), input:not([type="hidden"]):not(:disabled), textarea:not(:disabled)')]
     if (document.activeElement === (event.shiftKey ? controls[0] : controls.at(-1))) {
       event.preventDefault()
       ;(event.shiftKey ? controls.at(-1) : controls[0]).focus()
     }
   }
 
-  return <dialog ref={dialogRef} className={`admin-transaction-dialog admin-transaction-dialog--${type}`} aria-labelledby="admin-transaction-title" aria-describedby="admin-transaction-note" onCancel={(event) => { event.preventDefault(); if (!submitting) onClose() }} onKeyDown={trapFocus}>
-    <header><button type="button" disabled={submitting} onClick={onClose} aria-label={`Tutup tambah ${label.toLowerCase()}`}><ChevronLeft size={22} aria-hidden="true" /></button><div><h2 id="admin-transaction-title">Tambah {label}</h2><p>Catat {label.toLowerCase()} dana masjid</p></div></header>
+  return <dialog ref={dialogRef} className={`admin-transaction-dialog admin-transaction-dialog--${type}`} aria-labelledby="admin-transaction-title" onCancel={(event) => { event.preventDefault(); if (!submitting) onClose() }} onKeyDown={trapFocus}>
+    <header>
+      <button type="button" disabled={submitting} onClick={onClose} aria-label={`Tutup tambah ${label.toLowerCase()}`}>
+        <ChevronLeft size={20} aria-hidden="true" />
+      </button>
+      <div>
+        <h2 id="admin-transaction-title">Tambah {label}</h2>
+        <p>{isDuplicate ? `Duplikat ${label.toLowerCase()} — tanggal hari ini (WIB), sesuaikan bila perlu` : `Catat ${label.toLowerCase()} dana masjid`}</p>
+      </div>
+    </header>
     <form noValidate onSubmit={submit} aria-busy={submitting}>
-      <AdminTransactionFields values={values} errors={errors} categories={categories} type={type} change={change} allowCreateReceipt />
-      <p id="admin-transaction-note" className="admin-transaction-note">{dataSource === 'mock' ? `${income ? 'Transaksi dan pilihan nama publik hanya simulasi sesi admin, belum tersimpan ke server.' : 'Transaksi hanya simulasi sesi admin, belum tersimpan ke server.'} Daftar, laporan dan ekspor simulasi memakai data aktif; snapshot saldo Dashboard tetap.` : 'Transaksi akan langsung disimpan ke database dan memperbarui saldo kategori terkait.'}</p>
-      {errors.form && <p className="admin-transaction-error" role="alert">{errors.form}</p>}
-      <footer><button type="button" disabled={submitting} onClick={onClose}>Batal</button><button type="submit" className="admin-transaction-save" disabled={submitting}><Check size={16} aria-hidden="true" />{submitting ? 'Menyimpan…' : `Simpan ${label}`}</button></footer>
+      <div className="admin-transaction-form-body">
+        <AdminTransactionFields
+          values={values}
+          errors={errors}
+          categories={categories}
+          type={type}
+          change={change}
+          allowCreateReceipt
+          quickDescriptions={quickDescriptions}
+        />
+        {errors.form && <p className="admin-transaction-error" role="alert">{errors.form}</p>}
+      </div>
+      <footer>
+        <button type="button" className="admin-transaction-cancel" disabled={submitting} onClick={onClose}>Batal</button>
+        <button type="submit" className="admin-transaction-save" disabled={submitting}>
+          {submitting ? 'Menyimpan...' : 'Simpan'}
+        </button>
+      </footer>
     </form>
   </dialog>
 }

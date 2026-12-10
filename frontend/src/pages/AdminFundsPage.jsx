@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import AdminTransactionForm from '../components/AdminTransactionForm.jsx'
 import { AdminTransferDialog, AdminTransferHistory } from '../components/AdminTransfer.jsx'
 import { getAdminTransfers } from '../services/adminTransferService.js'
+import { getActiveAdminTransactions } from '../services/adminTransactionData.js'
 import { getAdminRecentTransactions } from '../services/adminTransactionService.js'
 import { ArrowDownCircle, ArrowRightLeft, ArrowUpCircle } from 'lucide-react'
 import { useLocation, useNavigate, useOutletContext } from 'react-router'
@@ -54,6 +55,11 @@ export default function AdminFundsPage() {
     delete nextState.openTransaction
     navigate({ pathname, search, hash }, { replace: true, state: Object.keys(nextState).length ? nextState : null })
   }, [requestedType, state, navigate, pathname, search, hash])
+  const activeTransactions = useMemo(
+    () => (dashboard ? getActiveAdminTransactions(dashboard) : []),
+    [dashboard]
+  )
+
   function openForm(type) {
     setMessage('')
     setTransactionType(type)
@@ -91,7 +97,16 @@ export default function AdminFundsPage() {
       <AdminRecentTransactions hasSessionChanges={Boolean(Object.keys(dashboard.transactionChanges || {}).length || dashboard.deletedTransactionIds?.length)} onViewAll={() => navigate('/admin/laporan#kas-masuk')} transactions={getAdminRecentTransactions(dashboard)} categories={dashboard.categories} />
       <AdminTransferHistory transfers={transfers} error={transferError} onDelete={(transfer, event) => openTransferDialog('delete', transfer, event)} />
       {transferDialog && <AdminTransferDialog {...transferDialog} categories={dashboard.categories} onDone={handleTransferDone} onClose={() => setTransferDialog(null)} returnFocusRef={transferReturnFocus} />}
-      {transactionType && <AdminTransactionForm type={transactionType} categories={dashboard.categories} onSave={save} onClose={() => setTransactionType(null)} returnFocusRef={transactionType === 'income' ? incomeButton : expenseButton} />}
+      {transactionType && (
+        <AdminTransactionForm
+          type={transactionType}
+          categories={dashboard.categories}
+          transactions={activeTransactions}
+          onSave={save}
+          onClose={() => setTransactionType(null)}
+          returnFocusRef={transactionType === 'income' ? incomeButton : expenseButton}
+        />
+      )}
     </div>
   )
 }

@@ -120,11 +120,83 @@ test('detail/edit URL langsung merender transaksi sebenarnya; pengeluaran tanpa 
   }
 
   assert.match(render('admin-trx-01'), /Infaq Pengajian Malam Kamis/)
+  assert.match(render('admin-trx-01'), />Duplikat<\/button>/)
   assert.match(render('admin-trx-02'), /Snack Pengajian Malam Kamis/)
   assert.match(render('admin-trx-01', true), /value="117.000"/)
+  assert.match(render('admin-trx-01', true), /role="radiogroup"[^>]*aria-labelledby="admin-transaction-categoryId-label"/)
+  assert.doesNotMatch(render('admin-trx-01', true), />Duplikat<\/button>|<select\b|type="date"/)
   assert.doesNotMatch(render('admin-trx-01', true), /Tampilkan nama pemberi infaq|Nama Pemberi Infaq/)
   assert.doesNotMatch(render('admin-trx-02', true), /Tampilkan nama pemberi infaq|Nama Penerima/)
   assert.match(render('unknown'), /Transaksi tidak ditemukan.*Kembali ke Laporan/)
+})
+
+test('Quick Input padat: radio button ringkas kategori, combobox saran uraian tanpa datalist, toggle keterangan opsional, dan Simpan & Tambah Lagi', async () => {
+  const { default: AdminTransactionFields } = await server.ssrLoadModule('/src/components/AdminTransactionFields.jsx')
+  const { default: AdminTransactionForm } = await server.ssrLoadModule('/src/components/AdminTransactionForm.jsx')
+  const categories = [
+    { id: 'mosque', label: 'Kas Masjid', color: 'green' },
+    { id: 'friday', label: "Kotak Jum'at Berkah", color: 'amber' },
+    { id: 'custom-cat', label: 'Dana Sosial Baru', color: 'blue' },
+  ]
+
+  // Saat notes kosong, Keterangan terlipat menjadi tombol + Tambah keterangan (opsional).
+  const fieldsCollapsed = renderToStaticMarkup(h(AdminTransactionFields, {
+    values: { ...values, categoryId: 'mosque', notes: '' },
+    errors: {},
+    categories,
+    type: 'income',
+    change: () => {},
+    quickDescriptions: [
+      { label: 'Infaq Jumat', count: 5, latestDate: '2026-10-18' },
+      { label: 'Infaq Pengajian', count: 3, latestDate: '2026-10-15' },
+    ],
+  }))
+  assert.match(fieldsCollapsed, /role="radiogroup"/)
+  assert.match(fieldsCollapsed, /admin-transaction-category-radios/)
+  assert.match(fieldsCollapsed, /type="radio"[^>]*name="categoryId"[^>]*value="custom-cat"/)
+  assert.match(fieldsCollapsed, /Dana Sosial Baru/)
+  assert.match(fieldsCollapsed, /role="combobox"[^>]*aria-autocomplete="list"/)
+  assert.match(fieldsCollapsed, /aria-label="Tampilkan saran uraian"/)
+  assert.match(fieldsCollapsed, /Tambah keterangan \(opsional\)/)
+  assert.doesNotMatch(fieldsCollapsed, /Uraian cepat:|<datalist\b|<select\b|type="date"|id="admin-transaction-notes"/)
+
+  // Saat tidak ada preset, tombol chevron saran uraian tidak dirender.
+  const fieldsWithoutPresets = renderToStaticMarkup(h(AdminTransactionFields, {
+    values: { ...values, categoryId: 'custom-cat', notes: '' },
+    errors: {},
+    categories,
+    type: 'income',
+    change: () => {},
+    quickDescriptions: [],
+  }))
+  assert.doesNotMatch(fieldsWithoutPresets, /aria-label="Tampilkan saran uraian"|role="combobox"/)
+
+  // Pada mode Duplikat dengan catatan terisi, Keterangan otomatis terbuka dan tidak ada catatan panjang database.
+  const modalHtml = renderToStaticMarkup(h(AdminTransactionForm, {
+    type: 'income',
+    categories,
+    transactions: [
+      { id: 't1', type: 'income', categoryId: 'mosque', date: '2026-10-15', description: 'Infaq Jumat' },
+    ],
+    initialValues: {
+      date: '2026-11-11',
+      categoryId: 'mosque',
+      description: 'Infaq Jumat',
+      amount: '150000',
+      notes: 'Catatan duplikat',
+    },
+    isDuplicate: true,
+    onSave: () => {},
+    onClose: () => {},
+    returnFocusRef: { current: null },
+  }))
+  assert.match(modalHtml, /<footer><button type="button" class="admin-transaction-cancel">Batal<\/button><button type="submit" class="admin-transaction-save">Simpan<\/button><\/footer>/)
+  assert.doesNotMatch(modalHtml, /Simpan &amp; Tambah Lagi|Simpan \+ Lagi|admin-transaction-save-continue|admin-transaction-batch-feedback/)
+  assert.match(modalHtml, /Duplikat pemasukan/)
+  assert.match(modalHtml, /value="150\.000"/)
+  assert.match(modalHtml, /id="admin-transaction-notes"[^>]*>Catatan duplikat/)
+  assert.match(modalHtml, /aria-label="Tampilkan saran uraian"/)
+  assert.doesNotMatch(modalHtml, /langsung disimpan ke database|<datalist\b|<select\b|type="date"/)
 })
 
 test('opsi Buat kwitansi menampilkan input pihak kwitansi & metode, sedangkan Keterangan disembunyikan sementara di mode API', async () => {

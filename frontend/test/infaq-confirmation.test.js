@@ -128,7 +128,7 @@ test('DonationSection di /kontak menghormati toggle QRIS/Bank/WhatsApp, catatan 
   assert.match(html, /Konfirmasi Infaq/)
 })
 
-test('menu dan halaman /admin/konfirmasi-infaq tersedia untuk Admin dan Super Admin tanpa kontrol native', () => {
+test('menu dan halaman /admin/konfirmasi-infaq tersedia untuk Admin dan Super Admin tanpa kontrol native', async () => {
   const adminFinanceMenus = getVisibleAdminNavigation('Admin', 'api')
     .find((group) => group.label === 'Keuangan')
     ?.items.map((item) => item.to) ?? []
@@ -143,5 +143,49 @@ test('menu dan halaman /admin/konfirmasi-infaq tersedia untuk Admin dan Super Ad
   assert.match(html, /Menunggu Verifikasi/)
   assert.match(html, /Terverifikasi/)
   assert.match(html, /Belum Terverifikasi/)
-  assert.doesNotMatch(html, /<select\b|type="date"|type="time"|type="month"/i)
+  assert.doesNotMatch(html, /PostgreSQL|<select\b|type="date"|type="time"|type="month"/i)
+
+  const { buildFallbackReceiptFromInfaqItem } = await server.ssrLoadModule('/src/utils/adminReceipt.js')
+  const built = buildFallbackReceiptFromInfaqItem({
+    receiptId: '55',
+    receiptNumber: '012',
+    donorName: 'Ahmad',
+    isAnonymous: false,
+    claimedAmount: 100000,
+    verifiedAmount: 150000,
+    paymentMethod: 'QRIS',
+    verifiedAt: '2026-11-20T14:30:00',
+    transactionId: '90',
+    categoryId: 'mosque',
+    categoryLabel: 'Kas Masjid',
+  })
+  assert.deepEqual(built, {
+    id: '55',
+    number: '012',
+    type: 'pemasukan',
+    payer: 'Ahmad',
+    purpose: 'Infaq dari Ahmad',
+    method: 'QRIS',
+    amount: '150000',
+    date: '20/11/2026',
+    transactionId: '90',
+    categoryId: 'mosque',
+    categoryLabel: 'Kas Masjid',
+    status: 'Aktif',
+    cancelledAt: null,
+  })
+  const anonBuilt = buildFallbackReceiptFromInfaqItem({
+    receiptId: '56',
+    receiptNumber: '013',
+    donorName: 'Budi',
+    isAnonymous: true,
+    claimedAmount: 50000,
+    verifiedAmount: null,
+    paymentMethod: 'Transfer Bank',
+    createdDateWib: '2026-11-19',
+  })
+  assert.equal(anonBuilt.payer, 'Hamba Allah')
+  assert.equal(anonBuilt.purpose, 'Infaq dari Hamba Allah')
+  assert.equal(anonBuilt.date, '19/11/2026')
+  assert.equal(buildFallbackReceiptFromInfaqItem({ id: '1' }), null)
 })

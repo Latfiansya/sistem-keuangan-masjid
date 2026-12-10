@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
-import { ArrowDown, ArrowDownCircle, ArrowDownRight, ArrowUp, ArrowUpCircle, ArrowUpRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Pencil, Search, ShieldCheck, Trash2, Wallet } from 'lucide-react'
+import { ArrowDown, ArrowDownCircle, ArrowDownRight, ArrowUp, ArrowUpCircle, ArrowUpRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, Pencil, Search, ShieldCheck, Trash2, Wallet } from 'lucide-react'
 import { paginateAdminTransactions } from '../utils/adminPagination.js'
 import AdminBalanceSummary from '../components/AdminBalanceSummary.jsx'
 import AdminTransactionDeleteDialog from '../components/AdminTransactionDeleteDialog.jsx'
+import AdminTransactionForm from '../components/AdminTransactionForm.jsx'
 import CustomDatePicker from '../components/CustomDatePicker.jsx'
 import CustomSelect from '../components/CustomSelect.jsx'
 import { ADMIN_REPORT_MONTHS, buildAdminFinanceReport, buildAdminMonthlyRecap, getAdminFinanceMonthRange, getAdminFinancePreset, summarizeAdminFinanceTransactions, validateAdminFinanceRange } from '../services/adminFinanceReportService.js'
 import { formatReportDate, formatReportMonth, formatReportNumber, formatRupiah, formatTransferNote } from '../utils/reportFormatters.js'
 import { adminCategoryColorStyle } from '../utils/adminCategoryColors.js'
+import { buildDuplicateTransactionValues } from '../utils/quickTransactionPresets.js'
 import { buildTransactionSearchIndex, filterAndSearchTransactions } from '../utils/transactionSearch.js'
 import { dataSource } from '../utils/env.js'
 import './AdminTransactionPage.css'
@@ -41,7 +43,7 @@ const reportTabs = [
   { id: 'monthly', label: 'Rekap Bulanan', icon: FileText },
 ]
 
-function LedgerTable({ transactions, categories, type, page, pageSize, setPage, setPageSize, rememberView }) {
+function LedgerTable({ transactions, categories, type, page, pageSize, setPage, setPageSize, rememberView, onDuplicate }) {
   const pagination = paginateAdminTransactions(transactions, page, pageSize)
   const total = summarizeAdminFinanceTransactions(transactions)[type]
   return <div className="admin-panel admin-report-table-panel">
@@ -59,13 +61,27 @@ function LedgerTable({ transactions, categories, type, page, pageSize, setPage, 
             <td><span style={adminCategoryColorStyle(color)} className={`admin-report-category-label admin-report-category--${color}`}>• {label}</span></td>
             <td>{transaction.description}</td>
             <td className={`admin-report-amount--${transaction.type}`}>{formatReportNumber(transaction.amount)}</td>
-            <td><Link className="admin-report-detail-link" to={`/admin/laporan/transaksi/${encodeURIComponent(transaction.id)}`} onClick={rememberView}>Lihat Detail<ChevronRight size={15} aria-hidden="true" /></Link></td>
+            <td>
+              <div className="admin-report-ledger-row-actions">
+                <button
+                  type="button"
+                  className="admin-report-duplicate-btn"
+                  title="Duplikat (catat lagi transaksi serupa)"
+                  aria-label={`Duplikat ${transaction.description}`}
+                  onClick={(event) => onDuplicate(transaction, event.currentTarget)}
+                >
+                  <Copy size={14} aria-hidden="true" />
+                  <span>Duplikat</span>
+                </button>
+                <Link className="admin-report-detail-link" to={`/admin/laporan/transaksi/${encodeURIComponent(transaction.id)}`} onClick={rememberView}>Lihat Detail<ChevronRight size={15} aria-hidden="true" /></Link>
+              </div>
+            </td>
           </tr>
         }) : <tr><td colSpan={5} className="admin-report-empty">Tidak ada transaksi yang sesuai filter.</td></tr>}</tbody>
         <tfoot><tr><th scope="row" colSpan={3}>Total seluruh hasil filter</th><td colSpan={2} className={`admin-report-amount--${type}`}>{formatRupiah(total)}</td></tr></tfoot>
       </table>
     </div>
-    <footer className="admin-report-pagination"><div><span role="status">Menampilkan {pagination.start}–{pagination.end} dari {pagination.total} transaksi</span><div className="admin-report-page-size" role="group" aria-label="Jumlah baris transaksi"><span>Tampilkan:</span>{[20, 30, 50, 'all'].map((size) => <button key={size} type="button" aria-pressed={pageSize === size} onClick={() => { setPageSize(size); setPage(1) }}>{size === 'all' ? 'Semua' : size}</button>)}</div></div>{pagination.pages.length > 0 && <nav aria-label="Halaman transaksi"><button type="button" aria-label="Halaman sebelumnya" disabled={pagination.page === 1} onClick={() => setPage(pagination.page - 1)}><ChevronLeft size={16} aria-hidden="true" /></button>{pagination.pages.map((number, index) => number === '…' ? <span key={`ellipsis-${index}`} aria-hidden="true">…</span> : <button type="button" key={number} aria-label={`Halaman ${number}`} aria-current={pagination.page === number ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button>)}<button type="button" aria-label="Halaman berikutnya" disabled={pagination.page === pagination.pageCount} onClick={() => setPage(pagination.page + 1)}><ChevronRight size={16} aria-hidden="true" /></button></nav>}</footer>
+    <footer className="admin-report-pagination"><div><span role="status">Menampilkan {pagination.start}–{pagination.end} dari {pagination.total} transaksi</span><div className="admin-report-page-size" role="group" aria-label="Jumlah baris transaksi"><span>Tampilkan:</span>{[20, 30, 50, 'all'].map((size) => <button key={size} type="button" aria-pressed={pageSize === size} onClick={() => { setPageSize(size); setPage(1) }}>{size === 'all' ? 'Semua' : size}</button>)}</div></div>{pagination.pages.length > 0 && <nav className="admin-report-pagination-nav" aria-label="Halaman transaksi"><button type="button" aria-label="Halaman sebelumnya" disabled={pagination.page === 1} onClick={() => setPage(pagination.page - 1)}><ChevronLeft size={16} aria-hidden="true" /></button><span className="admin-report-pagination-numbers">{pagination.pages.map((number, index) => number === '…' ? <span key={`ellipsis-${index}`} className="admin-report-pagination-ellipsis" aria-hidden="true">…</span> : <button type="button" key={number} aria-label={`Halaman ${number}`} aria-current={pagination.page === number ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button>)}</span><span className="admin-report-pagination-compact" aria-live="polite">Hal {pagination.page} / {pagination.pageCount}</span><button type="button" aria-label="Halaman berikutnya" disabled={pagination.page === pagination.pageCount} onClick={() => setPage(pagination.page + 1)}><ChevronRight size={16} aria-hidden="true" /></button></nav>}</footer>
   </div>
 }
 
@@ -92,7 +108,7 @@ function MonthlyRecap({ months }) {
   </div>
 }
 
-function AdminFinanceReportContent({ report, deleteTransaction }) {
+function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }) {
   const { hash, key, state } = useLocation()
   const { reportView, setReportView } = useOutletContext()
   const [range, setRange] = useState(() => reportView?.range ?? report.range)
@@ -110,8 +126,10 @@ function AdminFinanceReportContent({ report, deleteTransaction }) {
   const [page, setPage] = useState(() => reportView?.page || 1)
   const [pageSize, setPageSize] = useState(() => reportView?.pageSize || 20)
   const [deletingTransaction, setDeletingTransaction] = useState(null)
+  const [duplicatingModal, setDuplicatingModal] = useState(null)
   const [actionMessage, setActionMessage] = useState('')
   const deleteReturnFocus = useRef(null)
+  const duplicateReturnFocus = useRef(null)
   const tabPanel = useRef(null)
   const reportNavigation = useRef(null)
   const monthPickerRef = useRef(null)
@@ -200,6 +218,29 @@ function AdminFinanceReportContent({ report, deleteTransaction }) {
   function editTransactionItem(transaction) {
     rememberView()
     navigate(`/admin/laporan/transaksi/${encodeURIComponent(transaction.id)}/edit`)
+  }
+
+  function requestDuplicateTransaction(transaction, triggerElement) {
+    duplicateReturnFocus.current = triggerElement
+    setActionMessage('')
+    setDuplicatingModal({
+      type: transaction.type,
+      initialValues: buildDuplicateTransactionValues(transaction),
+    })
+  }
+
+  async function saveDuplicateTransaction(values, type) {
+    if (typeof addTransaction !== 'function') return
+    const created = await addTransaction(values, type)
+    setDuplicatingModal(null)
+    const label = type === 'income' ? 'Pemasukan' : 'Pengeluaran'
+    setActionMessage(
+      dataSource === 'mock'
+        ? `${label} hasil duplikat ditambahkan ke simulasi sesi.`
+        : created?.receipt?.number
+          ? `${label} berhasil disimpan ke database dan Kwitansi No. ${created.receipt.number} telah diterbitkan.`
+          : `${label} berhasil disimpan ke database dan saldo diperbarui.`
+    )
   }
 
   function requestDeleteTransaction(transaction, triggerElement) {
@@ -355,17 +396,29 @@ function AdminFinanceReportContent({ report, deleteTransaction }) {
           </div>
         </div>
         <p className="admin-report-ledger-hint"><ShieldCheck size={14} aria-hidden="true" />Lihat Detail untuk melihat transaksi. Ubah dan hapus tersedia di halaman detail.</p>
-        <LedgerTable transactions={ledgerTransactions} categories={report.categories} type={tabId} page={page} pageSize={pageSize} setPage={setPage} setPageSize={setPageSize} rememberView={rememberView} />
+        <LedgerTable transactions={ledgerTransactions} categories={report.categories} type={tabId} page={page} pageSize={pageSize} setPage={setPage} setPageSize={setPageSize} rememberView={rememberView} onDuplicate={requestDuplicateTransaction} />
         <p className="sr-only" role="status">{ledgerTransactions.length} transaksi {selectedTab.label}.</p>
       </>}
     </section>
     {deletingTransaction && <AdminTransactionDeleteDialog transaction={deletingTransaction} category={report.categories.find((item) => item.id === deletingTransaction.categoryId)} onClose={() => setDeletingTransaction(null)} onDelete={confirmDeleteTransaction} returnFocusRef={deleteReturnFocus} />}
+    {duplicatingModal && (
+      <AdminTransactionForm
+        type={duplicatingModal.type}
+        categories={report.categories}
+        transactions={report.transactions}
+        initialValues={duplicatingModal.initialValues}
+        isDuplicate
+        onSave={saveDuplicateTransaction}
+        onClose={() => setDuplicatingModal(null)}
+        returnFocusRef={duplicateReturnFocus}
+      />
+    )}
   </div>
 }
 
 export default function AdminFinanceReportPage() {
-  const { dashboard, error, deleteTransaction } = useOutletContext()
+  const { dashboard, error, addTransaction, deleteTransaction } = useOutletContext()
   if (error) return <p className="admin-dashboard-state" role="alert">{error}</p>
   if (!dashboard) return <p className="admin-dashboard-state" role="status">Memuat laporan keuangan admin…</p>
-  return <AdminFinanceReportContent report={buildAdminFinanceReport(dashboard)} deleteTransaction={deleteTransaction} />
+  return <AdminFinanceReportContent report={buildAdminFinanceReport(dashboard)} addTransaction={addTransaction} deleteTransaction={deleteTransaction} />
 }
