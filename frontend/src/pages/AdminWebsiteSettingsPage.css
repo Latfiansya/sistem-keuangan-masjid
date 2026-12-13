@@ -10,6 +10,12 @@
 .admin-settings-form h3 { display: flex; align-items: center; gap: 12px; margin: 0 0 2px; color: #34465f; font-size: 18px; font-weight: 700; line-height: 1.5; }
 .admin-settings-form h3 svg { color: #00a775; }
 .admin-settings-field { min-width: 0; }
+.admin-settings-contact-blocks { display: grid; gap: 14px; }
+.admin-settings-contact-block { margin: 0; padding: 16px; border: 1px solid #e1e9f4; border-radius: 16px; background: #fbfdff; display: grid; gap: 12px; min-width: 0; }
+.admin-settings-contact-head { display: grid; gap: 4px; }
+.admin-settings-contact-head legend { display: flex; align-items: center; gap: 8px; padding: 0; color: #253247; font-size: 14px; font-weight: 700; line-height: 1.4; }
+.admin-settings-contact-badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; background: #edf3fa; color: #526782; font-size: 11px; font-weight: 700; line-height: 1.4; }
+.admin-settings-contact-badge--primary { background: #e6f7ec; color: #08752f; }
 .admin-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .admin-settings-field label { display: block; margin-bottom: 6px; color: #34465f; font-size: 14px; font-weight: 600; line-height: 1.5; }
 .admin-settings-field input, .admin-settings-field textarea { display: block; width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid #e1e9f4; border-radius: 14px; color: #253247; background: #f7f9fc; font: inherit; font-size: 14px; line-height: 1.5; }
@@ -37,13 +43,15 @@
   .admin-settings-save { min-height: 44px; }
   .admin-settings-field input, .admin-settings-field textarea { min-height: 44px; font-size: 16px; }
 }
-@media (max-width: 479px) {
-  .admin-settings-grid { grid-template-columns: minmax(0, 1fr); }
-  .admin-settings { gap: 20px; }
-  .admin-settings-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
-  .admin-settings-heading h2 { font-size: 28px; }
+@media (max-width: 767px) {
+  .admin-settings { gap: 16px; }
+  .admin-settings-heading { min-height: auto; align-items: flex-start; flex-direction: column; gap: 8px; }
+  .admin-settings-heading h2 { font-size: 24px; }
+  .admin-settings-heading p { display: none; }
+  .admin-settings-form { gap: 14px; padding: 16px; }
+  .admin-settings-contact-block { padding: 14px; gap: 10px; }
+  .admin-settings-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .admin-settings-footer { align-items: stretch; flex-direction: column; }
   .admin-settings-save { width: 100%; }
-  .admin-settings-form { padding: 20px; }
-  .admin-settings-field textarea { min-height: 132px; }
+  .admin-settings-field textarea { min-height: 104px; }
 }

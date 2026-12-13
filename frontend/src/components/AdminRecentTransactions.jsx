@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { adminCategoryColorStyle } from '../utils/adminCategoryColors.js'
-import { formatReportDate, formatReportNumber } from '../utils/reportFormatters.js'
+import { formatReportDate, formatReportNumber, formatReportShortDate } from '../utils/reportFormatters.js'
 
 export default function AdminRecentTransactions({ transactions, categories, onViewAll, hasSessionChanges = false }) {
   const changed = hasSessionChanges || transactions.some((transaction) => transaction.source === 'session' || transaction.sessionEdited)
@@ -17,7 +17,7 @@ export default function AdminRecentTransactions({ transactions, categories, onVi
           <tbody>{transactions.map((item) => {
             const category = categories.find((entry) => entry.id === item.categoryId)
             const isIncome = item.type === 'income'
-            return <tr key={item.id} data-transaction-id={item.id} data-source={item.source || 'snapshot'}><td><time dateTime={item.date}>{formatReportDate(item.date)}</time>{(item.source === 'session' || item.sessionEdited) && <small className="admin-session-transaction-label">{item.sessionEdited ? 'Edit sesi mock' : 'Sesi mock'}</small>}</td><td><span style={adminCategoryColorStyle(category.color)} className={`admin-category-badge admin-category-badge--${category.color}`}>{category.label}</span></td><td><span className={`admin-type-badge${isIncome ? '' : ' admin-type-badge--expense'}`}>{isIncome ? 'Masuk' : 'Keluar'}</span></td><td>{item.description}</td><td className={isIncome ? 'admin-money-income' : 'admin-money-expense'}>{isIncome ? '+' : '−'} {formatReportNumber(item.amount)}</td></tr>
+            return <tr key={item.id} data-transaction-id={item.id} data-source={item.source || 'snapshot'}><td><time dateTime={item.date} data-short-date={formatReportShortDate(item.date)}>{formatReportDate(item.date)}</time>{(item.source === 'session' || item.sessionEdited) && <small className="admin-session-transaction-label">{item.sessionEdited ? 'Edit sesi mock' : 'Sesi mock'}</small>}</td><td><span style={adminCategoryColorStyle(category.color)} className={`admin-category-badge admin-category-badge--${category.color}`}>{category.label}</span></td><td><span className={`admin-type-badge${isIncome ? '' : ' admin-type-badge--expense'}`}>{isIncome ? 'Masuk' : 'Keluar'}</span></td><td>{item.description}</td><td className={isIncome ? 'admin-money-income' : 'admin-money-expense'}><span className="admin-recent-sign">{isIncome ? '+' : '−'}</span> <span className="admin-recent-amount">{formatReportNumber(item.amount)}</span></td></tr>
           })}</tbody>
         </table>
       </div>

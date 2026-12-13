@@ -473,15 +473,38 @@ describe('Endpoint konten, profil, agenda, donasi, dan pengaturan website pengur
     const res = await put({
       phone: '(0274) 123456',
       phoneNote: 'Sekretariat takmir',
+      phone2: '+62 813-9876-5432',
+      phoneNote2: 'Bendahara Takmir',
       hours: 'Setiap hari · 04.30 – 21.00 WIB',
       mapLabel: 'Masjid Al-Hidayah Sorolaten',
     })
     assert.equal(res.status, 200)
     const data = (await res.json()).data
     assert.equal(data.phone, '(0274) 123456')
+    assert.equal(data.phone2, '+62 813-9876-5432')
+    assert.equal(data.phoneNote2, 'Bendahara Takmir')
     assert.equal(data.mapLabel, 'Masjid Al-Hidayah Sorolaten')
     assert.equal(data.email, 'takmir@alhidayah.id')
     assert.equal('latitude' in data, false)
+
+    // Tolak format phone2 invalid dan tolak phoneNote2 diisi saat phone2 kosong
+    assert.equal((await put({ phone2: '123', phoneNote2: 'Kontak 2' })).status, 400)
+    const noteWithoutPhone2 = await put({ phone2: '', phoneNote2: 'H. Budi' })
+    assert.equal(noteWithoutPhone2.status, 400)
+    assert.match((await noteWithoutPhone2.json()).error.message, /Nomor Telepon 2/i)
+
+    // Kosongkan phone2 & phoneNote2 kembali secara sah
+    const clearedRes = await put({ phone2: '   ', phoneNote2: '   ' })
+    assert.equal(clearedRes.status, 200)
+    const cleared = (await clearedRes.json()).data
+    assert.equal(cleared.phone2, '')
+    assert.equal(cleared.phoneNote2, '')
+
+    // Pastikan donation-settings tetap hanya memakai telepon utama (Kontak 1), bukan telepon_2
+    await put({ phone: '081211112222', phone2: '081399998888', phoneNote2: 'Kontak 2' })
+    const donationRes = await fetch(`${baseUrl}/donation-settings`)
+    const donationData = (await donationRes.json()).data
+    assert.equal(donationData.contactPhone, '081211112222')
   })
 
   it('CRUD /api/admin/agenda menambah, memvalidasi duplikasi, mengubah, dan menghapus agenda', async () => {
@@ -647,6 +670,50 @@ describe('Endpoint konten, profil, agenda, donasi, dan pengaturan website pengur
     assert.ok(sqlTexts.includes('SET @app_user_id = ?'))
     assert.ok(sqlTexts.includes('SET @app_user_id = NULL'))
     assert.equal(sqlTexts.some((s) => /keu_masjid\.|RETURNING|ON CONFLICT|set_config|\$\d|ANY\(/.test(s)), false)
+
+    // 1b) saveWebsiteSettings: telepon_2 & keterangan_telepon_2 memakai VALUES() serta menormalisasi string kosong menjadi NULL
+    const websiteExecuted = []
+    const websitePool = createMockPool((sql, params) => {
+      websiteExecuted.push({ sql, params })
+      if (sql.startsWith('SELECT') && sql.includes('FROM m_pengaturan_website')) {
+        return [[{
+          laporan_publik_aktif: 1,
+          nomor_whatsapp: null,
+          email_pengurus: null,
+          alamat_lengkap: 'Sorolaten',
+          link_gmaps: null,
+          telepon: '081211112222',
+          keterangan_telepon: 'Takmir',
+          telepon_2: null,
+          keterangan_telepon_2: null,
+          jam_operasional: null,
+          label_peta: null,
+        }], []]
+      }
+      return [{ affectedRows: 1 }, []]
+    })
+    const websiteRepo = createAdminSettingsRepository(websitePool)
+    const savedWebsite = await websiteRepo.saveWebsiteSettings({
+      whatsapp: '',
+      email: '',
+      address: 'Sorolaten',
+      mapsUrl: '',
+      phone: '081211112222',
+      phoneNote: 'Takmir',
+      phone2: '   ',
+      phoneNote2: '',
+      hours: '',
+      mapLabel: '',
+      publicReportEnabled: true,
+    }, 2)
+    assert.equal(savedWebsite.phone, '081211112222')
+    assert.equal(savedWebsite.phone2, '')
+    assert.equal(savedWebsite.phoneNote2, '')
+    const upsertWebsiteCall = websiteExecuted.find((e) => e.sql.includes('INSERT INTO m_pengaturan_website'))
+    assert.ok(upsertWebsiteCall.sql.includes('telepon_2 = VALUES(telepon_2)'))
+    assert.ok(upsertWebsiteCall.sql.includes('keterangan_telepon_2 = VALUES(keterangan_telepon_2)'))
+    assert.equal(upsertWebsiteCall.params[7], null)
+    assert.equal(upsertWebsiteCall.params[8], null)
 
     // 2) agendaRepository: insertId + SELECT, toBool(aktif), dan errno 1062 -> 400
     const agendaPool = createMockPool((sql) => {

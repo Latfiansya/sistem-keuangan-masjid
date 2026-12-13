@@ -32,9 +32,11 @@
 .admin-crud-password-wrap { position: relative; display: flex; align-items: center; }
 .admin-crud-password-wrap input { padding-right: 44px; }
 .admin-crud-password-toggle { position: absolute; right: 4px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; color: #61748e; background: transparent; cursor: pointer; }
-@media (max-width: 639px) {
-  .admin-crud-dialog { padding: 18px; border-radius: 22px; }
-  .admin-crud-dialog form { padding: 16px; }
+@media (max-width: 767px) {
+  .admin-crud-dialog { width: calc(100% - 20px); padding: 14px; border-radius: 18px; }
+  .admin-crud-dialog > header { margin-bottom: 12px; }
+  .admin-crud-dialog h2 { font-size: 19px; }
+  .admin-crud-dialog form { gap: 12px; padding: 14px; border-radius: 16px; }
   .admin-crud-field input, .admin-crud-field select, .admin-crud-field textarea { font-size: 16px; }
   .admin-crud-dialog footer button { min-height: 44px; }
 }

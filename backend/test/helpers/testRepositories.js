@@ -55,6 +55,7 @@ export function createTestRepositories() {
     },
     contact: {
       introduction: 'Informasi kontak resmi takmir masjid.',
+      phones: [],
       information: [
         { id: 'address', label: 'Alamat', verified: false, value: null },
         { id: 'phone', label: 'Telepon', verified: false, value: null, note: null },
@@ -177,6 +178,8 @@ export function createTestRepositories() {
     mapsUrl: '',
     phone: '',
     phoneNote: '',
+    phone2: '',
+    phoneNote2: '',
     hours: '',
     mapLabel: '',
     publicReportEnabled: true,

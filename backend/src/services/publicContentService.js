@@ -31,6 +31,21 @@ function sanitizePublicContact(contact) {
     })
     : []
 
+  const phoneInfoItem = information.find((item) => item.id === 'phone')
+  const rawPhones = Array.isArray(contact.phones)
+    ? contact.phones
+    : phoneInfoItem?.verified === true && phoneInfoItem.value
+      ? [{ verified: true, number: phoneInfoItem.value, note: phoneInfoItem.note ?? null }]
+      : []
+  const phones = rawPhones
+    .filter((entry) => entry?.verified === true && typeof entry?.number === 'string' && entry.number.trim())
+    .slice(0, 2)
+    .map((entry) => ({
+      verified: true,
+      number: entry.number.trim(),
+      note: typeof entry?.note === 'string' && entry.note.trim() ? entry.note.trim() : null,
+    }))
+
   const locationVerified = contact.location?.verified === true && Boolean(contact.location?.url)
   const locationLabel = locationVerified ? String(contact.location?.label ?? '').trim() : ''
   const locationEmbedUrl =
@@ -63,6 +78,7 @@ function sanitizePublicContact(contact) {
 
   return {
     introduction: contact.introduction,
+    phones,
     information,
     location: {
       verified: locationVerified,

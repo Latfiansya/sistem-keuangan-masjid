@@ -183,7 +183,7 @@ export function AdminTransferHistory({ transfers, error, onDelete }) {
               <ul className="admin-transfer-list">
                 {transfers.map((transfer) => (
                   <li key={transfer.id} className="admin-transfer-item">
-                    <span className="admin-transfer-icon"><ArrowRightLeft size={18} aria-hidden="true" /></span>
+                    <span className="admin-transfer-icon"><ArrowRightLeft size={18} strokeWidth={2.2} aria-hidden="true" /></span>
                     <div className="admin-transfer-copy">
                       <p className="admin-transfer-route">{transfer.fromCategoryLabel}<ArrowRight size={14} aria-label="ke" />{transfer.toCategoryLabel}</p>
                       <p className="admin-transfer-meta"><time dateTime={transfer.date}>{formatReportDate(transfer.date)}</time>{transfer.note && <> · {transfer.note}</>}</p>

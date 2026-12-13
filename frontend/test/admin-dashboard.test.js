@@ -118,3 +118,32 @@ test('route dashboard langsung memakai layout admin tanpa gate atau layout publi
     assert.doesNotMatch(html, /public-layout|public-footer|admin-login-form|report-access-panel/)
   }
 })
+
+test('bottom navigation mobile admin memiliki 5 rute langsung termasuk Infaq dan Kwitansi serta ikon Kelola Dana yang seimbang', async () => {
+  const { adminMobileBottomNav } = await server.ssrLoadModule('/src/utils/adminNavigation.js')
+  assert.deepEqual(
+    adminMobileBottomNav.map((item) => [item.label, item.to, item.badgeKey || null, item.strokeWidth]),
+    [
+      ['Dashboard', '/admin/dashboard', null, 1.9],
+      ['Kelola Dana', '/admin/kelola-dana', null, 2.2],
+      ['Laporan', '/admin/laporan', null, 1.9],
+      ['Infaq', '/admin/konfirmasi-infaq', 'pendingInfaqCount', 1.9],
+      ['Kwitansi', '/admin/kwitansi', null, 1.9],
+    ]
+  )
+
+  const html = renderToStaticMarkup(h(MemoryRouter, { initialEntries: ['/admin/kwitansi'] }, h(App)))
+  assert.match(html, /class="admin-bottom-nav" aria-label="Navigasi cepat admin"/)
+  assert.equal((html.match(/class="admin-bottom-nav-item/g) || []).length, 5)
+  assert.match(html, /aria-current="page"[^>]*class="admin-bottom-nav-item active"[^>]*href="\/admin\/kwitansi"/)
+  assert.doesNotMatch(html, /admin-bottom-nav[\s\S]*Lainnya/)
+})
+
+test('tabel Resume Saldo dan Transaksi Terbaru menyertakan atribut mobile compact list tanpa mengubah konten desktop', async () => {
+  const html = renderPage({ dashboard: await getAdminDashboard(), error: '' })
+  assert.match(html, /data-label="Awal"/)
+  assert.match(html, /data-label="Masuk"/)
+  assert.match(html, /data-label="Keluar"/)
+  assert.match(html, /data-short-date="15 Okt 2026"/)
+  assert.match(html, /class="admin-recent-amount"/)
+})

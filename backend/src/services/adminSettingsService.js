@@ -674,6 +674,24 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
         )
       }
 
+      const phone2 = validateOptionalText(pick('phone2'), 'Nomor telepon 2', 20)
+      if (phone2 && !isValidPhoneFormat(phone2)) {
+        throw createHttpError(
+          400,
+          'BAD_REQUEST',
+          'Masukkan nomor telepon 2 dengan 8–15 digit; tanda + di awal, spasi, kurung, titik atau tanda hubung diperbolehkan.'
+        )
+      }
+
+      const phoneNote2 = validateOptionalText(pick('phoneNote2'), 'Nama kontak 2', 100)
+      if (phoneNote2 && !phone2) {
+        throw createHttpError(
+          400,
+          'BAD_REQUEST',
+          'Isi Nomor Telepon 2 terlebih dahulu jika Nama Kontak 2 diisi.'
+        )
+      }
+
       return repository.saveWebsiteSettings({
         whatsapp: trimmedWhatsapp,
         email: trimmedEmail,
@@ -681,6 +699,8 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
         mapsUrl: trimmedMapsUrl,
         phone,
         phoneNote: validateOptionalText(pick('phoneNote'), 'Keterangan telepon', 100),
+        phone2,
+        phoneNote2,
         hours: validateOptionalText(pick('hours'), 'Jam operasional', 150),
         mapLabel: validateOptionalText(pick('mapLabel'), 'Label peta', 100),
         publicReportEnabled,

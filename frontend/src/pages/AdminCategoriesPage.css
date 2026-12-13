@@ -19,11 +19,19 @@
   .admin-categories-add { min-height: 44px; }
   .admin-categories-list .admin-table-hint { padding-top: 16px; }
 }
-@media (max-width: 479px) {
-  .admin-categories { gap: 20px; }
-  .admin-categories-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
-  .admin-categories-heading h2 { font-size: 28px; }
+@media (max-width: 767px) {
+  .admin-categories { gap: 14px; }
+  .admin-categories-heading { min-height: auto; align-items: flex-start; flex-direction: column; gap: 10px; }
+  .admin-categories-heading h2 { font-size: 22px; }
+  .admin-categories-heading p { display: none; }
   .admin-categories-add { width: 100%; }
+  .admin-categories-list .admin-categories-table { min-width: 0; width: 100%; }
+  .admin-categories-table thead th, .admin-categories-table tbody td, .admin-categories-table tbody th { height: auto; padding: 10px 8px; }
+  .admin-categories-table tbody td:first-child { width: 38px; font-size: 14px; }
+  .admin-categories-table tbody th { text-align: left; }
+  .admin-categories-table tbody td:last-child { width: 96px; }
+  .admin-categories-table .admin-category-badge { display: inline-block; padding: 5px 10px; font-size: 12.5px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+  .admin-category-actions { justify-content: flex-end; }
 }
 
 .admin-categories-add, .admin-category-actions button { cursor: pointer; }

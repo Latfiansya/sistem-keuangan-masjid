@@ -45,6 +45,16 @@ export const adminNavigation = [
   },
 ]
 
+// 5 rute utama yang tampil langsung di bottom navigation bar khusus mobile (<= 767px).
+// Khusus ikon panah ArrowRightLeft memakai strokeWidth 2.2 agar ketebalan visualnya setara ikon lain.
+export const adminMobileBottomNav = [
+  { label: 'Dashboard', icon: LayoutDashboard, to: '/admin/dashboard', strokeWidth: 1.9 },
+  { label: 'Kelola Dana', icon: ArrowRightLeft, to: '/admin/kelola-dana', strokeWidth: 2.2 },
+  { label: 'Laporan', icon: FileText, to: '/admin/laporan', strokeWidth: 1.9 },
+  { label: 'Infaq', icon: MessageCircleCheck, to: '/admin/konfirmasi-infaq', badgeKey: 'pendingInfaqCount', strokeWidth: 1.9 },
+  { label: 'Kwitansi', icon: Receipt, to: '/admin/kwitansi', strokeWidth: 1.9 },
+]
+
 // Menyembunyikan menu khusus Super Admin ketika login sebagai Admin biasa pada mode API.
 export function getVisibleAdminNavigation(role, source = dataSource) {
   const allowSuperAdminMenu = source === 'mock' ? (!role || role === 'Super Admin') : role === 'Super Admin'

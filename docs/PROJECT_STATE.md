@@ -123,6 +123,12 @@ Base path default: `/api` (`backend/src/app.js`, `routes/healthRoutes.js`, `publ
   - Kolom `t_transaksi.keterangan` bersifat internal khusus admin (aktif di form transaksi, detail, pencarian, dan laporan admin; **tidak pernah** diekspos pada `/api/public/finance/report` maupun `/laporan-keuangan`).
 - **Penyimpanan Gambar di Database**:
   - Foto masjid (`<= 5 MB`), logo (`<= 2 MB`), dan QRIS (`<= 2 MB`) disimpan di kolom biner tabel profil/pengaturan dan disajikan lewat URL berbasis hash SHA-256 (`/api/public/files/:target/:hash`).
+- **Dukungan 2 Nomor Kontak (Kontak 1 Utama + Kontak 2 Opsional)**:
+  - Tersimpan pada `m_pengaturan_website` (`telepon`, `keterangan_telepon`, `telepon_2`, `keterangan_telepon_2`) melalui `GET/PUT /api/admin/website-settings` dan disajikan pada `GET /api/public/content` lewat `contact.phones` (tetap kompatibel dengan `contact.information`).
+  - Halaman publik `/kontak` merender 1–2 nomor di dalam **tetap 1 card "Telepon / WhatsApp"** dengan tautan `tel:` tersanitasi. **Kontak 1 (`telepon`) tetap menjadi satu-satunya nomor tujuan WhatsApp untuk fitur Konfirmasi Infaq.**
+- **Optimasi Mobile Admin (`<= 767px`)**:
+  - *Fixed bottom navigation bar* khusus mobile di `AdminLayout` berisi 5 rute langsung (`Dashboard`, `Kelola Dana`, `Laporan`, `Infaq` + badge `pendingInfaqCount`, dan `Kwitansi`); menu lain diakses melalui tombol hamburger `☰` di topbar.
+  - Hero padat dengan tombol aksi 2 kolom, grid KPI 2×2 berangka `tabular-nums`, filter lanjutan *collapsible* di `/admin/laporan`, seluruh tabel admin (`Transaksi Terbaru`, `Resume Saldo per Kategori`, buku kas `Kas Masuk`/`Kas Keluar`, `Rekap Bulanan`, dan `Kategori Dana`) bertransformasi menjadi *Compact Mobile List* tanpa scroll horizontal di `<= 767px` (sementara desktop `> 767px` tetap `<table>` standar), serta `padding-bottom` konten dan posisi toast aman di atas bottom nav.
 
 ---
 

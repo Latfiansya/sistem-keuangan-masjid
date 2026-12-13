@@ -5,6 +5,36 @@ import DonationSection from '../components/DonationSection.jsx'
 
 const informationIcons = { address: MapPin, phone: Phone, hours: Clock }
 
+// Sanitasi tautan tel: agar hanya menyisakan tanda + di awal (bila ada) dan digit angka.
+function buildTelHref(rawPhone) {
+  const trimmed = String(rawPhone ?? '').trim()
+  if (!trimmed) return null
+  const hasLeadingPlus = trimmed.startsWith('+')
+  const digits = trimmed.replace(/\D/g, '')
+  if (!digits) return null
+  return `tel:${hasLeadingPlus ? '+' : ''}${digits}`
+}
+
+// Memprioritaskan array contact.phones bila tersedia (anti-duplikasi dengan item.value), fallback ke item.value untuk fixture lama.
+function resolveVerifiedPhones(contact, phoneInfoItem) {
+  if (Array.isArray(contact?.phones)) {
+    return contact.phones
+      .filter((entry) => entry?.verified === true && typeof entry?.number === 'string' && entry.number.trim())
+      .slice(0, 2)
+      .map((entry) => ({
+        number: entry.number.trim(),
+        note: typeof entry?.note === 'string' && entry.note.trim() ? entry.note.trim() : null,
+      }))
+  }
+  if (phoneInfoItem?.verified === true && typeof phoneInfoItem.value === 'string' && phoneInfoItem.value.trim()) {
+    return [{
+      number: phoneInfoItem.value.trim(),
+      note: typeof phoneInfoItem.note === 'string' && phoneInfoItem.note.trim() ? phoneInfoItem.note.trim() : null,
+    }]
+  }
+  return []
+}
+
 const GOOGLE_MAPS_HOSTS = new Set([
   'google.com',
   'www.google.com',
@@ -66,7 +96,13 @@ export default function ContactPage() {
   const hasLocation = contact.location?.verified === true && Boolean(contact.location.url)
   const mapEmbedUrl = hasLocation ? resolveContactMapEmbedUrl(contact.location) : null
   const locationLabel = hasLocation && contact.location.label?.trim() ? contact.location.label.trim() : ''
-  const hasVerifiedInfo = Array.isArray(contact.information) && contact.information.some((item) => item?.verified === true && Boolean(item?.value))
+  const phoneInfoItem = Array.isArray(contact.information)
+    ? contact.information.find((item) => item?.id === 'phone')
+    : null
+  const verifiedPhones = resolveVerifiedPhones(contact, phoneInfoItem)
+  const hasVerifiedInfo = (
+    Array.isArray(contact.information) && contact.information.some((item) => item?.verified === true && Boolean(item?.value))
+  ) || verifiedPhones.length > 0
   const takmirDescription = contact.introduction?.trim()
     || (hasVerifiedInfo
       ? 'Silakan hubungi pengurus takmir melalui informasi kontak dan jam layanan berikut.'
@@ -89,11 +125,43 @@ export default function ContactPage() {
           {contact.information?.length ? <div className="contact-information">
             {contact.information.map((item) => {
               const Icon = informationIcons[item.id] ?? MapPin
-              const note = item.verified === true ? item.note : item.id === 'phone' ? 'Jam layanan belum dikonfirmasi.' : null
+              if (item.id === 'phone') {
+                return (
+                  <article className="contact-information-row" key={item.id}>
+                    <span className="contact-information-icon"><Icon aria-hidden="true" /></span>
+                    <div className="contact-information-body">
+                      <h3>{item.label}</h3>
+                      {verifiedPhones.length > 0 ? (
+                        <div className="contact-phone-list">
+                          {verifiedPhones.map((entry, index) => {
+                            const telHref = buildTelHref(entry.number)
+                            return (
+                              <div className="contact-phone-item" key={`${entry.number}-${index}`}>
+                                <p>
+                                  {telHref ? (
+                                    <a className="contact-phone-link" href={telHref}>{entry.number}</a>
+                                  ) : entry.number}
+                                </p>
+                                {entry.note && <small>{entry.note}</small>}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      ) : (
+                        <>
+                          <p>Data belum dikonfirmasi</p>
+                          <small>Jam layanan belum dikonfirmasi.</small>
+                        </>
+                      )}
+                    </div>
+                  </article>
+                )
+              }
+              const note = item.verified === true ? item.note : null
               return (
                 <article className="contact-information-row" key={item.id}>
                   <span className="contact-information-icon"><Icon aria-hidden="true" /></span>
-                  <div><h3>{item.label}</h3><p>{item.verified === true && item.value ? item.value : 'Data belum dikonfirmasi'}</p>{note && <small>{note}</small>}</div>
+                  <div className="contact-information-body"><h3>{item.label}</h3><p>{item.verified === true && item.value ? item.value : 'Data belum dikonfirmasi'}</p>{note && <small>{note}</small>}</div>
                 </article>
               )
             })}

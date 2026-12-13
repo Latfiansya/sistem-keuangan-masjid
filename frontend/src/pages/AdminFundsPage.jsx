@@ -79,7 +79,7 @@ export default function AdminFundsPage() {
   return (
     <div className="admin-funds">
       <section className="admin-funds-hero" aria-labelledby="admin-funds-title">
-        <span className="admin-funds-badge"><ArrowRightLeft size={15} aria-hidden="true" />MANAJEMEN TRANSAKSI</span>
+        <span className="admin-funds-badge"><ArrowRightLeft size={15} strokeWidth={2.2} aria-hidden="true" />MANAJEMEN TRANSAKSI</span>
         <h2 id="admin-funds-title">Kelola Dana Keuangan</h2>
         <p>{dataSource === 'mock' ? <>Catat transaksi dana masjid dalam sesi mock.<br />Tambahan sesi belum mengubah laporan snapshot.</> : <>Catat pemasukan, pengeluaran, dan transfer antar kategori dana masjid.</>}</p>
       </section>
@@ -89,7 +89,7 @@ export default function AdminFundsPage() {
           <div className="admin-funds-buttons">
             <button ref={incomeButton} type="button" onClick={() => openForm('income')}><ArrowDownCircle size={18} aria-hidden="true" />Pemasukan</button>
             <button ref={expenseButton} type="button" onClick={() => openForm('expense')}><ArrowUpCircle size={18} aria-hidden="true" />Pengeluaran</button>
-            <button ref={transferButton} type="button" className="admin-funds-transfer" disabled={dashboard.categories.length < 2} title={dashboard.categories.length < 2 ? 'Transfer membutuhkan minimal dua kategori dana' : 'Pindahkan saldo antar kategori dana'} onClick={(event) => openTransferDialog('add', null, event)}><ArrowRightLeft size={18} aria-hidden="true" />Transfer Dana</button>
+            <button ref={transferButton} type="button" className="admin-funds-transfer" disabled={dashboard.categories.length < 2} title={dashboard.categories.length < 2 ? 'Transfer membutuhkan minimal dua kategori dana' : 'Pindahkan saldo antar kategori dana'} onClick={(event) => openTransferDialog('add', null, event)}><ArrowRightLeft size={18} strokeWidth={2.2} aria-hidden="true" />Transfer Dana</button>
           </div>
           {(message || dataSource === 'mock') && <p role="status">{message || 'Simulasi sesi admin · Belum tersimpan ke server.'}</p>}
         </div>

@@ -8,7 +8,7 @@ import { getAdminFinanceReport } from '../services/adminFinanceReportService.js'
 import { getAdminTransfers } from '../services/adminTransferService.js'
 import { listAdminInfaqConfirmations } from '../services/infaqConfirmationService.js'
 import { addMockAdminTransaction, createApiAdminTransaction, deleteApiAdminTransaction, deleteMockAdminTransaction, editMockAdminTransaction, updateApiAdminTransaction } from '../services/adminTransactionService.js'
-import { adminNavigation, getVisibleAdminNavigation } from '../utils/adminNavigation.js'
+import { adminMobileBottomNav, adminNavigation, getVisibleAdminNavigation } from '../utils/adminNavigation.js'
 import { dataSource } from '../utils/env.js'
 import AdminHeaderActions from './AdminHeaderActions.jsx'
 import './AdminLayout.css'
@@ -243,6 +243,29 @@ export default function AdminLayout() {
           <Outlet context={{ dashboard, error, saveCategory, deleteCategory, addTransaction, editTransaction, deleteTransaction, reloadWorkspace, pendingInfaqCount, setPendingInfaqCount, reportView, setReportView, reportDownload, setReportDownload, donationDraft, setDonationDraft }} />
         </main>
       </div>
+      <nav className="admin-bottom-nav" aria-label="Navigasi cepat admin">
+        {adminMobileBottomNav.map(({ label, icon: Icon, to, badgeKey, strokeWidth = 1.9 }) => {
+          const badgeCount = badgeKey === 'pendingInfaqCount' ? pendingInfaqCount : 0
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              className="admin-bottom-nav-item"
+              onClick={() => setMenuOpen(false)}
+            >
+              <span className="admin-bottom-nav-icon">
+                <Icon size={20} strokeWidth={strokeWidth} aria-hidden="true" />
+                {badgeCount > 0 && (
+                  <span className="admin-bottom-nav-badge" aria-label={`${badgeCount} menunggu verifikasi`}>
+                    {badgeCount > 99 ? '99+' : badgeCount}
+                  </span>
+                )}
+              </span>
+              <span className="admin-bottom-nav-label">{label}</span>
+            </NavLink>
+          )
+        })}
+      </nav>
     </div>
   )
 }

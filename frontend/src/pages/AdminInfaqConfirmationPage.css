@@ -80,6 +80,7 @@
   font-size: 26px;
   font-weight: 800;
   line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
 .admin-infaq-result {
@@ -693,17 +694,71 @@
 
 @media (max-width: 900px) {
   .admin-infaq-stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-infaq-stat:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 
 @media (max-width: 767px) {
+  .admin-infaq {
+    gap: 14px;
+  }
   .admin-infaq-header {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .admin-infaq-header h2 {
+    font-size: 21px;
+  }
+  .admin-infaq-header p {
+    display: none;
+  }
+  .admin-infaq-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .admin-infaq-stat {
+    gap: 10px;
+    padding: 12px;
+    border-radius: 14px;
+  }
+  .admin-infaq-stat-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .admin-infaq-stat-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+  .admin-infaq-stat small {
+    font-size: 11px;
+  }
+  .admin-infaq-stat strong {
+    font-size: 22px;
+  }
+  .admin-infaq-toolbar {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .admin-infaq-tabs {
+    gap: 6px;
+  }
+  .admin-infaq-tabs button {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .admin-infaq-item {
+    gap: 10px;
+    padding: 14px;
   }
   .admin-infaq-item-main {
     flex-direction: column;
+    gap: 8px;
   }
   .admin-infaq-amount-block {
     text-align: left;
@@ -711,6 +766,15 @@
   .admin-infaq-search {
     max-width: none;
     flex-basis: 100%;
+  }
+  .admin-infaq-dialog {
+    width: calc(100vw - 20px);
+    border-radius: 18px;
+  }
+  .admin-infaq-dialog-header,
+  .admin-infaq-dialog-body {
+    padding: 14px;
+    gap: 12px;
   }
   .admin-infaq-dialog-row,
   .admin-infaq-dialog-summary {
@@ -721,6 +785,7 @@
   }
   .admin-infaq-item-actions {
     flex-direction: column;
+    gap: 8px;
   }
   .admin-infaq-item-actions .admin-infaq-btn {
     width: 100%;
@@ -729,8 +794,8 @@
     font-size: 16px;
   }
   .admin-infaq-toast {
-    right: 16px;
-    bottom: max(16px, env(safe-area-inset-bottom));
+    right: 14px;
+    bottom: calc(76px + env(safe-area-inset-bottom));
     padding: 12px 16px;
   }
 }

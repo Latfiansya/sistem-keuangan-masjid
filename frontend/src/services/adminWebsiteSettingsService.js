@@ -19,6 +19,8 @@ export async function getAdminWebsiteSettings({ signal } = {}) {
     mapsUrl: mockPublicContent.contact.location.verified ? mockPublicContent.contact.location.url || '' : '',
     phone: '',
     phoneNote: '',
+    phone2: '',
+    phoneNote2: '',
     hours: '',
     mapLabel: '',
     publicReportEnabled: true,
@@ -36,6 +38,8 @@ export async function saveAdminWebsiteSettings(values, { signal } = {}) {
       mapsUrl: values.mapsUrl || '',
       phone: String(values.phone ?? '').trim(),
       phoneNote: String(values.phoneNote ?? '').trim(),
+      phone2: String(values.phone2 ?? '').trim(),
+      phoneNote2: String(values.phoneNote2 ?? '').trim(),
       hours: String(values.hours ?? '').trim(),
       mapLabel: String(values.mapLabel ?? '').trim(),
       publicReportEnabled: values.publicReportEnabled === true,
@@ -44,12 +48,22 @@ export async function saveAdminWebsiteSettings(values, { signal } = {}) {
   })
 }
 
-export function validateAdminWebsiteSettings({ whatsapp = '', email = '', mapsUrl = '', phone = '', hoursState = null }) {
+export function validateAdminWebsiteSettings({ whatsapp = '', email = '', mapsUrl = '', phone = '', phone2 = '', phoneNote2 = '', hoursState = null }) {
   const errors = {}
   const whatsappValue = String(whatsapp ?? '').trim()
   if (whatsappValue && !isValidPhone(whatsappValue)) errors.whatsapp = 'Masukkan nomor WhatsApp dengan 8–15 digit; gunakan tanda + hanya di awal.'
   const phoneValue = String(phone ?? '').trim()
-  if (phoneValue && !isValidPhone(phoneValue)) errors.phone = 'Masukkan nomor telepon dengan 8–15 digit; tanda + di awal, spasi, kurung, titik atau tanda hubung diperbolehkan.'
+  if (phoneValue && (phoneValue.length > 20 || !isValidPhone(phoneValue))) errors.phone = 'Masukkan nomor telepon dengan 8–15 digit; tanda + di awal, spasi, kurung, titik atau tanda hubung diperbolehkan.'
+  const phone2Value = String(phone2 ?? '').trim()
+  const phoneNote2Value = String(phoneNote2 ?? '').trim()
+  if (phone2Value && (phone2Value.length > 20 || !isValidPhone(phone2Value))) {
+    errors.phone2 = 'Masukkan nomor telepon 2 dengan 8–15 digit; tanda + di awal, spasi, kurung, titik atau tanda hubung diperbolehkan.'
+  } else if (phoneNote2Value && !phone2Value) {
+    errors.phone2 = 'Isi Nomor Telepon 2 terlebih dahulu jika Nama Kontak 2 diisi.'
+  }
+  if (phoneNote2Value.length > 100) {
+    errors.phoneNote2 = 'Nama kontak 2 tidak boleh melebihi 100 karakter.'
+  }
   const emailValue = String(email ?? '').trim()
   if (emailValue && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue) || Array.from(emailValue).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127))) errors.email = 'Masukkan alamat email yang valid.'
   if (hoursState) {
