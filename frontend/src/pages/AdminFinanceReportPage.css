@@ -196,12 +196,22 @@
   .admin-report-download button { width: 100%; scroll-margin-bottom: 100px; }
   .admin-report-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-block: 2px; }
   .admin-report-tabs button { flex-direction: column; gap: 4px; min-height: 52px; padding: 8px 6px; border-radius: 12px; font-size: 11.5px; line-height: 1.2; text-align: center; }
-  .admin-report-ledger-heading { align-items: flex-start; flex-wrap: wrap; margin-bottom: 12px; }
-  .admin-report-ledger-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
-  .admin-report-ledger-total, .admin-report-ledger-count { padding: 12px 14px; border-radius: 14px; }
+  .admin-report-ledger-heading { align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 10px; }
+  .admin-report-ledger-heading p { font-size: 12px; }
+  .admin-report-monthly-controls { flex-wrap: nowrap; align-items: center; gap: 6px; width: 100%; }
+  .admin-report-monthly-controls .admin-report-sort-toggle { flex: 0 0 auto; width: auto; min-height: 34px; padding: 6px 10px; font-size: 12px; }
+  .admin-report-monthly-controls > span { min-height: 34px; padding: 6px 10px; border-radius: 10px; font-size: 12px; }
+  .admin-report-ledger-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .admin-report-ledger-total, .admin-report-ledger-count { padding: 10px 12px; border-radius: 14px; }
   .admin-report-ledger-tools article > strong { font-size: clamp(14.5px, 3.9vw, 19px); white-space: nowrap; }
-  .admin-report-ledger-controls { padding: 12px; border-radius: 14px; }
-  .admin-report-category-filter, .admin-report-search, .admin-report-sort-toggle { flex: 1 1 100%; width: 100%; }
+  .admin-report-ledger-controls { padding: 10px; gap: 0; border-radius: 14px; }
+  .admin-report-ledger-controls-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  .admin-report-category-filter { grid-column: 1; grid-row: 1; width: 100%; flex: none; }
+  .admin-report-category-filter .custom-control-trigger { min-height: 36px; padding-block: 6px; font-size: 12.5px; }
+  .admin-report-ledger-controls-row .admin-report-sort-toggle { grid-column: 2; grid-row: 1; width: auto; flex: none; min-height: 36px; padding: 6px 11px; border-radius: 10px; font-size: 12.5px; }
+  .admin-report-search { grid-column: 1 / -1; grid-row: 2; width: 100%; flex: none; min-height: 36px; border-radius: 10px; }
+  .admin-report-search input { min-height: 34px; font-size: 13.5px; }
+  .admin-report-search-tip, .admin-report-ledger-hint { display: none; }
   .admin-report-toast { right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); padding: 12px 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .admin-report-spinner { animation: none; } }
@@ -228,9 +238,6 @@
 .admin-report-month-total { color: #61748e; background: #f1f5f9; }
 @media (max-width: 479px) { .admin-report-ledger-heading { align-items: flex-start; flex-wrap: wrap; } }
 .admin-report-ledger-row-actions { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
-.admin-report-duplicate-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 4px 10px; border: 1px solid #d5dfec; border-radius: 9px; color: #34465f; background: #f8fafd; font: inherit; font-size: 12px; font-weight: 650; line-height: 1.2; cursor: pointer; transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease; }
-.admin-report-duplicate-btn:hover { border-color: var(--category-color, #087815); color: var(--category-color, #087815); background: var(--category-soft, #ecfdf5); }
-.admin-report-duplicate-btn:focus-visible { outline: 3px solid #d58b00; outline-offset: 2px; }
 .admin-report-detail-link { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; color: var(--category-color, #087815); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .admin-report-detail-link:hover { text-decoration: underline; }
 .admin-report-detail-link:focus-visible, .admin-report-pagination button:focus-visible { outline: 3px solid #d58b00; outline-offset: 3px; }
@@ -261,13 +268,14 @@
 .admin-report-transfer-note { margin: 0; padding: 12px 20px 16px; color: #61768e; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 
 @media (max-width: 767px) {
+  .admin-report-ledger-hint { display: none; }
   /* Compact Mobile List untuk Resume Saldo, Buku Kas (Kas Masuk/Keluar), dan Rekap Bulanan (0 scroll horizontal) */
   .admin-report .admin-balance-table th, .admin-report .admin-balance-table td { padding: 0; }
   .admin-report .admin-balance-table td[data-label] { padding: 6px 7px; }
   .admin-report .admin-report-ledger-table { min-width: 0; width: 100%; display: block; }
   .admin-report .admin-report-ledger-table thead { display: none; }
   .admin-report .admin-report-ledger-table tbody { display: grid; }
-  .admin-report .admin-report-ledger-table tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 5px 8px; padding: 12px 14px; border-top: 1px solid #edf2f7; }
+  .admin-report .admin-report-ledger-table tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 5px 8px; padding: 10px 12px; border-top: 1px solid #edf2f7; }
   .admin-report .admin-report-ledger-table tbody td { padding: 0; border: 0; min-width: 0; text-align: left; }
   .admin-report .admin-report-ledger-table tbody td:nth-child(3) { grid-column: 1 / 3; grid-row: 1; min-width: 0; color: #253247; font-size: 13.5px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
   .admin-report .admin-report-ledger-table tbody td:nth-child(4) { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; padding: 0; text-align: right; font-size: 13.5px; font-weight: 800; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -275,13 +283,13 @@
   .admin-report .admin-report-ledger-table tbody td:nth-child(1) { grid-column: 1; grid-row: 2; color: #6b7c93; font-size: 11.5px; font-weight: 500; white-space: nowrap; }
   .admin-report .admin-report-ledger-table tbody td:nth-child(1) time[data-short-date] { font-size: 0; }
   .admin-report .admin-report-ledger-table tbody td:nth-child(1) time[data-short-date]::before { content: attr(data-short-date); font-size: 11.5px; }
-  .admin-report .admin-report-ledger-table tbody td:nth-child(2) { grid-column: 2 / 4; grid-row: 2; min-width: 0; max-width: none; }
-  .admin-report .admin-report-ledger-table tbody td:nth-child(5) { grid-column: 1 / 4; grid-row: 3; justify-self: end; padding-top: 2px; }
+  .admin-report .admin-report-ledger-table tbody td:nth-child(2) { grid-column: 2; grid-row: 2; min-width: 0; max-width: none; }
+  .admin-report .admin-report-ledger-table tbody td:nth-child(2) .admin-report-category-label { max-width: 100%; padding: 1px 7px; font-size: 11px; line-height: 1.35; }
+  .admin-report .admin-report-ledger-table tbody td:nth-child(5) { grid-column: 3; grid-row: 2; justify-self: end; align-self: center; padding-top: 0; }
   .admin-report .admin-report-ledger-table tbody td.admin-report-empty { grid-column: 1 / -1; padding: 20px 12px; text-align: center; }
   .admin-report .admin-report-ledger-table tbody td.admin-report-empty::before { content: none; }
-  .admin-report .admin-report-ledger-row-actions { gap: 8px; }
-  .admin-report .admin-report-duplicate-btn { min-height: 34px; padding: 5px 10px; font-size: 12px; }
-  .admin-report .admin-report-detail-link { display: inline-flex; align-items: center; min-height: 34px; padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--category-color, #087815) 35%, #fff); border-radius: 9px; background: var(--category-soft, #ecfdf5); font-size: 12px; }
+  .admin-report .admin-report-ledger-row-actions { gap: 6px; }
+  .admin-report .admin-report-detail-link { display: inline-flex; align-items: center; gap: 2px; min-height: 28px; padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--category-color, #087815) 32%, #fff); border-radius: 8px; background: var(--category-soft, #ecfdf5); font-size: 11.5px; }
   .admin-report .admin-detail-prefix { display: none; }
   .admin-report .admin-report-ledger-table tfoot { display: block; border-top: 1.5px solid #dce6f0; }
   .admin-report .admin-report-ledger-table tfoot tr { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; }

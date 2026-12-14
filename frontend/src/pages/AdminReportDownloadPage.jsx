@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useOutletContext } from 'react-router'
-import { ArrowDownToLine, ArrowLeft, ArrowRight, CalendarDays, ChevronRight, CircleAlert, Download, FileText, Image, LoaderCircle } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeft, ArrowRight, CalendarDays, CircleAlert, Download, FileText, Image, LoaderCircle } from 'lucide-react'
 import CustomDatePicker from '../components/CustomDatePicker.jsx'
 import CustomSelect from '../components/CustomSelect.jsx'
 import { adminDownloadMonthNames, adminReportTypes, ADMIN_REPORT_PAGE, buildAdminDownloadDocument, createAdminReportDownload, getAdminDownloadDefaults, getAdminDownloadMonthRange, paginateAdminDownload, validateAdminDownloadSettings } from '../services/adminReportDownloadService.js'
@@ -129,7 +129,6 @@ function DownloadContent({ report, settings, onChange, preview: isPreview }) {
   const backUrl = isPreview ? '/admin/laporan/unduh' : '/admin/laporan'
   if (isPreview && !documentData) return <div className="admin-download-flow"><Link to={backUrl} className="admin-download-back">Kembali ke Pengaturan Unduhan</Link><p className="admin-download-error" role="alert">{documentResult.error}</p></div>
   return <div className="admin-download-flow">
-    <nav className="admin-download-breadcrumb" aria-label="Breadcrumb"><Link to="/admin/laporan">Laporan</Link><ChevronRight size={14} aria-hidden="true" />{isPreview ? <><Link to="/admin/laporan/unduh">Pengaturan Unduhan</Link><ChevronRight size={14} aria-hidden="true" /><span aria-current="page">Pratinjau</span></> : <span aria-current="page">Pengaturan Unduhan</span>}</nav>
     <Link to={backUrl} className="admin-download-back"><ArrowLeft size={16} aria-hidden="true" />Kembali ke {isPreview ? 'Pengaturan Unduhan' : 'Laporan'}</Link>
     <header className="admin-download-heading"><div><h2>{isPreview ? 'Pratinjau & Unduh Laporan' : 'Pengaturan Unduhan'}</h2><p>{isPreview ? 'Periksa seluruh halaman dokumen sebelum mengunduh.' : 'Pilih periode, jenis laporan dan format unduhan.'}</p></div>{isPreview && <div className="admin-download-heading-actions"><Link to="/admin/laporan/unduh" data-back-settings>Ubah Pengaturan</Link><button type="button" className="admin-download-primary" onClick={exportFile} disabled={busy || preparing || !pages.length}>{busy ? <LoaderCircle size={17} className="admin-report-spinner" aria-hidden="true" /> : <Download size={17} aria-hidden="true" />}{busy ? 'Mengekspor…' : `Unduh ${format.toUpperCase()}${format === 'png' && pages.length > 1 ? ' (ZIP)' : ''}`}</button></div>}</header>
     {!isPreview ? <>

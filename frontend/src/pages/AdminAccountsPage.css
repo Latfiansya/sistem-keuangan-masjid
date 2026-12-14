@@ -35,14 +35,27 @@
   .admin-accounts-add, .admin-accounts-search button, .admin-accounts-search input, .admin-accounts-actions button { min-height: 44px; }
   .admin-accounts-search input { font-size: 16px; }
 }
-@media (max-width: 639px) {
-  .admin-accounts-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; }
-  .admin-accounts-actions { grid-column: 1 / -1; }
-}
-@media (max-width: 479px) {
-  .admin-accounts-heading { flex-direction: column; align-items: flex-start; gap: 18px; }
-  .admin-accounts-heading h2 { font-size: 28px; }
-  .admin-accounts-add { width: 100%; }
-  .admin-accounts-search { display: grid; grid-template-columns: 34px minmax(0, 1fr); }
-  .admin-accounts-search button { grid-column: 1 / -1; }
+@media (max-width: 767px) {
+  .admin-accounts { gap: 10px; }
+  .admin-accounts-intro { gap: 6px; margin-bottom: 2px; }
+  .admin-accounts-restriction span { font-size: 11px; }
+  .admin-accounts-heading { min-height: auto; flex-direction: row; align-items: center; gap: 10px; }
+  .admin-accounts-heading h2 { font-size: 20px; }
+  .admin-accounts-heading p { display: none; }
+  .admin-accounts-add { width: auto; min-height: 36px; padding: 7px 11px; border-radius: 10px; font-size: 12.5px; gap: 5px; }
+  .admin-accounts-add svg { width: 14px; height: 14px; }
+  .admin-accounts-search { gap: 8px; padding: 10px 12px; border-radius: 14px; }
+  .admin-accounts-search-icon { width: 32px; height: 34px; border-radius: 9px; }
+  .admin-accounts-search input { min-height: 34px; padding: 4px 0; font-size: 13.5px; }
+  .admin-accounts-search button { min-height: 34px; padding: 6px 12px; border-radius: 9px; font-size: 12.5px; flex-shrink: 0; }
+  .admin-accounts-list { gap: 8px; }
+  .admin-accounts-card { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: start; gap: 8px 10px; min-height: 0; padding: 12px; border-radius: 14px; }
+  .admin-accounts-avatar { width: 36px; height: 36px; font-size: 12.5px; }
+  .admin-accounts-copy h3 { font-size: 14px; line-height: 1.35; }
+  .admin-accounts-status { padding: 1px 8px; font-size: 10.5px; }
+  .admin-accounts-email { font-size: 12.5px; }
+  .admin-accounts-meta { font-size: 11.5px; }
+  .admin-accounts-actions { grid-column: 1 / -1; justify-content: flex-end; gap: 6px; padding-top: 2px; }
+  .admin-accounts-actions button { min-height: 34px; padding: 5px 10px; border-radius: 9px; font-size: 12px; gap: 5px; }
+  .admin-accounts-actions button svg { width: 14px; height: 14px; }
 }

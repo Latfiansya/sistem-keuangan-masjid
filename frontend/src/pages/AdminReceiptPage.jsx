@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Ban, CheckCircle2, CircleAlert, Download, Eye, LoaderCircle, Pencil, Receipt, TriangleAlert, X } from 'lucide-react'
+import { Ban, CheckCircle2, CircleAlert, Download, Eye, LoaderCircle, Pencil, Receipt, Search, TriangleAlert, X } from 'lucide-react'
 import AdminReceiptForm from '../components/AdminReceiptForm.jsx'
 import ReceiptDocument from '../components/ReceiptDocument.jsx'
 import { resolveUploadedImage } from '../services/adminFileService.js'
@@ -9,17 +9,74 @@ import { createReceiptPng, DEFAULT_RECEIPT_LOGO_SRC } from '../services/adminRec
 import { cancelAdminReceipt, createAdminReceipt, getAdminReceipts, updateAdminReceipt } from '../services/adminReceiptService.js'
 import { downloadReportFile } from '../services/reportExportService.js'
 import { dataSource } from '../utils/env.js'
+import { buildReceiptSearchIndex, filterReceipts } from '../utils/receiptSearch.js'
 import { formatRupiah } from '../utils/reportFormatters.js'
 import '../components/AdminModalDialog.css'
 import './AdminReceiptPage.css'
 
 // Riwayat kwitansi tersimpan (mode API), termasuk yang dibatalkan; memilih baris menampilkan kwitansi di pratinjau.
 function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCancel }) {
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+
+  useEffect(() => {
+    if (!searchInput) return undefined
+    const timer = setTimeout(() => setDebouncedQuery(searchInput), 150)
+    return () => clearTimeout(timer)
+  }, [searchInput])
+
+  const indexedReceipts = useMemo(
+    () => buildReceiptSearchIndex(receipts || []),
+    [receipts]
+  )
+  const visibleReceipts = useMemo(
+    () => filterReceipts(indexedReceipts, debouncedQuery),
+    [indexedReceipts, debouncedQuery]
+  )
+  const isSearching = Boolean(debouncedQuery.trim())
+
   return (
     <section className="admin-panel admin-receipt-history" aria-labelledby="admin-receipt-history-title">
       <div className="admin-receipt-history-heading">
-        <h2 id="admin-receipt-history-title">Riwayat Kwitansi</h2>
-        <p>Daftar kwitansi pemasukan dan pengeluaran yang telah diterbitkan. Klik ikon mata untuk menampilkan pada pratinjau atau mengunduh PNG.</p>
+        <div>
+          <h2 id="admin-receipt-history-title">Riwayat Kwitansi</h2>
+          <p>Daftar kwitansi pemasukan dan pengeluaran yang telah diterbitkan. Klik ikon mata untuk menampilkan pada pratinjau atau mengunduh PNG.</p>
+        </div>
+        {receipts && receipts.length > 0 && (
+          <div className="admin-receipt-history-search-wrap">
+            <label className="admin-receipt-history-search">
+              <Search size={15} aria-hidden="true" />
+              <span className="sr-only">Cari riwayat kwitansi</span>
+              <input
+                type="search"
+                maxLength={120}
+                autoComplete="off"
+                placeholder="Cari no, nama, keperluan, tanggal, nominal…"
+                value={searchInput}
+                onChange={(event) => {
+                  const next = event.target.value
+                  setSearchInput(next)
+                  if (!next) setDebouncedQuery('')
+                }}
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  className="admin-receipt-history-search-clear"
+                  aria-label="Bersihkan pencarian kwitansi"
+                  onClick={() => { setSearchInput(''); setDebouncedQuery('') }}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
+            </label>
+            {isSearching && (
+              <span className="admin-receipt-history-count" role="status">
+                {visibleReceipts.length} dari {receipts.length} kwitansi
+              </span>
+            )}
+          </div>
+        )}
       </div>
       {error ? (
         <p className="admin-receipt-history-state" role="alert">{error}</p>
@@ -27,9 +84,13 @@ function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCance
         <p className="admin-receipt-history-state" role="status">Memuat riwayat kwitansi…</p>
       ) : !receipts.length ? (
         <p className="admin-receipt-history-state">Belum ada kwitansi yang diterbitkan.</p>
+      ) : !visibleReceipts.length ? (
+        <p className="admin-receipt-history-state" role="status">
+          Tidak ada kwitansi yang cocok dengan pencarian &ldquo;{debouncedQuery.trim()}&rdquo;. Coba kata kunci lain seperti nomor, nama, keperluan, bulan, atau nominal.
+        </p>
       ) : (
         <ul className="admin-receipt-history-list">
-          {receipts.map((item) => {
+          {visibleReceipts.map((item) => {
             const isSelected = item.id === selectedId
             const isCancelled = item.status === 'Dibatalkan'
             const isExpense = item.type === 'pengeluaran'

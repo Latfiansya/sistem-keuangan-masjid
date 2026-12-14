@@ -29,14 +29,30 @@
 .admin-crud-warning p { margin: 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .admin-crud-dialog footer .admin-crud-delete-confirm { color: #e61d36; border-color: #ffc6cf; background: #fff3f5; }
 .admin-crud-dialog button:disabled { opacity: .6; cursor: not-allowed; }
+.admin-crud-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.admin-crud-row > .admin-crud-field { min-width: 0; }
+.admin-crud-notes-toggle { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 4px 2px; border: 0; border-radius: 6px; color: #4b617b; background: transparent; font: inherit; font-size: 12.5px; font-weight: 650; line-height: 1.35; cursor: pointer; }
+.admin-crud-notes-toggle:hover:not(:disabled) { color: #007500; text-decoration: underline; }
 .admin-crud-password-wrap { position: relative; display: flex; align-items: center; }
 .admin-crud-password-wrap input { padding-right: 44px; }
 .admin-crud-password-toggle { position: absolute; right: 4px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; color: #61748e; background: transparent; cursor: pointer; }
 @media (max-width: 767px) {
-  .admin-crud-dialog { width: calc(100% - 20px); padding: 14px; border-radius: 18px; }
-  .admin-crud-dialog > header { margin-bottom: 12px; }
-  .admin-crud-dialog h2 { font-size: 19px; }
-  .admin-crud-dialog form { gap: 12px; padding: 14px; border-radius: 16px; }
-  .admin-crud-field input, .admin-crud-field select, .admin-crud-field textarea { font-size: 16px; }
-  .admin-crud-dialog footer button { min-height: 44px; }
+  .admin-crud-dialog { width: calc(100% - 16px); max-height: calc(100dvh - 16px); padding: 12px; border-radius: 18px; }
+  .admin-crud-dialog > header { gap: 8px; margin-bottom: 10px; }
+  .admin-crud-dialog h2 { font-size: 18px; line-height: 1.25; }
+  .admin-crud-dialog > header button { width: 34px; height: 34px; }
+  .admin-crud-dialog form { gap: 10px; padding: 12px; border-radius: 15px; }
+  .admin-crud-field { gap: 4px; }
+  .admin-crud-field label { font-size: 12.5px; }
+  .admin-crud-field input:not([type="radio"]):not([type="checkbox"]),
+  .admin-crud-field textarea { min-height: 38px; padding: 8px 11px; border-radius: 11px; font-size: 15px; }
+  .admin-crud-checkbox { gap: 8px; font-size: 13px; }
+  .admin-crud-row { gap: 8px; }
+  .admin-crud-warning { gap: 10px; padding: 12px; border-radius: 12px; }
+  .admin-crud-warning p { font-size: 12.5px; line-height: 1.5; }
+  .admin-crud-dialog footer { flex-wrap: nowrap; gap: 8px; margin-top: 2px; }
+  .admin-crud-dialog footer button { flex: 1 1 0; min-height: 38px; padding: 8px 12px; border-radius: 11px; font-size: 13px; white-space: nowrap; }
+  .admin-crud-dialog footer button svg { display: none; }
+  .admin-crud-dialog--delete { padding: 14px; border-radius: 16px; }
+  .admin-crud-dialog--delete form { padding: 0; }
 }

@@ -178,6 +178,15 @@ test('mode API menghasilkan nama file dan lembar cetak bersih tanpa kata mock/si
     const reportHtml = renderOutlet(ApiFinanceReportPage)
     assert.match(reportHtml, /Detail Laporan/)
     assert.doesNotMatch(reportHtml, /mock|simulasi|bukan data resmi|bukan riwayat resmi|PostgreSQL|APPEND-ONLY/i)
+
+    const { default: ApiDownloadPage } = await api.ssrLoadModule('/src/pages/AdminReportDownloadPage.jsx')
+    const downloadHtml = renderToStaticMarkup(h(
+      MemoryRouter,
+      { initialEntries: ['/admin/laporan/unduh'] },
+      h(Routes, null, h(Route, { element: h(Outlet, { context: { dashboard: apiDashboard, error: '', reportDownload: null, setReportDownload() {} } }) }, h(Route, { path: '*', element: h(ApiDownloadPage) })))
+    ))
+    assert.match(downloadHtml, /Kembali ke Laporan/)
+    assert.doesNotMatch(downloadHtml, /aria-label="Breadcrumb"|admin-download-breadcrumb/)
   } finally {
     await api.close()
   }

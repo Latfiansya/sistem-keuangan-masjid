@@ -107,9 +107,10 @@ Base path default: `/api` (`backend/src/app.js`, `routes/healthRoutes.js`, `publ
 
 ## 4. Ringkasan Fitur Inti Aktif
 
-- **Kwitansi Mandiri Pemasukan/Pengeluaran + PNG <100 KB**:
+- **Kwitansi Mandiri Pemasukan/Pengeluaran + Pencarian Cepat + PNG <100 KB**:
   - `t_kwitansi.jenis` mendukung `pemasukan` dan `pengeluaran`; `transaksi_id` nullable (kwitansi mandiri tidak menulis ke `t_transaksi`).
   - Status batal ditentukan murni dari `dibatalkan_at IS NOT NULL`; penomoran serial diamankan dengan `GET_LOCK('t_kwitansi.no_kwitansi')`.
+  - Section `Riwayat Kwitansi` mendukung pencarian cepat sisi klien (debounce `150ms`) via `frontend/src/utils/receiptSearch.js` mencakup nomor, pemberi/penerima, keperluan, jenis, kategori, metode, tanggal multi-format, dan nominal.
   - Ekspor PNG (`adminReceiptExportService.js` + `pngCompressor.js`) memakai `html-to-image`, sudut melengkung transparan (`radius: 20`), dan kuantisasi RGB adaptif agar ukuran file `< 100 KB`.
 - **Alur Konfirmasi Infaq Publik ↔ WhatsApp ↔ Verifikasi Atomik Admin**:
   - Jamaah mengisi form di `/konfirmasi-infaq` (bisa anonim `Hamba Allah`) → backend menyimpan status `menunggu` dengan kode referensi unik (`GET_LOCK('t_konfirmasi_infaq.kode_referensi')`) → membentuk tautan WhatsApp ke `m_pengaturan_website.telepon`.
@@ -126,9 +127,10 @@ Base path default: `/api` (`backend/src/app.js`, `routes/healthRoutes.js`, `publ
 - **Dukungan 2 Nomor Kontak (Kontak 1 Utama + Kontak 2 Opsional)**:
   - Tersimpan pada `m_pengaturan_website` (`telepon`, `keterangan_telepon`, `telepon_2`, `keterangan_telepon_2`) melalui `GET/PUT /api/admin/website-settings` dan disajikan pada `GET /api/public/content` lewat `contact.phones` (tetap kompatibel dengan `contact.information`).
   - Halaman publik `/kontak` merender 1–2 nomor di dalam **tetap 1 card "Telepon / WhatsApp"** dengan tautan `tel:` tersanitasi. **Kontak 1 (`telepon`) tetap menjadi satu-satunya nomor tujuan WhatsApp untuk fitur Konfirmasi Infaq.**
-- **Optimasi Mobile Admin (`<= 767px`)**:
+- **Optimasi Mobile Admin (`<= 767px`) & Polishing UI Global**:
   - *Fixed bottom navigation bar* khusus mobile di `AdminLayout` berisi 5 rute langsung (`Dashboard`, `Kelola Dana`, `Laporan`, `Infaq` + badge `pendingInfaqCount`, dan `Kwitansi`); menu lain diakses melalui tombol hamburger `☰` di topbar.
-  - Hero padat dengan tombol aksi 2 kolom, grid KPI 2×2 berangka `tabular-nums`, filter lanjutan *collapsible* di `/admin/laporan`, seluruh tabel admin (`Transaksi Terbaru`, `Resume Saldo per Kategori`, buku kas `Kas Masuk`/`Kas Keluar`, `Rekap Bulanan`, dan `Kategori Dana`) bertransformasi menjadi *Compact Mobile List* tanpa scroll horizontal di `<= 767px` (sementara desktop `> 767px` tetap `<table>` standar), serta `padding-bottom` konten dan posisi toast aman di atas bottom nav.
+  - Seluruh breadcrumb statis non-fungsional dihapus di seluruh halaman admin (tombol kembali fungsional tetap dipertahankan); aksi `Duplikat` transaksi dipusatkan di halaman Detail Transaksi (`/admin/laporan/transaksi/:id`); modal Transfer Dana memakai radio button kategori ringkas (`Dari Kategori` & `Ke Kategori`) dengan proteksi kategori ganda; hero `Kelola Dana` (tanpa badge `MANAJEMEN TRANSAKSI`) dan `Riwayat Aktivitas` seragam memakai overlay foto masjid.
+  - Pemadatan menyeluruh di `<= 767px` (desktop `> 767px` utuh): skala tombol aksi konten kompak (`34–38px`, ikon `32×32px`), 12 modal `<dialog>` admin padat seragam (field pendek 2 kolom & catatan opsional *collapsible*), filter *collapsible* pada `/admin/laporan` (termasuk 2 baris filter buku kas & 1 baris kontrol Rekap Bulanan) dan `/admin/activity-log` (grid 2×2), kartu `Konfirmasi Infaq` dengan statistik 3 kolom 1 baris, filter status 2×2, tombol 2 kolom 1 baris (`Menunggu`/`Belum Terverifikasi`), serta popover `[⋯]` (`useFloatingPopover`) untuk aksi sekunder kartu `Terverifikasi`, tab 4 bagian pada `/admin/konten-profil`, baris bersih `Kategori Dana`, serta seluruh 7 halaman Konten Website & Pengaturan berfooter 1 baris ringkas tanpa overflow horizontal.
 
 ---
 

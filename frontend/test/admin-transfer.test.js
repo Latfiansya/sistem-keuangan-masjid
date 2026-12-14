@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 const createTestServer = (mode) => createServer({
   root: fileURLToPath(new URL('../', import.meta.url)),
@@ -80,4 +82,21 @@ test('mode API memanggil /api/admin/transfers dengan payload sesuai kontrak', as
     globalThis.fetch = async () => new Response(JSON.stringify({ success: true, data: {} }), { status: 200 })
     await assert.rejects(apiService.getAdminTransfers(), /tidak sesuai kontrak/)
   } finally { globalThis.fetch = originalFetch; await api.close() }
+})
+
+test('dialog Transfer Dana memakai radio button kategori, toggle keterangan opsional, tanpa select native dan boilerplate DB', async () => {
+  const { AdminTransferDialog } = await server.ssrLoadModule('/src/components/AdminTransfer.jsx')
+  const html = renderToStaticMarkup(h(AdminTransferDialog, {
+    mode: 'add',
+    transfer: null,
+    categories,
+    onDone: () => {},
+    onClose: () => {},
+    returnFocusRef: { current: null },
+  }))
+  assert.equal((html.match(/role="radiogroup"/g) || []).length, 2)
+  assert.match(html, /name="fromCategoryId"[^>]*value="mosque"/)
+  assert.match(html, /name="toCategoryId"[^>]*value="friday"/)
+  assert.match(html, /Tambah keterangan \(opsional\)/)
+  assert.doesNotMatch(html, /<select\b|type="date"|Transfer langsung tersimpan ke database|id="admin-transfer-note"/)
 })

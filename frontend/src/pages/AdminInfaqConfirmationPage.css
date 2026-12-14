@@ -692,6 +692,54 @@
   padding-top: 4px;
 }
 
+.admin-infaq-overflow-trigger {
+  display: none;
+}
+
+.admin-infaq-mobile-space {
+  display: none;
+}
+
+.admin-infaq-overflow-menu {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+}
+
+.admin-infaq-overflow-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  color: #334155;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.admin-infaq-overflow-item:hover:not(:disabled) {
+  color: #007500;
+  background: #eff9f2;
+}
+
+.admin-infaq-overflow-item:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-infaq-overflow-item svg {
+  flex-shrink: 0;
+}
+
 @media (max-width: 900px) {
   .admin-infaq-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -703,7 +751,7 @@
 
 @media (max-width: 767px) {
   .admin-infaq {
-    gap: 14px;
+    gap: 12px;
   }
   .admin-infaq-header {
     flex-direction: row;
@@ -711,87 +759,301 @@
     gap: 10px;
   }
   .admin-infaq-header h2 {
-    font-size: 21px;
+    font-size: 20px;
   }
   .admin-infaq-header p {
     display: none;
   }
-  .admin-infaq-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .admin-infaq-stat {
-    gap: 10px;
-    padding: 12px;
-    border-radius: 14px;
-  }
-  .admin-infaq-stat-icon {
-    width: 34px;
-    height: 34px;
+  .admin-infaq-header .admin-infaq-btn {
+    min-height: 34px;
+    padding: 6px 10px;
     border-radius: 10px;
+    font-size: 12px;
+    gap: 5px;
   }
-  .admin-infaq-stat-icon svg {
-    width: 17px;
-    height: 17px;
-  }
-  .admin-infaq-stat small {
-    font-size: 11px;
-  }
-  .admin-infaq-stat strong {
-    font-size: 22px;
-  }
-  .admin-infaq-toolbar {
-    gap: 10px;
-    padding: 12px 14px;
-  }
-  .admin-infaq-tabs {
+  .admin-infaq-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
   }
-  .admin-infaq-tabs button {
-    min-height: 36px;
+  .admin-infaq-stat:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+  .admin-infaq-stat {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px;
+    border-radius: 13px;
+  }
+  .admin-infaq-stat-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+  .admin-infaq-stat-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+  .admin-infaq-stat > div {
+    min-width: 0;
+    width: 100%;
+  }
+  .admin-infaq-stat small {
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  .admin-infaq-stat strong {
+    margin-top: 2px;
+    font-size: 19px;
+  }
+  .admin-infaq-result {
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+  .admin-infaq-result-head strong {
+    font-size: 13.5px;
+  }
+  .admin-infaq-result-head p {
+    font-size: 12px;
+  }
+  .admin-infaq-result-actions {
+    gap: 6px;
+  }
+  .admin-infaq-result-actions .admin-infaq-btn {
+    min-height: 34px;
     padding: 6px 10px;
     font-size: 12px;
   }
-  .admin-infaq-item {
-    gap: 10px;
-    padding: 14px;
+  .admin-infaq-panel {
+    border-radius: 16px;
   }
-  .admin-infaq-item-main {
-    flex-direction: column;
+  .admin-infaq-toolbar {
     gap: 8px;
+    padding: 10px 12px;
   }
-  .admin-infaq-amount-block {
-    text-align: left;
+  .admin-infaq-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .admin-infaq-tabs button {
+    justify-content: space-between;
+    min-width: 0;
+    min-height: 36px;
+    padding: 6px 9px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .admin-infaq-tabs button span {
+    min-width: 20px;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 10.5px;
+    flex-shrink: 0;
   }
   .admin-infaq-search {
     max-width: none;
     flex-basis: 100%;
+    min-height: 36px;
+    border-radius: 10px;
   }
-  .admin-infaq-dialog {
-    width: calc(100vw - 20px);
-    border-radius: 18px;
+  .admin-infaq-search input {
+    font-size: 13.5px;
   }
-  .admin-infaq-dialog-header,
-  .admin-infaq-dialog-body {
-    padding: 14px;
-    gap: 12px;
+  .admin-infaq-item {
+    gap: 8px;
+    padding: 12px;
   }
-  .admin-infaq-dialog-row,
-  .admin-infaq-dialog-summary {
-    grid-template-columns: 1fr;
+  .admin-infaq-item-top {
+    gap: 4px 8px;
+  }
+  .admin-infaq-item-identity {
+    gap: 5px;
+  }
+  .admin-infaq-code {
+    padding: 2px 7px;
+    font-size: 11.5px;
+  }
+  .admin-infaq-status,
+  .admin-infaq-method {
+    padding: 2px 7px;
+    font-size: 10.5px;
+  }
+  .admin-infaq-time {
+    font-size: 11px;
+  }
+  .admin-infaq-item-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px 10px;
+  }
+  .admin-infaq-donor h3 {
+    font-size: 14.5px;
+    gap: 6px;
+  }
+  .admin-infaq-donor p {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .admin-infaq-amount-block {
+    text-align: right;
+  }
+  .admin-infaq-amount-block small {
+    font-size: 10px;
+  }
+  .admin-infaq-amount-block strong {
+    font-size: 15.5px;
+    font-variant-numeric: tabular-nums;
   }
   .admin-infaq-btn {
-    min-height: 44px;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .admin-infaq-desktop-ext,
+  .admin-infaq-desktop-secondary,
+  .admin-infaq-btn--redundant-unverified {
+    display: none;
+  }
+  .admin-infaq-mobile-space {
+    display: inline;
   }
   .admin-infaq-item-actions {
-    flex-direction: column;
+    padding-top: 2px;
+    gap: 6px;
+  }
+  .admin-infaq-item-actions--waiting,
+  .admin-infaq-item-actions--unverified {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .admin-infaq-item-actions--waiting .admin-infaq-btn,
+  .admin-infaq-item-actions--unverified .admin-infaq-btn {
+    width: 100%;
+    min-width: 0;
+    padding: 6px 6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .admin-infaq-item-actions--waiting .admin-infaq-btn svg,
+  .admin-infaq-item-actions--unverified .admin-infaq-btn svg {
+    display: none;
+  }
+  .admin-infaq-item-actions--verified {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .admin-infaq-item-actions--verified > .admin-infaq-btn:not(.admin-infaq-overflow-trigger) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 8px;
+    white-space: nowrap;
+  }
+  .admin-infaq-item-actions--verified > a.admin-infaq-btn > svg:last-child {
+    display: none;
+  }
+  .admin-infaq-overflow-trigger {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+    color: #334155;
+    background: #f8fafc;
+  }
+  .admin-infaq-overflow-trigger svg {
+    display: block !important;
+  }
+  .admin-infaq-dialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 16px;
+  }
+  .admin-infaq-dialog-header {
+    padding: 12px 14px;
+  }
+  .admin-infaq-dialog-header h3 {
+    font-size: 16.5px;
+  }
+  .admin-infaq-dialog-header p {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .admin-infaq-dialog-body {
+    padding: 12px 14px 14px;
+    gap: 10px;
+  }
+  .admin-infaq-dialog-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+  }
+  .admin-infaq-dialog-summary dt {
+    font-size: 10.5px;
+  }
+  .admin-infaq-dialog-summary dd {
+    font-size: 12.5px;
+  }
+  .admin-infaq-dialog-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
-  .admin-infaq-item-actions .admin-infaq-btn {
-    width: 100%;
+  .admin-infaq-field {
+    gap: 4px;
+  }
+  .admin-infaq-field label {
+    font-size: 12.5px;
+  }
+  .admin-infaq-field small {
+    font-size: 11px;
+  }
+  .admin-infaq-field .admin-rupiah-input > input[type="text"] {
+    min-height: 38px;
+    padding: 8px 10px 8px 38px;
+    border-radius: 10px;
+    font-size: 14.5px;
   }
   .admin-infaq-field textarea {
-    font-size: 16px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 14.5px;
+  }
+  .admin-infaq-dialog-hint {
+    padding: 9px 11px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  .admin-infaq-dialog-footer {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding-top: 2px;
+  }
+  .admin-infaq-dialog-footer .admin-infaq-btn {
+    flex: 1 1 0;
+    min-height: 38px;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .admin-infaq-dialog-footer .admin-infaq-btn svg {
+    display: none;
   }
   .admin-infaq-toast {
     right: 14px;

@@ -121,10 +121,12 @@ test('detail/edit URL langsung merender transaksi sebenarnya; pengeluaran tanpa 
 
   assert.match(render('admin-trx-01'), /Infaq Pengajian Malam Kamis/)
   assert.match(render('admin-trx-01'), />Duplikat<\/button>/)
+  assert.match(render('admin-trx-01'), /Kembali ke Kas Masuk/)
+  assert.doesNotMatch(render('admin-trx-01'), /aria-label="Breadcrumb"|admin-transaction-breadcrumb/)
   assert.match(render('admin-trx-02'), /Snack Pengajian Malam Kamis/)
   assert.match(render('admin-trx-01', true), /value="117.000"/)
   assert.match(render('admin-trx-01', true), /role="radiogroup"[^>]*aria-labelledby="admin-transaction-categoryId-label"/)
-  assert.doesNotMatch(render('admin-trx-01', true), />Duplikat<\/button>|<select\b|type="date"/)
+  assert.doesNotMatch(render('admin-trx-01', true), />Duplikat<\/button>|<select\b|type="date"|aria-label="Breadcrumb"/)
   assert.doesNotMatch(render('admin-trx-01', true), /Tampilkan nama pemberi infaq|Nama Pemberi Infaq/)
   assert.doesNotMatch(render('admin-trx-02', true), /Tampilkan nama pemberi infaq|Nama Penerima/)
   assert.match(render('unknown'), /Transaksi tidak ditemukan.*Kembali ke Laporan/)

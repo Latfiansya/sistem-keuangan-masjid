@@ -141,6 +141,7 @@ export default function AdminProfileContentPage() {
   const [feedbackError, setFeedbackError] = useState(false)
   const [saving, setSaving] = useState(false)
   const [dialog, setDialog] = useState(null)
+  const [activeSectionId, setActiveSectionId] = useState(() => profileContentSections[0].id)
   const tempIdRef = useRef(1)
   const returnFocusRef = useRef(null)
   const feedbackRef = useRef(null)
@@ -283,11 +284,31 @@ export default function AdminProfileContentPage() {
       </header>
       {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !draftContent ? <p className="admin-dashboard-state" role="status">Memuat konten profil…</p> : (
         <>
+          <div className="admin-content-mobile-tabs" role="tablist" aria-label="Pilih bagian konten profil">
+            {profileContentSections.map((section) => {
+              const count = (draftContent[section.id] || []).length
+              const selected = activeSectionId === section.id
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  className={selected ? 'is-active' : undefined}
+                  onClick={() => setActiveSectionId(section.id)}
+                >
+                  <span>{section.title}</span>
+                  <span className="admin-content-tab-count">{count}</span>
+                </button>
+              )
+            })}
+          </div>
           {profileContentSections.map((section) => {
             const Icon = sectionIcons[section.id]
             const items = draftContent[section.id]
+            const isActiveMobile = activeSectionId === section.id
             return (
-              <section key={section.id} className="admin-panel admin-content-section" aria-labelledby={`admin-content-${section.id}`}>
+              <section key={section.id} className={`admin-panel admin-content-section${isActiveMobile ? ' is-mobile-active' : ''}`} aria-labelledby={`admin-content-${section.id}`}>
                 <header className="admin-content-section-heading">
                   <span className="admin-content-icon"><Icon size={20} aria-hidden="true" /></span>
                   <div>

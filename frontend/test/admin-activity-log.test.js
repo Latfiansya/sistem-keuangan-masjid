@@ -104,6 +104,7 @@ test('route/menu aktif dan copy riwayat permanen jelas, tanpa tombol atau form m
   assert.doesNotMatch(html, /APPEND-ONLY|PostgreSQL/)
   assert.equal((html.match(/role="combobox"/g) || []).length, 3)
   assert.equal((html.match(/aria-haspopup="dialog"/g) || []).length, 1)
+  assert.match(html, /class="admin-activity-filter-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="admin-activity-filter-grid"/)
   assert.doesNotMatch(html, /<select\b|type="date"|<form|<dialog|type="password"|Tambah|Ubah|Hapus/)
 
   const api = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { middlewareMode: true, ws: false, hmr: false }, appType: 'custom', define: { 'import.meta.env.VITE_DATA_SOURCE': '"api"' } })

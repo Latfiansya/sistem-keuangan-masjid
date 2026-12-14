@@ -24,17 +24,36 @@
 .admin-content-actions button + button { color: #ff2138; }
 .admin-content-actions button:hover { background: #ffffffb3; }
 .admin-content-empty, .admin-content-note { margin: 0; color: #61748e; font-size: 12px; line-height: 1.6; }
+.admin-content-mobile-tabs { display: none; }
 @media (max-width: 1023px) {
   .admin-content-add { min-height: 44px; }
 }
-@media (max-width: 639px) {
-  .admin-content-section { padding: 20px; }
-  .admin-content-section-heading { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 12px; }
-  .admin-content-add { grid-column: 1 / -1; width: 100%; }
-}
-@media (max-width: 479px) {
-  .admin-content { gap: 20px; }
-  .admin-content-heading h2 { font-size: 28px; }
-  .admin-content-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .admin-content-actions { justify-content: flex-end; }
+@media (max-width: 767px) {
+  .admin-content { gap: 12px; }
+  .admin-content-heading { min-height: auto; align-items: flex-start; gap: 8px; }
+  .admin-content-heading h2 { font-size: 20px; }
+  .admin-content-heading p { display: none; }
+  .admin-content-mobile-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .admin-content-mobile-tabs button { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid #dce5ef; border-radius: 10px; color: #43546b; background: #fff; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+  .admin-content-mobile-tabs button > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-content-tab-count { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 999px; background: #f1f5f9; color: #526479; font-size: 10.5px; font-weight: 700; }
+  .admin-content-mobile-tabs button.is-active { border-color: #007500; color: #fff; background: #007500; }
+  .admin-content-mobile-tabs button.is-active .admin-content-tab-count { background: #ffffff33; color: #fff; }
+  .admin-content-section { display: none; gap: 10px; padding: 12px 14px; border-radius: 16px; }
+  .admin-content-section.is-mobile-active { display: grid; }
+  .admin-content-section-heading { display: flex; align-items: center; gap: 10px; }
+  .admin-content-icon { width: 32px; height: 32px; border-radius: 10px; }
+  .admin-content-icon svg { width: 16px; height: 16px; }
+  .admin-content-section-heading h3 { font-size: 15px; gap: 6px; }
+  .admin-content-section-heading p { display: none; }
+  .admin-content-add { min-height: 34px; padding: 6px 10px; border-radius: 9px; font-size: 12px; gap: 4px; width: auto; }
+  .admin-content-add svg { width: 14px; height: 14px; }
+  .admin-content-list { gap: 8px; }
+  .admin-content-item { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 10px 12px; border-radius: 12px; }
+  .admin-content-copy h4 { font-size: 13.5px; line-height: 1.35; gap: 6px; }
+  .admin-content-copy p { font-size: 12px; line-height: 1.4; }
+  .admin-content-actions { gap: 5px; }
+  .admin-content-actions button { width: 32px; height: 32px; border: 1px solid #e2eaf3; border-radius: 8px; background: #fff; }
+  .admin-content-actions button + button { border-color: #fbd0d6; background: #fff6f7; }
+  .admin-content-actions button svg { width: 14px; height: 14px; }
 }

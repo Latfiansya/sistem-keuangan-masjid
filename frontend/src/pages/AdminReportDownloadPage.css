@@ -4,9 +4,7 @@
 .admin-download-flow button, .admin-download-flow input, .admin-download-flow select { font: inherit; }
 .admin-download-flow button { cursor: pointer; }
 .admin-download-flow button:disabled { cursor: wait; opacity: .65; }
-.admin-download-breadcrumb { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #8093ad; font-size: 12px; }
-.admin-download-breadcrumb a { color: #5b7890; text-decoration: none; }
-.admin-download-back { display: inline-flex; align-items: center; gap: 7px; margin: 20px 0; color: #006b00; text-decoration: none; font-size: 13px; font-weight: 650; }
+.admin-download-back { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 16px; color: #006b00; text-decoration: none; font-size: 13px; font-weight: 650; }
 .admin-download-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
 .admin-download-heading h2 { margin: 0; padding-left: 15px; border-left: 4px solid #ec6e00; font-size: 27px; font-weight: 750; letter-spacing: -.7px; }
 .admin-download-heading p { margin: 9px 0 0; padding-left: 19px; color: #7b8fa9; font-size: 13px; line-height: 1.7; }
@@ -116,6 +114,6 @@
 .admin-download-sheet-footer { display: flex; justify-content: space-between; gap: 12px; flex-shrink: 0; margin-top: 16px; padding-top: 8px; border-top: 1px solid #dce7df; color: #758392; font-size: 9px; }
 
 @media (max-width: 1100px) { .admin-download-heading { align-items: flex-start; flex-direction: column; } .admin-download-mode { grid-template-columns: 1fr; } .admin-download-settings-columns { gap: 24px; } }
-@media (max-width: 767px) { .admin-download-settings { padding: 24px; } .admin-download-settings-columns { grid-template-columns: 1fr; } .admin-download-mode { grid-template-columns: repeat(3, minmax(0, 1fr)); } .admin-download-mode label { flex-direction: column; text-align: center; font-size: 11px; } .admin-download-heading h2 { font-size: 24px; } .admin-download-document-summary dl { grid-template-columns: 1fr 1fr; } .admin-download-preview-pages { padding: 14px; } }
+@media (max-width: 767px) { .admin-download-back { margin-bottom: 10px; font-size: 13px; } .admin-download-heading { gap: 10px; margin-bottom: 12px; } .admin-download-heading h2 { font-size: 20px; } .admin-download-heading p { display: none; } .admin-download-heading-actions { width: 100%; gap: 8px; } .admin-download-heading-actions a, .admin-download-primary, .admin-download-settings > footer a { min-height: 36px; padding: 7px 12px; border-radius: 10px; font-size: 12.5px; } .admin-download-settings { padding: 14px; border-radius: 16px; } .admin-download-settings-columns { grid-template-columns: 1fr; gap: 16px; } .admin-download-mode { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 14px; } .admin-download-mode label { flex-direction: column; min-height: 38px; text-align: center; font-size: 11px; } .admin-download-document-summary { padding: 14px; border-radius: 14px; } .admin-download-document-summary dl { grid-template-columns: 1fr 1fr; gap: 10px; } .admin-download-preview-pages { padding: 10px; } }
 @media (max-width: 479px) { .admin-download-settings { padding: 20px 16px; border-radius: 18px; } .admin-download-heading-actions { width: 100%; flex-wrap: wrap; } .admin-download-heading-actions > * { flex: 1; padding-inline: 12px; } .admin-download-date-range, .admin-download-month-range { grid-template-columns: 1fr; } .admin-download-document-summary { padding: 18px; } .admin-download-document-summary dl { gap: 14px; } .admin-download-preview-pages { padding: 8px; } }
 .admin-download-settings .admin-download-period h3 { margin-bottom: 18px; font-size: 19px; }

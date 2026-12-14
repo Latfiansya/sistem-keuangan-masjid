@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router'
-import { ChevronRight, CircleAlert, Eye, EyeOff, HandHeart, ImageUp, Info, Landmark, MessageCircle, Monitor, Plus, ScanLine, Trash2, Upload } from 'lucide-react'
+import { CircleAlert, Eye, EyeOff, HandHeart, ImageUp, Info, Landmark, MessageCircle, Monitor, Plus, ScanLine, Trash2, Upload } from 'lucide-react'
 import {
   adminDonationQrisAccept,
   getAdminDonationReadiness,
@@ -255,7 +255,6 @@ export default function AdminDonationPage() {
   }
 
   return <div className="admin-donation">
-    <nav className="admin-donation-breadcrumb" aria-label="Breadcrumb"><span>Konten Website</span><ChevronRight size={14} aria-hidden="true" /><Link to="/admin/kontak-pengaturan">Kontak</Link><ChevronRight size={14} aria-hidden="true" /><span aria-current="page">Infaq</span></nav>
     <header className="admin-donation-heading"><div><h2>Pengaturan Infaq</h2><p>Kelola metode dan informasi infaq yang tampil pada halaman Kontak Masjid Al-Hidayah.</p></div><span className={`admin-donation-badge${readiness?.paymentReadyCount ? ' admin-donation-badge--ready' : ''}`}>{readiness?.paymentReadyCount ? `Aktif · ${readiness.paymentReadyCount} metode infaq` : 'Belum ada metode infaq aktif'}</span></header>
     {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !values ? <p className="admin-dashboard-state" role="status">Memuat pengaturan infaq…</p> : <>
       {readiness.paymentReadyCount === 0 && <aside className="admin-donation-warning"><Info size={18} aria-hidden="true" /><div><strong>Metode infaq belum ditampilkan pada pratinjau user</strong><p>Unggah QRIS atau lengkapi rekening, lalu nyalakan metode yang ingin ditampilkan. Pengaturan yang belum lengkap tetap dapat disimpan sebagai draf.</p></div></aside>}

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useOutletContext } from 'react-router'
 import {
   Check,
@@ -11,6 +12,8 @@ import {
   FileText,
   LoaderCircle,
   MessageCircle,
+  MoreHorizontal,
+  Plus,
   Receipt,
   RefreshCw,
   Search,
@@ -40,6 +43,7 @@ import { downloadReportFile } from '../services/reportExportService.js'
 import { buildFallbackReceiptFromInfaqItem } from '../utils/adminReceipt.js'
 import { dataSource } from '../utils/env.js'
 import { formatReportDate, formatRupiah } from '../utils/reportFormatters.js'
+import { useFloatingPopover } from '../utils/useFloatingPopover.js'
 import './AdminInfaqConfirmationPage.css'
 import '../components/AdminModalDialog.css'
 
@@ -49,6 +53,100 @@ const STATUS_TABS = [
   { id: 'terverifikasi', label: 'Terverifikasi' },
   { id: 'belum_terverifikasi', label: 'Belum Terverifikasi' },
 ]
+
+// Menu popover sekunder [⋯] pada kartu Terverifikasi (khusus mobile <= 767px); tidak dirender bila 0 aksi sekunder.
+export function VerifiedOverflowMenu({ item, supportsShare, exportingKey, onShare }) {
+  const menuId = useId()
+  const [open, setOpen] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
+  const hasShare = Boolean(item.receiptId && supportsShare)
+  const hasReceiptLink = Boolean(item.receiptId)
+  const hasTransactionLink = Boolean(item.transactionId)
+  const hasSecondaryActions = hasShare || hasReceiptLink || hasTransactionLink
+
+  const { triggerRef, popoverRef, style, portalTarget } = useFloatingPopover({
+    open: open && hasSecondaryActions,
+    onClose: close,
+    estimatedHeight: 148,
+    minWidth: 204,
+    matchTriggerWidth: false,
+  })
+
+  if (!hasSecondaryActions) return null
+
+  const shareKey = `item:${item.id}:share`
+  const isSharing = exportingKey === shareKey
+
+  const popover = open && portalTarget ? createPortal(
+    <div
+      ref={popoverRef}
+      id={menuId}
+      role="menu"
+      aria-label={`Aksi lainnya untuk ${item.kodeReferensi}`}
+      className="custom-popover admin-infaq-overflow-menu"
+      style={style || { visibility: 'hidden' }}
+    >
+      {hasShare && (
+        <button
+          type="button"
+          role="menuitem"
+          className="admin-infaq-overflow-item"
+          disabled={Boolean(exportingKey)}
+          onClick={() => {
+            close()
+            onShare()
+          }}
+        >
+          {isSharing
+            ? <LoaderCircle size={15} className="admin-infaq-spinner" aria-hidden="true" />
+            : <Share2 size={15} aria-hidden="true" />}
+          <span>{isSharing ? 'Menyiapkan…' : 'Bagikan Kwitansi'}</span>
+        </button>
+      )}
+      {hasReceiptLink && (
+        <Link
+          role="menuitem"
+          className="admin-infaq-overflow-item"
+          to={`/admin/kwitansi?receipt=${encodeURIComponent(item.receiptId)}`}
+          onClick={close}
+        >
+          <Receipt size={15} aria-hidden="true" />
+          <span>Buka di Menu Kwitansi</span>
+        </Link>
+      )}
+      {hasTransactionLink && (
+        <Link
+          role="menuitem"
+          className="admin-infaq-overflow-item"
+          to={`/admin/laporan/transaksi/${encodeURIComponent(item.transactionId)}`}
+          onClick={close}
+        >
+          <FileText size={15} aria-hidden="true" />
+          <span>Detail Transaksi</span>
+        </Link>
+      )}
+    </div>,
+    portalTarget
+  ) : null
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="admin-infaq-btn admin-infaq-overflow-trigger"
+        aria-label={`Aksi lainnya untuk ${item.kodeReferensi}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <MoreHorizontal size={17} aria-hidden="true" />
+      </button>
+      {popover}
+    </>
+  )
+}
 
 function formatWibTimestamp(isoDateTime) {
   if (!isoDateTime) return '—'
@@ -64,8 +162,10 @@ function VerifyConfirmationDialog({ item, categories, onConfirm, onClose }) {
   const [categoryId, setCategoryId] = useState(categories[0]?.id || '')
   const [paymentMethod, setPaymentMethod] = useState(item.paymentMethod || 'Transfer Bank')
   const [adminNote, setAdminNote] = useState(item.adminNote || '')
+  const [noteExpanded, setNoteExpanded] = useState(() => Boolean(String(item.adminNote || '').trim()))
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
+  const showNoteInput = noteExpanded || Boolean(String(adminNote).trim()) || Boolean(errors.adminNote)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -182,6 +282,7 @@ function VerifyConfirmationDialog({ item, categories, onConfirm, onClose }) {
               id="admin-infaq-category"
               name="categoryId"
               required
+              compact
               disabled={submitting}
               value={categoryId}
               placeholder="Pilih Kategori Dana"
@@ -202,6 +303,7 @@ function VerifyConfirmationDialog({ item, categories, onConfirm, onClose }) {
               id="admin-infaq-method"
               name="paymentMethod"
               required
+              compact
               disabled={submitting}
               value={paymentMethod}
               ariaLabel="Metode Pembayaran"
@@ -217,21 +319,35 @@ function VerifyConfirmationDialog({ item, categories, onConfirm, onClose }) {
         </div>
 
         <div className="admin-infaq-field">
-          <label htmlFor="admin-infaq-admin-note">Catatan Admin (Opsional)</label>
-          <textarea
-            id="admin-infaq-admin-note"
-            name="adminNote"
-            rows={3}
-            maxLength={500}
-            disabled={submitting}
-            value={adminNote}
-            placeholder="Catatan verifikasi internal (mis. mutasi BSI terkonfirmasi)"
-            onChange={(event) => {
-              setAdminNote(event.target.value)
-              setErrors((prev) => ({ ...prev, adminNote: '', form: '' }))
-            }}
-          />
-          {errors.adminNote && <p className="admin-infaq-error" role="alert">{errors.adminNote}</p>}
+          {showNoteInput ? (
+            <>
+              <label htmlFor="admin-infaq-admin-note">Catatan Admin (Opsional)</label>
+              <textarea
+                id="admin-infaq-admin-note"
+                name="adminNote"
+                rows={2}
+                maxLength={500}
+                disabled={submitting}
+                value={adminNote}
+                placeholder="Catatan verifikasi internal (mis. mutasi BSI terkonfirmasi)"
+                onChange={(event) => {
+                  setAdminNote(event.target.value)
+                  setErrors((prev) => ({ ...prev, adminNote: '', form: '' }))
+                }}
+              />
+              {errors.adminNote && <p className="admin-infaq-error" role="alert">{errors.adminNote}</p>}
+            </>
+          ) : (
+            <button
+              type="button"
+              className="admin-crud-notes-toggle"
+              disabled={submitting}
+              onClick={() => setNoteExpanded(true)}
+            >
+              <Plus size={14} aria-hidden="true" />
+              Tambah catatan admin (opsional)
+            </button>
+          )}
         </div>
 
         <p className="admin-infaq-dialog-hint">
@@ -255,8 +371,10 @@ function VerifyConfirmationDialog({ item, categories, onConfirm, onClose }) {
 function UnverifiedConfirmationDialog({ item, onConfirm, onClose }) {
   const dialogRef = useRef(null)
   const [adminNote, setAdminNote] = useState(item.adminNote || '')
+  const [noteExpanded, setNoteExpanded] = useState(() => Boolean(String(item.adminNote || '').trim()))
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const showNoteInput = noteExpanded || Boolean(String(adminNote).trim()) || Boolean(error)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -313,20 +431,34 @@ function UnverifiedConfirmationDialog({ item, onConfirm, onClose }) {
         </p>
 
         <div className="admin-infaq-field">
-          <label htmlFor="admin-infaq-unverified-note">Catatan Admin (Opsional)</label>
-          <textarea
-            id="admin-infaq-unverified-note"
-            name="adminNote"
-            rows={3}
-            maxLength={500}
-            disabled={submitting}
-            value={adminNote}
-            placeholder="Contoh: Mutasi belum ditemukan di rekening BPD DIY, mohon kirim bukti transfer."
-            onChange={(event) => {
-              setAdminNote(event.target.value)
-              setError('')
-            }}
-          />
+          {showNoteInput ? (
+            <>
+              <label htmlFor="admin-infaq-unverified-note">Catatan Admin (Opsional)</label>
+              <textarea
+                id="admin-infaq-unverified-note"
+                name="adminNote"
+                rows={2}
+                maxLength={500}
+                disabled={submitting}
+                value={adminNote}
+                placeholder="Contoh: Mutasi belum ditemukan di rekening BPD DIY, mohon kirim bukti transfer."
+                onChange={(event) => {
+                  setAdminNote(event.target.value)
+                  setError('')
+                }}
+              />
+            </>
+          ) : (
+            <button
+              type="button"
+              className="admin-crud-notes-toggle"
+              disabled={submitting}
+              onClick={() => setNoteExpanded(true)}
+            >
+              <Plus size={14} aria-hidden="true" />
+              Tambah catatan admin (opsional)
+            </button>
+          )}
         </div>
 
         {error && <p className="admin-infaq-error" role="alert">{error}</p>}
@@ -828,7 +960,7 @@ export default function AdminInfaqConfirmationPage() {
                     </div>
                   </div>
 
-                  <div className="admin-infaq-item-actions">
+                  <div className={`admin-infaq-item-actions admin-infaq-item-actions--${statusMeta.tone}`}>
                     {!isVerified ? (
                       <>
                         <button
@@ -837,15 +969,18 @@ export default function AdminInfaqConfirmationPage() {
                           onClick={() => setVerifyingItem(item)}
                         >
                           <CheckCircle2 size={15} aria-hidden="true" />
-                          Verifikasi &amp; Catat
+                          <span>
+                            Verifikasi
+                            <span className={item.status === 'belum_terverifikasi' ? 'admin-infaq-desktop-ext' : undefined}> &amp; Catat</span>
+                          </span>
                         </button>
                         <button
                           type="button"
-                          className="admin-infaq-btn admin-infaq-btn--warn"
+                          className={`admin-infaq-btn admin-infaq-btn--warn${item.status === 'belum_terverifikasi' ? ' admin-infaq-btn--redundant-unverified' : ''}`}
                           onClick={() => setUnverifyingItem(item)}
                         >
                           <XCircle size={15} aria-hidden="true" />
-                          Belum Terverifikasi
+                          <span>Belum Terverifikasi</span>
                         </button>
                         {item.status === 'belum_terverifikasi' && item.whatsappReplyUrl && (
                           <a
@@ -855,7 +990,7 @@ export default function AdminInfaqConfirmationPage() {
                             rel="noopener noreferrer"
                           >
                             <MessageCircle size={15} aria-hidden="true" />
-                            Kirim WA (Minta Bukti)
+                            <span>Kirim WA<span className="admin-infaq-desktop-ext"> (Minta Bukti)</span></span>
                             <ExternalLink size={13} aria-hidden="true" />
                           </a>
                         )}
@@ -877,7 +1012,9 @@ export default function AdminInfaqConfirmationPage() {
                             {exportingKey === `item:${item.id}:download`
                               ? <LoaderCircle size={15} className="admin-infaq-spinner" aria-hidden="true" />
                               : <Download size={15} aria-hidden="true" />}
-                            {exportingKey === `item:${item.id}:download` ? 'Membuat PNG…' : 'Unduh Kwitansi (PNG)'}
+                            {exportingKey === `item:${item.id}:download`
+                              ? 'Membuat PNG…'
+                              : <span>Unduh<span className="admin-infaq-desktop-ext"> Kwitansi (</span><span className="admin-infaq-mobile-space"> </span>PNG<span className="admin-infaq-desktop-ext">)</span></span>}
                           </button>
                         )}
                         {item.whatsappReplyUrl && (
@@ -888,14 +1025,25 @@ export default function AdminInfaqConfirmationPage() {
                             rel="noopener noreferrer"
                           >
                             <MessageCircle size={15} aria-hidden="true" />
-                            Kirim WA Terverifikasi
+                            <span>Kirim WA<span className="admin-infaq-desktop-ext"> Terverifikasi</span></span>
                             <ExternalLink size={13} aria-hidden="true" />
                           </a>
                         )}
+                        <VerifiedOverflowMenu
+                          item={item}
+                          supportsShare={supportsShare}
+                          exportingKey={exportingKey}
+                          onShare={() => handleExportReceipt({
+                            key: `item:${item.id}:share`,
+                            receiptId: item.receiptId,
+                            item,
+                            mode: 'share',
+                          })}
+                        />
                         {item.receiptId && supportsShare && (
                           <button
                             type="button"
-                            className="admin-infaq-btn"
+                            className="admin-infaq-btn admin-infaq-desktop-secondary"
                             disabled={Boolean(exportingKey)}
                             onClick={() => handleExportReceipt({
                               key: `item:${item.id}:share`,
@@ -912,7 +1060,7 @@ export default function AdminInfaqConfirmationPage() {
                         )}
                         {item.receiptId && (
                           <Link
-                            className="admin-infaq-btn admin-infaq-btn--subtle"
+                            className="admin-infaq-btn admin-infaq-btn--subtle admin-infaq-desktop-secondary"
                             to={`/admin/kwitansi?receipt=${encodeURIComponent(item.receiptId)}`}
                           >
                             <Receipt size={15} aria-hidden="true" />
@@ -921,7 +1069,7 @@ export default function AdminInfaqConfirmationPage() {
                         )}
                         {item.transactionId && (
                           <Link
-                            className="admin-infaq-btn admin-infaq-btn--subtle"
+                            className="admin-infaq-btn admin-infaq-btn--subtle admin-infaq-desktop-secondary"
                             to={`/admin/laporan/transaksi/${encodeURIComponent(item.transactionId)}`}
                           >
                             <FileText size={15} aria-hidden="true" />

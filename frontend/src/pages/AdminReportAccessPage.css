@@ -29,8 +29,21 @@
 @media (max-width: 1023px) {
   .admin-report-access-status button { min-height: 44px; }
 }
-@media (max-width: 479px) {
-  .admin-report-access-heading h2 { font-size: 28px; }
-  .admin-report-access-status, .admin-report-access-how { padding: 20px; }
-  .admin-report-access-status button { width: 100%; }
+@media (max-width: 767px) {
+  .admin-report-access { gap: 12px; }
+  .admin-report-access-intro { gap: 6px; margin-bottom: 0; }
+  .admin-report-access-restriction span { font-size: 11px; }
+  .admin-report-access-heading { min-height: auto; }
+  .admin-report-access-heading h2 { font-size: 20px; }
+  .admin-report-access-heading > p { display: none; }
+  .admin-report-access-status, .admin-report-access-how { padding: 14px; gap: 12px; border-radius: 16px; }
+  .admin-report-access-key { width: 38px; height: 38px; border-radius: 12px; }
+  .admin-report-access h3 { font-size: 15px; }
+  .admin-report-access-code { min-height: 54px; padding: 10px 12px; border-radius: 12px; }
+  .admin-report-access-mask { font-size: 20px; letter-spacing: 2px; }
+  .admin-report-access-history p { font-size: 12.5px; line-height: 1.5; }
+  .admin-report-access-status button { width: 100%; min-height: 36px; padding: 7px 14px; border-radius: 10px; font-size: 13px; }
+  .admin-report-access-how h3 { font-size: 15.5px; gap: 8px; }
+  .admin-report-access-how ul { gap: 6px; margin-top: 8px; }
+  .admin-report-access-how li { gap: 8px; font-size: 12.5px; }
 }

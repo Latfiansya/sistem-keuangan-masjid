@@ -188,4 +188,24 @@ test('menu dan halaman /admin/konfirmasi-infaq tersedia untuk Admin dan Super Ad
   assert.equal(anonBuilt.purpose, 'Infaq dari Hamba Allah')
   assert.equal(anonBuilt.date, '19/11/2026')
   assert.equal(buildFallbackReceiptFromInfaqItem({ id: '1' }), null)
+
+  // Guard popover [⋯] kartu Terverifikasi: dirender bila ada aksi sekunder, dan tidak dirender bila 0 aksi sekunder.
+  const { VerifiedOverflowMenu } = await server.ssrLoadModule('/src/pages/AdminInfaqConfirmationPage.jsx')
+  const withActionsHtml = renderToStaticMarkup(h(MemoryRouter, null, h(VerifiedOverflowMenu, {
+    item: { id: '1', kodeReferensi: 'INF-20261120-01', receiptId: '55', transactionId: '90' },
+    supportsShare: true,
+    exportingKey: '',
+    onShare: () => {},
+  })))
+  assert.match(withActionsHtml, /admin-infaq-overflow-trigger/)
+  assert.match(withActionsHtml, /aria-haspopup="menu"/)
+  assert.match(withActionsHtml, /Aksi lainnya untuk INF-20261120-01/)
+
+  const emptyActionsHtml = renderToStaticMarkup(h(MemoryRouter, null, h(VerifiedOverflowMenu, {
+    item: { id: '2', kodeReferensi: 'INF-20261120-02', receiptId: null, transactionId: null },
+    supportsShare: false,
+    exportingKey: '',
+    onShare: () => {},
+  })))
+  assert.equal(emptyActionsHtml, '')
 })

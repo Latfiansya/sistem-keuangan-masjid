@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CalendarDays, Clock, Filter, KeyRound, Pencil, Plus, Receipt, Search, Shield, Trash2, UserRoundX } from 'lucide-react'
+import { CalendarDays, Clock, Filter, KeyRound, Pencil, Plus, Receipt, Search, Shield, SlidersHorizontal, Trash2, UserRoundX } from 'lucide-react'
 import CustomDatePicker from '../components/CustomDatePicker.jsx'
 import CustomSelect from '../components/CustomSelect.jsx'
 import { filterAdminActivities, getAdminActivityLog, groupAdminActivities } from '../services/adminActivityLogService.js'
@@ -18,6 +18,7 @@ export default function AdminActivityLogPage() {
   const [activities, setActivities] = useState(null)
   const [error, setError] = useState('')
   const [filters, setFilters] = useState({ admin: '', type: '', date: '', module: '', query: '' })
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -38,6 +39,7 @@ export default function AdminActivityLogPage() {
   const modules = [...new Set(source.map((activity) => activity.module))]
   const visible = filterAdminActivities(source, filters)
   const groups = groupAdminActivities(visible)
+  const activeFilterCount = [filters.admin, filters.type, filters.date, filters.module].filter(Boolean).length
 
   return (
     <div className="admin-activity">
@@ -48,7 +50,25 @@ export default function AdminActivityLogPage() {
       </header>
       <section className="admin-panel admin-activity-filters" aria-labelledby="admin-activity-filters-title">
         <h3 id="admin-activity-filters-title"><Filter size={16} aria-hidden="true" />Filter Aktivitas</h3>
-        <div className="admin-activity-filter-grid">
+        <div className="admin-activity-search-row">
+          <div className="admin-activity-search">
+            <Search size={16} aria-hidden="true" />
+            <label htmlFor="admin-activity-query" className="sr-only">Cari nama admin atau judul aktivitas</label>
+            <input id="admin-activity-query" name="query" type="search" maxLength={160} autoComplete="off" placeholder="Cari aktivitas atau nama admin..." value={filters.query} onChange={handleFilter} disabled={!activities || Boolean(error)} />
+          </div>
+          <button
+            type="button"
+            className={`admin-activity-filter-toggle${activeFilterCount > 0 ? ' has-active-filter' : ''}`}
+            aria-expanded={mobileFiltersOpen}
+            aria-controls="admin-activity-filter-grid"
+            onClick={() => setMobileFiltersOpen((open) => !open)}
+          >
+            <SlidersHorizontal size={14} aria-hidden="true" />
+            <span>Filter</span>
+            {activeFilterCount > 0 && <span className="admin-activity-filter-dot" aria-label={`${activeFilterCount} filter aktif`} />}
+          </button>
+        </div>
+        <div id="admin-activity-filter-grid" className={`admin-activity-filter-grid${mobileFiltersOpen ? ' is-open' : ''}`}>
           <div>
             <label htmlFor="admin-activity-admin">Nama Admin</label>
             <CustomSelect
@@ -102,7 +122,6 @@ export default function AdminActivityLogPage() {
             />
           </div>
         </div>
-        <div className="admin-activity-search"><Search size={16} aria-hidden="true" /><label htmlFor="admin-activity-query" className="sr-only">Cari nama admin atau judul aktivitas</label><input id="admin-activity-query" name="query" type="search" maxLength={160} autoComplete="off" placeholder="Cari nama admin atau judul aktivitas..." value={filters.query} onChange={handleFilter} disabled={!activities || Boolean(error)} /></div>
       </section>
       {dataSource === 'mock' && <aside className="admin-activity-system"><span><Shield size={22} aria-hidden="true" /></span><div><h3>Sistem Riwayat Permanen</h3><p>Konsep riwayat tanpa fitur ubah/hapus log. Saat ini hanya data contoh; integritas dan kelengkapan pencatatan belum ditegakkan.</p></div></aside>}
       {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !activities ? <p className="admin-dashboard-state" role="status">Memuat riwayat aktivitas…</p> : groups.length ? (

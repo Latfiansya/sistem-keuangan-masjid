@@ -79,7 +79,6 @@ export default function AdminFundsPage() {
   return (
     <div className="admin-funds">
       <section className="admin-funds-hero" aria-labelledby="admin-funds-title">
-        <span className="admin-funds-badge"><ArrowRightLeft size={15} strokeWidth={2.2} aria-hidden="true" />MANAJEMEN TRANSAKSI</span>
         <h2 id="admin-funds-title">Kelola Dana Keuangan</h2>
         <p>{dataSource === 'mock' ? <>Catat transaksi dana masjid dalam sesi mock.<br />Tambahan sesi belum mengubah laporan snapshot.</> : <>Catat pemasukan, pengeluaran, dan transfer antar kategori dana masjid.</>}</p>
       </section>

@@ -44,14 +44,22 @@
   .admin-settings-field input, .admin-settings-field textarea { min-height: 44px; font-size: 16px; }
 }
 @media (max-width: 767px) {
-  .admin-settings { gap: 16px; }
-  .admin-settings-heading { min-height: auto; align-items: flex-start; flex-direction: column; gap: 8px; }
-  .admin-settings-heading h2 { font-size: 24px; }
+  .admin-settings { gap: 12px; }
+  .admin-settings-heading { min-height: auto; align-items: flex-start; flex-direction: column; gap: 6px; }
+  .admin-settings-heading h2 { font-size: 20px; }
   .admin-settings-heading p { display: none; }
-  .admin-settings-form { gap: 14px; padding: 16px; }
-  .admin-settings-contact-block { padding: 14px; gap: 10px; }
-  .admin-settings-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .admin-settings-footer { align-items: stretch; flex-direction: column; }
-  .admin-settings-save { width: 100%; }
-  .admin-settings-field textarea { min-height: 104px; }
+  .admin-settings-form { gap: 12px; padding: 14px; border-radius: 16px; }
+  .admin-settings-form h3 { font-size: 15.5px; gap: 8px; }
+  .admin-settings-contact-blocks { gap: 10px; }
+  .admin-settings-contact-block { padding: 12px; gap: 8px; border-radius: 13px; }
+  .admin-settings-contact-head legend { font-size: 13px; }
+  .admin-settings-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .admin-settings-field label { margin-bottom: 4px; font-size: 12.5px; }
+  .admin-settings-field input, .admin-settings-field textarea { min-height: 38px; padding: 8px 11px; border-radius: 11px; font-size: 14.5px; }
+  .admin-settings-field textarea { min-height: 84px; }
+  .admin-settings-report { min-height: 50px; padding: 8px 12px; border-radius: 12px; }
+  .admin-settings-report strong { font-size: 13px; }
+  .admin-settings-footer { align-items: stretch; flex-direction: column; gap: 8px; padding-top: 12px; }
+  .admin-settings-footer p { display: none; }
+  .admin-settings-save { width: 100%; min-height: 36px; padding: 7px 14px; border-radius: 10px; font-size: 13px; }
 }

@@ -20,18 +20,26 @@
   .admin-categories-list .admin-table-hint { padding-top: 16px; }
 }
 @media (max-width: 767px) {
-  .admin-categories { gap: 14px; }
-  .admin-categories-heading { min-height: auto; align-items: flex-start; flex-direction: column; gap: 10px; }
-  .admin-categories-heading h2 { font-size: 22px; }
+  .admin-categories { gap: 12px; }
+  .admin-categories-heading { min-height: auto; flex-direction: row; align-items: center; gap: 10px; }
+  .admin-categories-heading h2 { font-size: 21px; }
   .admin-categories-heading p { display: none; }
-  .admin-categories-add { width: 100%; }
-  .admin-categories-list .admin-categories-table { min-width: 0; width: 100%; }
-  .admin-categories-table thead th, .admin-categories-table tbody td, .admin-categories-table tbody th { height: auto; padding: 10px 8px; }
-  .admin-categories-table tbody td:first-child { width: 38px; font-size: 14px; }
-  .admin-categories-table tbody th { text-align: left; }
-  .admin-categories-table tbody td:last-child { width: 96px; }
-  .admin-categories-table .admin-category-badge { display: inline-block; padding: 5px 10px; font-size: 12.5px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
-  .admin-category-actions { justify-content: flex-end; }
+  .admin-categories-add { width: auto; min-height: 36px; padding: 7px 12px; border-radius: 10px; font-size: 12.5px; gap: 5px; }
+  .admin-categories-list .admin-categories-table { min-width: 0; width: 100%; display: block; }
+  .admin-categories-table thead { display: none; }
+  .admin-categories-table tbody { display: grid; }
+  .admin-categories-table tbody tr { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-top: 1px solid #edf2f7; }
+  .admin-categories-table tbody tr:first-child { border-top: 0; }
+  .admin-categories-table tbody td:first-child { display: none; }
+  .admin-categories-table tbody th, .admin-categories-table tbody td { height: auto; padding: 0; border: 0; }
+  .admin-categories-table tbody th { flex: 1; min-width: 0; text-align: left; font-weight: 600; }
+  .admin-categories-table tbody td:last-child { width: auto; flex-shrink: 0; }
+  .admin-categories-table .admin-category-badge { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #253247; font-size: 13.5px; font-weight: 600; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+  .admin-categories-table .admin-category-badge::before { content: ""; flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--category-badge-color, #148447); }
+  .admin-category-actions { justify-content: flex-end; gap: 6px; }
+  .admin-category-actions button { width: 32px; height: 32px; border: 1px solid #e2eaf3; border-radius: 8px; background: #f8fafd; }
+  .admin-category-actions button svg { width: 14px; height: 14px; }
+  .admin-category-actions button + button { border-color: #fbd0d6; background: #fff6f7; }
 }
 
 .admin-categories-add, .admin-category-actions button { cursor: pointer; }
@@ -75,14 +83,21 @@
 .admin-category-warning p { margin: 0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .admin-category-dialog footer .admin-category-delete-confirm { color: #e61d36; border-color: #ffc6cf; background: #fff3f5; }
 .admin-category-dialog button:disabled { opacity: .55; cursor: not-allowed; }
-@media (max-width: 639px) {
-  .admin-category-dialog { padding: 20px; border-radius: 24px; }
-  .admin-category-dialog > header { margin-bottom: 16px; }
-  .admin-category-dialog h2 { font-size: 22px; }
-  .admin-category-dialog form { padding: 16px; gap: 16px; }
-  .admin-category-field input { font-size: 16px; }
-  .admin-category-swatches { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .admin-category-dialog footer button { min-height: 44px; }
-  .admin-category-dialog--delete h2 { font-size: 20px; }
+@media (max-width: 767px) {
+  .admin-category-dialog { width: calc(100% - 16px); max-height: calc(100dvh - 16px); padding: 12px; border-radius: 18px; }
+  .admin-category-dialog > header { margin-bottom: 10px; }
+  .admin-category-dialog h2 { font-size: 18px; }
+  .admin-category-dialog header button { width: 34px; height: 34px; }
+  .admin-category-dialog form { padding: 12px; gap: 12px; border-radius: 15px; }
+  .admin-category-field > label, .admin-category-dialog legend { font-size: 12.5px; margin-bottom: 4px; }
+  .admin-category-field input { min-height: 38px; padding: 8px 11px; border-radius: 11px; font-size: 15px; }
+  .admin-category-swatches { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+  .admin-category-swatches label > span { min-height: 36px; border-radius: 10px; }
+  .admin-category-swatches svg { width: 18px; height: 18px; }
+  .admin-category-dialog footer { flex-wrap: nowrap; gap: 8px; }
+  .admin-category-dialog footer button { flex: 1 1 0; min-height: 38px; padding: 8px 12px; border-radius: 11px; font-size: 13px; white-space: nowrap; }
+  .admin-category-dialog footer button svg { display: none; }
+  .admin-category-dialog--delete { padding: 14px; border-radius: 16px; }
+  .admin-category-dialog--delete h2 { font-size: 18px; }
   .admin-category-dialog--delete form { padding: 0; }
 }
