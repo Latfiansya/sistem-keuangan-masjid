@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
@@ -32,12 +33,44 @@ test('laporan April dibagi berdasarkan geometri A4 dengan ringkasan hanya pada l
   const report = await getReport()
   const pages = paginateReport(report)
   assert.ok(Math.abs(REPORT_SHEET_LAYOUT.width / REPORT_SHEET_LAYOUT.height - 297 / 210) < .001)
+  assert.ok(REPORT_SHEET_LAYOUT.row >= 17 && REPORT_SHEET_LAYOUT.row <= 19)
+  assert.equal(REPORT_SHEET_LAYOUT.summaryHeading, 0)
   const cap = getSheetCapacity(3)
-  assert.ok(cap.singleFinal >= 20 && cap.regular >= 25)
-  assert.deepEqual(pages.map((page) => [page.income.length, page.expense.length, page.showSummary]), [[17, 27, false], [0, 6, true]])
+  assert.equal(cap.singleFinal, 35)
+  assert.equal(cap.regular, 39)
+  assert.equal(cap.final, 34)
+  // April 2026 (17 pemasukan, 33 pengeluaran) muat dalam 1 halaman penuh dengan 4 kolom tipis.
+  assert.deepEqual(pages.map((page) => [page.income.length, page.expense.length, page.showSummary]), [[17, 33, true]])
   assert.ok(getSheetCapacity(1).final > getSheetCapacity(3).final)
   assert.deepEqual(pages.flatMap((page) => page.income).map((item) => item.id), report.transactions.filter((item) => item.type === 'income').map((item) => item.id))
   assert.deepEqual(pages.flatMap((page) => page.expense).map((item) => item.id), report.transactions.filter((item) => item.type === 'expense').map((item) => item.id))
+})
+
+test('paginasi greedy mengisi halaman 1 penuh sebelum meluber dan 1 bulan normal (15–30 baris) muat 1 halaman', () => {
+  const buildFixture = (incoming, outgoing, categoryCount = 3) => ({
+    status: 'ready',
+    transactions: [
+      ...Array.from({ length: incoming }, (_, i) => ({ id: `in-${i}`, type: 'income', date: '2026-09-05', description: `In ${i}`, categoryId: 'c0', amount: 1000 })),
+      ...Array.from({ length: outgoing }, (_, i) => ({ id: `out-${i}`, type: 'expense', date: '2026-09-06', description: `Out ${i}`, categoryId: 'c0', amount: 1000 })),
+    ],
+    summary: {
+      rows: Array.from({ length: categoryCount }, (_, i) => ({ id: `c${i}`, label: `Kat ${i}`, color: 'green', openingBalance: 0, income: 0, expense: 0, closingBalance: 0 })),
+      totals: { openingBalance: 0, income: 0, expense: 0, closingBalance: 0 },
+      transfers: [],
+    },
+  })
+  for (const count of [15, 22, 27, 30, 35]) {
+    const pages = paginateReport(buildFixture(count, Math.min(count, 12)))
+    assert.equal(pages.length, 1, `count=${count} harus muat 1 halaman`)
+    assert.equal(pages[0].income.length, count)
+    assert.equal(pages[0].showSummary, true)
+  }
+  // Saat singleFinal (35) < longest <= regular (39), halaman 1 diisi penuh (bukan sisa 1–6 baris).
+  assert.deepEqual(paginateReport(buildFixture(36, 10)).map((p) => [p.income.length, p.expense.length, p.showSummary]), [[36, 10, false], [0, 0, true]])
+  assert.deepEqual(paginateReport(buildFixture(39, 5)).map((p) => [p.income.length, p.expense.length, p.showSummary]), [[39, 5, false], [0, 0, true]])
+  assert.deepEqual(paginateReport(buildFixture(40, 2)).map((p) => [p.income.length, p.expense.length, p.showSummary]), [[39, 2, false], [1, 0, true]])
+  assert.deepEqual(paginateReport(buildFixture(73, 0)).map((p) => [p.income.length, p.showSummary]), [[39, false], [34, true]])
+  assert.deepEqual(paginateReport(buildFixture(74, 0)).map((p) => [p.income.length, p.showSummary]), [[39, false], [35, false], [0, true]])
 })
 
 test('jumlah halaman berubah untuk data kosong, batas kapasitas dan transaksi panjang tanpa kehilangan baris', () => {
@@ -80,9 +113,11 @@ test('PDF dan PNG memakai lembar identik dengan semua nominal dan total dari ser
     assert.equal((markup.match(/id="report-sheet-summary-heading"/g) || []).length, 1)
     for (const value of ['18.590.700', '10.665.500', '8.771.500', '20.484.700', 'Laporan keuangan resmi · diperbarui berkala', 'MASJID AL-HIDAYAH', 'Laporan Keuangan · April 2026']) assert.ok(markup.includes(value))
     const sheetJoined = sheets[0].join('\n')
-    assert.doesNotMatch(sheetJoined, /A4 lanskap|total periode|\d+ transaksi|Halaman \d+ dari \d+/i)
-    assert.match(sheetJoined, /Hal\. 1 \/ 2/)
-    assert.match(sheetJoined, /Hal\. 2 \/ 2/)
+    assert.doesNotMatch(sheetJoined, /A4 lanskap|total periode|\d+ transaksi|Halaman \d+ dari \d+|report-sheet-footer|Hal\. 1 \/ 1/i)
+    assert.match(sheetJoined, /<th scope="col">Tgl<\/th><th scope="col">Kategori<\/th><th scope="col">Uraian<\/th><th scope="col">Jumlah<\/th>/)
+    assert.match(sheetJoined, /<th id="report-sheet-summary-heading" scope="col">Resume Saldo<\/th><th scope="col">Saldo Awal<\/th><th scope="col">Pemasukan<\/th><th scope="col">Pengeluaran<\/th><th scope="col">Saldo Akhir<\/th>/)
+    assert.doesNotMatch(sheetJoined, /<h2\b/)
+    assert.match(sheetJoined, /<time dateTime="2026-04-\d{2}">\d{2}\/04<\/time>/)
     assert.doesNotMatch(markup, /Data contoh pengembangan|bukan laporan produksi|simulasi|mock/i)
     assert.match(markup, /aria-describedby="report-export-status"/)
     assert.doesNotMatch(markup, /Ubah format/)
@@ -159,5 +194,27 @@ test('ReportSheet menampilkan kategori terpilih pada subjudul dan merender nilai
   assert.match(html, /<h3>MASJID AL-HIDAYAH<\/h3>/)
   assert.match(html, /Laporan Keuangan · April 2026 · Kategori: Ramadan/)
   assert.match(html, /<td>—<\/td>/)
-  assert.doesNotMatch(html, /report-sheet-footer|A4 lanskap|total periode|transaksi ·|Rekapitulasi per kategori dana/i)
+  assert.doesNotMatch(html, /report-sheet-footer|A4 lanskap|total periode|transaksi ·|Rekapitulasi per kategori dana|<h2\b/i)
+
+  // Pastikan zebra striping tersedia untuk cetak lanskap maupun potret.
+  const indexCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
+  const downloadCss = readFileSync(new URL('../src/pages/AdminReportDownloadPage.css', import.meta.url), 'utf8')
+  assert.match(indexCss, /\.report-sheet-transactions tbody tr:not\(\.report-sheet-empty-row\):nth-child\(even\)/)
+  assert.match(downloadCss, /\.admin-download-sheet\[data-section="income"\].*nth-child\(even\)/)
+  assert.match(downloadCss, /\.admin-download-sheet\[data-section="expense"\].*nth-child\(even\)/)
+  assert.match(downloadCss, /\.admin-download-sheet\[data-section="monthly"\].*nth-child\(even\)/)
+
+  // Multi-halaman menampilkan penanda ringkas Hal. X / Y.
+  const multiHtml = renderToStaticMarkup(h(ReportSheet, {
+    report: {
+      status: 'ready',
+      name: 'Masjid Al-Hidayah',
+      range: { startDate: '2026-09-01', endDate: '2026-09-29' },
+      transactions: [],
+      summary: { rows: [], totals: { openingBalance: 0, income: 0, expense: 0, closingBalance: 0 }, transfers: [] },
+    },
+    page: { number: 1, showSummary: false, incomeStart: 1, expenseStart: 1, income: [], expense: [] },
+    pageCount: 2,
+  }))
+  assert.match(multiHtml, /Hal\. 1 \/ 2/)
 })

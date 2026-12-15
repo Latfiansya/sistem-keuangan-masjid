@@ -49,7 +49,7 @@ test('Kelola Transaksi menangani loading/error dan menampilkan pemicu Pemasukan,
   assert.match(renderPage(FundsPage, { dashboard: null, error: 'Gagal memuat.' }), /role="alert".*Gagal memuat/)
   const html = renderPage(FundsPage, { dashboard: await getAdminDashboard(), error: '' })
   assert.doesNotMatch(html, /MANAJEMEN TRANSAKSI|Kelola Dana Keuangan/)
-  assert.match(html, /<h2 id="admin-funds-title">Kelola Transaksi<\/h2>/)
+  assert.match(html, /<h2 id="admin-funds-title">KELOLA<br\/>TRANSAKSI<\/h2>/)
   assert.match(html, /<h2 id="admin-funds-controls-title">Catat Transaksi<\/h2>/)
   assert.match(html, /Simulasi sesi admin/)
   assert.equal((html.match(/<button\b/g) || []).length, 4)
@@ -60,6 +60,18 @@ test('Kelola Transaksi menangani loading/error dan menampilkan pemicu Pemasukan,
   assert.equal((html.match(/<table\b/g) || []).length, 1)
   assert.equal((html.match(/data-transaction-id=/g) || []).length, 5)
   assert.doesNotMatch(html, /<form|<input|<dialog|<a\b/)
+
+  const { default: AdminTransactionFields } = await server.ssrLoadModule('/src/components/AdminTransactionFields.jsx')
+  const { categories } = await getAdminDashboard()
+  const fieldsHtml = renderToStaticMarkup(h(AdminTransactionFields, {
+    values: { date: '2026-09-05', categoryId: categories[0].id, description: '', amount: '', personName: '', notes: '', createReceipt: false, receiptPaymentMethod: 'Tunai' },
+    errors: {},
+    categories,
+    type: 'income',
+    change: () => {},
+  }))
+  assert.ok(fieldsHtml.indexOf('id="admin-transaction-amount"') < fieldsHtml.indexOf('id="admin-transaction-date"'))
+  assert.doesNotMatch(fieldsHtml, /<select\b|type="(date|time|month)"|<datalist\b/)
 })
 
 test('Dashboard dan Kelola Dana merender tabel identik dari kategori dan transaksi yang sama', async () => {

@@ -138,6 +138,7 @@ export default function AdminReceiptForm({ receipt, mode = 'create', apiMode = f
         </div>
       </div>
       <div className="admin-receipt-row">
+        <div className="admin-receipt-field"><label htmlFor="admin-receipt-amount">Nominal<span aria-hidden="true">*</span></label><AdminRupiahInput id="admin-receipt-amount" name="amount" required value={values.amount} disabled={submitting} onChange={handleChange} aria-invalid={Boolean(errors.amount)} aria-describedby={describedBy('amount')} />{error('amount')}</div>
         <div className="admin-receipt-field">
           <label htmlFor="admin-receipt-date">Tanggal<span aria-hidden="true">*</span></label>
           <CustomDatePicker
@@ -157,7 +158,6 @@ export default function AdminReceiptForm({ receipt, mode = 'create', apiMode = f
           />
           {error('date')}
         </div>
-        <div className="admin-receipt-field"><label htmlFor="admin-receipt-amount">Nominal<span aria-hidden="true">*</span></label><AdminRupiahInput id="admin-receipt-amount" name="amount" required value={values.amount} disabled={submitting} onChange={handleChange} aria-invalid={Boolean(errors.amount)} aria-describedby={describedBy('amount')} />{error('amount')}</div>
       </div>
       {field(
         'payer',

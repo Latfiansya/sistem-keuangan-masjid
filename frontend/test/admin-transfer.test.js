@@ -94,6 +94,7 @@ test('dialog Transfer Dana memakai CustomSelect kategori, urutan Nominal sebelum
     onClose: () => {},
     returnFocusRef: { current: null },
   }))
+  assert.match(html, /class="admin-crud-dialog admin-transfer-dialog"/)
   assert.equal((html.match(/role="combobox"/g) || []).length, 2)
   assert.equal((html.match(/role="radiogroup"/g) || []).length, 0)
   assert.match(html, /name="fromCategoryId"/)

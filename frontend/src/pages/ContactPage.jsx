@@ -123,11 +123,12 @@ export default function ContactPage() {
           <h2 id="takmir-heading">Hubungi Pengurus Takmir</h2>
           <p className="contact-takmir-description">{takmirDescription}</p>
           {contact.information?.length ? <div className="contact-information">
-            {contact.information.map((item) => {
+            {contact.information.map((item, index) => {
               const Icon = informationIcons[item.id] ?? MapPin
+              const revealStyle = { '--reveal-delay': `${index * 60}ms` }
               if (item.id === 'phone') {
                 return (
-                  <article className="contact-information-row" key={item.id}>
+                  <article className="contact-information-row" key={item.id} data-reveal style={revealStyle}>
                     <span className="contact-information-icon"><Icon aria-hidden="true" /></span>
                     <div className="contact-information-body">
                       <h3>{item.label}</h3>
@@ -159,7 +160,7 @@ export default function ContactPage() {
               }
               const note = item.verified === true ? item.note : null
               return (
-                <article className="contact-information-row" key={item.id}>
+                <article className="contact-information-row" key={item.id} data-reveal style={revealStyle}>
                   <span className="contact-information-icon"><Icon aria-hidden="true" /></span>
                   <div className="contact-information-body"><h3>{item.label}</h3><p>{item.verified === true && item.value ? item.value : 'Data belum dikonfirmasi'}</p>{note && <small>{note}</small>}</div>
                 </article>
@@ -167,7 +168,7 @@ export default function ContactPage() {
             })}
           </div> : <p className="contact-empty">Informasi kontak belum tersedia.</p>}
 
-          <div className="contact-map" aria-label={hasLocation ? 'Lokasi masjid terkonfirmasi' : 'Lokasi masjid belum dikonfirmasi'}>
+          <div className="contact-map" data-reveal aria-label={hasLocation ? 'Lokasi masjid terkonfirmasi' : 'Lokasi masjid belum dikonfirmasi'}>
             {hasLocation && mapEmbedUrl ? (
               <iframe
                 className="contact-map-frame"

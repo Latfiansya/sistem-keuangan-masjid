@@ -87,7 +87,7 @@ export function AdminTransferDialog({ mode, transfer, categories, onDone, onClos
   const error = (name) => errors[name] && <p id={`admin-transfer-${name}-error`} className="admin-crud-error" role="alert">{errors[name]}</p>
 
   return (
-    <dialog ref={dialogRef} className={`admin-crud-dialog${deleting ? ' admin-crud-dialog--delete' : ''}`} aria-labelledby="admin-transfer-dialog-title" onCancel={(event) => { event.preventDefault(); if (!submitting) onClose() }}>
+    <dialog ref={dialogRef} className={`admin-crud-dialog${deleting ? ' admin-crud-dialog--delete' : ' admin-transfer-dialog'}`} aria-labelledby="admin-transfer-dialog-title" onCancel={(event) => { event.preventDefault(); if (!submitting) onClose() }}>
       <header>
         <h2 id="admin-transfer-dialog-title">{deleting ? 'Hapus Transfer Dana?' : 'Transfer Dana'}</h2>
         <button type="button" disabled={submitting} aria-label="Tutup dialog transfer dana" onClick={onClose}><X size={22} aria-hidden="true" /></button>

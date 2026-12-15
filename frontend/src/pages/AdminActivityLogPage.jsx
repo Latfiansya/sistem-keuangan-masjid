@@ -17,7 +17,7 @@ const activityStyles = {
 export default function AdminActivityLogPage() {
   const [activities, setActivities] = useState(null)
   const [error, setError] = useState('')
-  const [filters, setFilters] = useState({ admin: '', type: '', date: '', module: '', query: '' })
+  const [filters, setFilters] = useState({ admin: '', type: '', date: '', query: '' })
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
 
   useEffect(() => {
@@ -36,89 +36,77 @@ export default function AdminActivityLogPage() {
   const source = activities || []
   const admins = [...new Set(source.map((activity) => activity.admin))]
   const types = [...new Map(source.map((activity) => [activity.type, activity.typeLabel]))]
-  const modules = [...new Set(source.map((activity) => activity.module))]
   const visible = filterAdminActivities(source, filters)
   const groups = groupAdminActivities(visible)
-  const activeFilterCount = [filters.admin, filters.type, filters.date, filters.module].filter(Boolean).length
+  const activeFilterCount = [filters.admin, filters.type, filters.date].filter(Boolean).length
 
   return (
     <div className="admin-activity">
       <header className="admin-activity-hero">
-        <h2>Riwayat Aktivitas</h2>
+        <h2>RIWAYAT<br />AKTIVITAS</h2>
         <p>{dataSource === 'mock' ? <>Data contoh aktivitas pengurus untuk meninjau konsep pencatatan<br className="admin-activity-desktop-break" /> perubahan yang tidak menyediakan fitur ubah/hapus riwayat.</> : <>Riwayat aktivitas perubahan data keuangan, konten, dan akun pengurus.</>}</p>
       </header>
       <section className="admin-panel admin-activity-filters" aria-labelledby="admin-activity-filters-title">
         <h3 id="admin-activity-filters-title"><Filter size={16} aria-hidden="true" />Filter Aktivitas</h3>
-        <div className="admin-activity-search-row">
-          <div className="admin-activity-search">
-            <Search size={16} aria-hidden="true" />
-            <label htmlFor="admin-activity-query" className="sr-only">Cari nama admin atau judul aktivitas</label>
-            <input id="admin-activity-query" name="query" type="search" maxLength={160} autoComplete="off" placeholder="Cari aktivitas atau nama admin..." value={filters.query} onChange={handleFilter} disabled={!activities || Boolean(error)} />
+        <div className="admin-activity-controls">
+          <div className="admin-activity-search-row">
+            <div className="admin-activity-search">
+              <Search size={16} aria-hidden="true" />
+              <label htmlFor="admin-activity-query" className="sr-only">Cari nama admin atau judul aktivitas</label>
+              <input id="admin-activity-query" name="query" type="search" maxLength={160} autoComplete="off" placeholder="Cari aktivitas atau nama admin..." value={filters.query} onChange={handleFilter} disabled={!activities || Boolean(error)} />
+            </div>
+            <button
+              type="button"
+              className={`admin-activity-filter-toggle${activeFilterCount > 0 ? ' has-active-filter' : ''}`}
+              aria-expanded={mobileFiltersOpen}
+              aria-controls="admin-activity-filter-grid"
+              onClick={() => setMobileFiltersOpen((open) => !open)}
+            >
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              <span>Filter</span>
+              {activeFilterCount > 0 && <span className="admin-activity-filter-dot" aria-label={`${activeFilterCount} filter aktif`} />}
+            </button>
           </div>
-          <button
-            type="button"
-            className={`admin-activity-filter-toggle${activeFilterCount > 0 ? ' has-active-filter' : ''}`}
-            aria-expanded={mobileFiltersOpen}
-            aria-controls="admin-activity-filter-grid"
-            onClick={() => setMobileFiltersOpen((open) => !open)}
-          >
-            <SlidersHorizontal size={14} aria-hidden="true" />
-            <span>Filter</span>
-            {activeFilterCount > 0 && <span className="admin-activity-filter-dot" aria-label={`${activeFilterCount} filter aktif`} />}
-          </button>
-        </div>
-        <div id="admin-activity-filter-grid" className={`admin-activity-filter-grid${mobileFiltersOpen ? ' is-open' : ''}`}>
-          <div>
-            <label htmlFor="admin-activity-admin">Nama Admin</label>
-            <CustomSelect
-              id="admin-activity-admin"
-              name="admin"
-              value={filters.admin}
-              placeholder="Semua admin"
-              ariaLabel="Nama Admin"
-              disabled={!activities || Boolean(error)}
-              options={[{ value: '', label: 'Semua admin' }, ...admins.map((admin) => ({ value: admin, label: admin }))]}
-              onChange={(value) => setFilters((previous) => ({ ...previous, admin: value }))}
-            />
-          </div>
-          <div>
-            <label htmlFor="admin-activity-type">Jenis Aktivitas</label>
-            <CustomSelect
-              id="admin-activity-type"
-              name="type"
-              value={filters.type}
-              placeholder="Semua aktivitas"
-              ariaLabel="Jenis Aktivitas"
-              disabled={!activities || Boolean(error)}
-              options={[{ value: '', label: 'Semua aktivitas' }, ...types.map(([type, label]) => ({ value: type, label }))]}
-              onChange={(value) => setFilters((previous) => ({ ...previous, type: value }))}
-            />
-          </div>
-          <div>
-            <label htmlFor="admin-activity-date">Tanggal</label>
-            <CustomDatePicker
-              id="admin-activity-date"
-              name="date"
-              value={filters.date}
-              placeholder="Semua tanggal"
-              ariaLabel="Tanggal aktivitas"
-              clearable
-              disabled={!activities || Boolean(error)}
-              onChange={(value) => setFilters((previous) => ({ ...previous, date: value }))}
-            />
-          </div>
-          <div>
-            <label htmlFor="admin-activity-module">Modul</label>
-            <CustomSelect
-              id="admin-activity-module"
-              name="module"
-              value={filters.module}
-              placeholder="Semua modul"
-              ariaLabel="Modul"
-              disabled={!activities || Boolean(error)}
-              options={[{ value: '', label: 'Semua modul' }, ...modules.map((module) => ({ value: module, label: module }))]}
-              onChange={(value) => setFilters((previous) => ({ ...previous, module: value }))}
-            />
+          <div id="admin-activity-filter-grid" className={`admin-activity-filter-grid${mobileFiltersOpen ? ' is-open' : ''}`}>
+            <div>
+              <label htmlFor="admin-activity-admin">Nama Admin</label>
+              <CustomSelect
+                id="admin-activity-admin"
+                name="admin"
+                value={filters.admin}
+                placeholder="Semua"
+                ariaLabel="Nama Admin"
+                disabled={!activities || Boolean(error)}
+                options={[{ value: '', label: 'Semua' }, ...admins.map((admin) => ({ value: admin, label: admin }))]}
+                onChange={(value) => setFilters((previous) => ({ ...previous, admin: value }))}
+              />
+            </div>
+            <div>
+              <label htmlFor="admin-activity-type">Jenis Aktivitas</label>
+              <CustomSelect
+                id="admin-activity-type"
+                name="type"
+                value={filters.type}
+                placeholder="Semua"
+                ariaLabel="Jenis Aktivitas"
+                disabled={!activities || Boolean(error)}
+                options={[{ value: '', label: 'Semua' }, ...types.map(([type, label]) => ({ value: type, label }))]}
+                onChange={(value) => setFilters((previous) => ({ ...previous, type: value }))}
+              />
+            </div>
+            <div>
+              <label htmlFor="admin-activity-date">Tanggal</label>
+              <CustomDatePicker
+                id="admin-activity-date"
+                name="date"
+                value={filters.date}
+                placeholder="Semua"
+                ariaLabel="Tanggal aktivitas"
+                clearable
+                disabled={!activities || Boolean(error)}
+                onChange={(value) => setFilters((previous) => ({ ...previous, date: value }))}
+              />
+            </div>
           </div>
         </div>
       </section>

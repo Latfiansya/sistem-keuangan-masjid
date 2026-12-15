@@ -3,7 +3,7 @@ import { Clock } from 'lucide-react'
 export default function AgendaGroup({ group }) {
   const headingId = `agenda-${group.id}`
   return (
-    <section className={`agenda-group${group.id === 'monthly' ? ' agenda-group--lime' : ''}`} aria-labelledby={headingId}>
+    <section className={`agenda-group${group.id === 'monthly' ? ' agenda-group--lime' : ''}`} aria-labelledby={headingId} data-reveal>
       <header className="agenda-group-header">
         <div className="agenda-group-identity">
           <span className="agenda-group-icon"><Clock aria-hidden="true" /></span>

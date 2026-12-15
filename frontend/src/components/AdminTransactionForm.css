@@ -1,4 +1,4 @@
-.admin-transaction-dialog { --transaction-accent: #00a83d; inset: 0; display: flex; flex-direction: column; width: min(540px, calc(100% - 24px)); max-width: none; max-height: calc(var(--transaction-viewport-height, 100dvh) - 24px); margin: auto; padding: 16px; overflow: hidden; border: 0; border-radius: 22px; color: #253247; background: #e5f0e5; box-shadow: 0 20px 64px #0b201a40; font-family: "Plus Jakarta Sans", Arial, sans-serif; }
+.admin-transaction-dialog { --transaction-accent: #00a83d; inset: 0; display: flex; flex-direction: column; width: min(540px, calc(100% - 24px)); max-width: none; max-height: calc(var(--transaction-viewport-height, 100dvh) - 24px); margin: auto; padding: 16px; overflow: hidden; border: 0; border-radius: var(--radius-xl, 24px); color: #253247; background: #e5f0e5; box-shadow: 0 20px 64px #0b201a40; font-family: "Plus Jakarta Sans", Arial, sans-serif; }
 .admin-transaction-dialog--expense { --transaction-accent: #ca003a; background: #fff0f3; }
 .admin-transaction-dialog::backdrop { background: #14281e80; }
 .admin-transaction-dialog *, .admin-transaction-dialog *::before, .admin-transaction-dialog *::after { box-sizing: border-box; }
@@ -8,7 +8,7 @@
 .admin-transaction-dialog > header button:hover { background: #ffffff80; }
 .admin-transaction-dialog h2 { margin: 0; font-size: 20px; font-weight: 750; line-height: 1.25; }
 .admin-transaction-dialog > header p { margin: 2px 0 0; color: #64778f; font-size: 12.5px; line-height: 1.35; }
-.admin-transaction-dialog > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; border: 1px solid #83917f; border-radius: 18px; background: #fff; }
+.admin-transaction-dialog > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; border: 1px solid #83917f; border-radius: var(--radius-md, 14px); background: #fff; }
 .admin-transaction-dialog--expense > form { border-color: #d3adb8; }
 .admin-transaction-form-body { display: grid; align-content: start; gap: 11px; flex: 1 1 auto; min-height: 0; padding: 14px 16px; overflow-y: auto; overscroll-behavior: contain; }
 

@@ -28,7 +28,19 @@ test('ekspor menolak data tidak lengkap, lembar hilang, transaksi hilang atau be
   assert.doesNotThrow(() => validateExportSheets(report, pages, sheets))
   await assert.rejects(createReportExport({ report: calculateReport(mockReport, { startDate: '2026-03-01', endDate: '2026-04-30' }), pages: [], sheets: [], format: 'pdf' }), /belum lengkap/)
   assert.throws(() => validateExportSheets(report, pages, sheets.slice(1)), /belum siap/)
-  assert.throws(() => validateExportSheets(report, pages, sheetFixtures(pages.toReversed())), /belum siap/)
+  const multiData = structuredClone(mockReport)
+  multiData.transactions = Array.from({ length: 45 }, (_, index) => ({
+    id: `multi-${index}`,
+    date: '2026-04-03',
+    type: 'expense',
+    description: `Pengeluaran ${index}`,
+    categoryId: 'mosque',
+    amount: 1000,
+  }))
+  const multiReport = calculateReport(multiData)
+  const multiPages = paginateReport(multiReport)
+  assert.equal(multiPages.length, 2)
+  assert.throws(() => validateExportSheets(multiReport, multiPages, sheetFixtures(multiPages.toReversed())), /belum siap/)
   const incomplete = structuredClone(pages)
   incomplete[0].income.pop()
   assert.throws(() => validateExportSheets(report, incomplete, sheets), /tidak sesuai/)

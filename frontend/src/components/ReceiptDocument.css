@@ -116,6 +116,7 @@
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  text-decoration: none;
 }
 
 .admin-receipt-currency { margin-right: 2px; }
@@ -225,8 +226,8 @@
 .admin-receipt-party-name--sm { font-size: 17.5px; }
 
 .admin-receipt-document--cancelled .admin-receipt-amount-value {
-  text-decoration: line-through;
-  opacity: 0.68;
+  text-decoration: none;
+  opacity: 0.72;
 }
 
 .admin-receipt-info-band {

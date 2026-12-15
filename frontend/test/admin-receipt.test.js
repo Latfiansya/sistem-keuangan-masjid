@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
@@ -132,7 +133,11 @@ test('route/menu kwitansi langsung menampilkan Riwayat Kwitansi tanpa pratinjau 
     assert.match(expenseFormHtml, /Jenis Kwitansi/)
     assert.match(expenseFormHtml, /Telah diserahkan kepada/)
     assert.match(expenseFormHtml, /Untuk Keperluan/)
+    assert.ok(expenseFormHtml.indexOf('id="admin-receipt-amount"') < expenseFormHtml.indexOf('id="admin-receipt-date"'))
     assert.doesNotMatch(expenseFormHtml, /Masuk ke Kategori Dana|<select\b|type="(date|time|month)"|<datalist\b/)
+
+    const receiptCss = readFileSync(new URL('../src/components/ReceiptDocument.css', import.meta.url), 'utf8')
+    assert.doesNotMatch(receiptCss, /text-decoration:\s*line-through/)
 
     const { createReceiptPng } = await server.ssrLoadModule('/src/services/adminReceiptExportService.js')
     await assert.rejects(createReceiptPng({ sheet: null, date: valid.date }), /belum siap/)

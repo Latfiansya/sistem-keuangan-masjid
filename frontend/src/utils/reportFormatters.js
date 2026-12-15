@@ -13,6 +13,10 @@ export function formatTransferNote(transfers = []) {
 }
 export const formatRupiah = (amount) => `Rp ${formatReportNumber(amount)}`
 export const formatReportDate = (date) => dateFormat.format(new Date(`${date}T00:00:00Z`))
+export const formatReportDayMonth = (date) => {
+  const value = String(date ?? '')
+  return /^\d{4}-\d{2}-\d{2}/.test(value) ? `${value.slice(8, 10)}/${value.slice(5, 7)}` : value
+}
 export const formatReportShortDate = (date) => shortDateFormat.format(new Date(`${date}T00:00:00Z`))
 export const formatReportMonth = (month) => monthFormat.format(new Date(`${month}-01T00:00:00Z`))
 export const formatReportYear = ({ startDate, endDate }) => startDate.slice(0, 4) === endDate.slice(0, 4) ? startDate.slice(0, 4) : `${startDate.slice(0, 4)}–${endDate.slice(0, 4)}`

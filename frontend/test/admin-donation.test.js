@@ -232,6 +232,7 @@ test('halaman Pengaturan Infaq menampilkan badge narasi baru tanpa kata Lengkap 
   const emptyBadges = emptyHtml.match(/<span class="admin-donation-badge[^"]*">[^<]*<\/span>/g) || []
   assert.ok(emptyBadges.length >= 4)
   for (const badge of emptyBadges) assert.doesNotMatch(badge, /lengkap/i)
+  assert.match(emptyHtml, /class="admin-donation-qris-edit-fab"[^>]*aria-label="Ubah gambar QRIS"/)
   assert.doesNotMatch(emptyHtml, /<select\b|type="(date|time|month)"|<datalist\b/)
 
   const inactiveDraft = service.normalizeAdminDonationSettings({

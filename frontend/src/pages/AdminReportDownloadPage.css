@@ -129,6 +129,10 @@
 .admin-download-balances small { display: block; margin-bottom: 3px; color: #738898; font-size: 10px; }
 .admin-download-category { color: var(--category-color, #253247); }
 .admin-download-category i { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--category-dot); }
+.admin-download-sheet tbody tr:not(.admin-download-total-row):not(.admin-download-empty):nth-child(odd) { background: #ffffff; }
+.admin-download-sheet[data-section="income"] tbody tr:not(.admin-download-empty):nth-child(even) { background: rgba(0, 107, 0, 0.045); }
+.admin-download-sheet[data-section="expense"] tbody tr:not(.admin-download-empty):nth-child(even) { background: rgba(209, 44, 82, 0.04); }
+.admin-download-sheet[data-section="monthly"] tbody tr:not(.admin-download-total-row):not(.admin-download-empty):nth-child(even) { background: rgba(36, 96, 180, 0.04); }
 .admin-download-total-row { font-weight: 750; background: #eff8f1; }
 .admin-download-empty td { padding: 28px 12px; color: #748398; text-align: center !important; }
 .admin-download-sheet-footer { display: flex; justify-content: space-between; gap: 12px; flex-shrink: 0; margin-top: 16px; padding-top: 8px; border-top: 1px solid #dce7df; color: #758392; font-size: 9px; }

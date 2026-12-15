@@ -21,7 +21,14 @@
 .admin-donation-icon { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 12px; color: #008516; background: #f0f8f2; }
 .admin-donation-card-body { display: grid; gap: 18px; padding: 20px; }
 .admin-donation-qris-upload { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 18px; align-items: center; }
-.admin-donation-qris-image { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; aspect-ratio: 1.4; min-width: 0; padding: 14px; border: 1px dashed #cfdbeb; border-radius: 12px; color: #8192aa; background: #f8fafc; text-align: center; }
+.admin-donation-qris-image { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; aspect-ratio: 1.4; min-width: 0; padding: 14px; border: 1px dashed #cfdbeb; border-radius: 12px; color: #8192aa; background: #f8fafc; text-align: center; }
+.admin-donation button.admin-donation-qris-edit-fab { display: none; position: absolute; top: 6px; right: 6px; z-index: 2; width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; border: 1px solid #cbd9e6; border-radius: 8px; color: #006b00; background: #fffffff0; box-shadow: 0 2px 8px rgba(15, 39, 64, 0.14); }
+.admin-donation button.admin-donation-qris-edit-fab svg { color: currentColor; }
+.admin-donation-qris-menu { position: fixed; z-index: 1200; display: grid; gap: 2px; min-width: 168px; max-width: calc(100vw - 24px); padding: 5px; border: 1px solid #d7e3f0; border-radius: 12px; color: #253247; background: #fff; box-shadow: 0 12px 28px #17344f22; box-sizing: border-box; }
+.admin-donation-qris-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 7px 10px; border: 0; border-radius: 8px; color: #253247; background: transparent; font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.admin-donation-qris-menu-item:hover:not(:disabled) { color: #006b00; background: #eff9f2; }
+.admin-donation-qris-menu-item--danger { color: #c41d34; }
+.admin-donation-qris-menu-item--danger:hover:not(:disabled) { color: #b0162c; background: #fff1f2; }
 .admin-donation-qris-image svg { color: #9aacc3; }
 .admin-donation-qris-image strong { font-size: 12px; font-weight: 600; }
 .admin-donation-qris-image small { font-size: 10px; line-height: 1.5; }
@@ -144,9 +151,9 @@
   .admin-donation-card-body, .admin-donation-notes, .admin-donation-readiness { gap: 12px; padding: 12px 14px; }
   .admin-donation-qris-upload { grid-template-columns: 1fr; gap: 10px; }
   .admin-donation-qris-image { max-width: 200px; width: 100%; padding: 10px; justify-self: center; }
+  .admin-donation button.admin-donation-qris-edit-fab { display: inline-grid; place-items: center; }
   .admin-donation-qris-image img { height: 110px; }
-  .admin-donation-upload-buttons { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 8px; }
-  .admin-donation-upload-buttons button { flex: 1 1 auto; min-height: 34px; padding: 6px 8px; font-size: 11.5px; white-space: nowrap; }
+  .admin-donation-upload-buttons { display: none; }
   .admin-donation button { min-height: 36px; padding: 7px 12px; border-radius: 9px; font-size: 12px; }
   .admin-donation button.admin-donation-bank-remove { min-height: 30px; padding: 4px 10px; font-size: 11px; }
   .admin-donation-bank-group { gap: 10px; }

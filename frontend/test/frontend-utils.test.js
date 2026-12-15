@@ -12,6 +12,7 @@ import {
   toIsoDate,
 } from '../src/utils/customDate.js'
 import {
+  formatReportDayMonth,
   formatReportPeriod,
   formatReportRange,
   formatReportYear,
@@ -199,6 +200,7 @@ test('reportFormatters dan reportPagination memformat rentang, catatan transfer,
   assert.equal(formatReportRange({ startDate: '2026-03-28', endDate: '2026-04-05' }), '28 Maret 2026 – 5 April 2026')
   assert.equal(formatReportPeriod({ startDate: '2026-04-01', endDate: '2026-04-30' }), 'April 2026')
   assert.equal(formatReportPeriod({ startDate: '2026-04-02', endDate: '2026-04-30' }), '2 April 2026 – 30 April 2026')
+  assert.equal(formatReportDayMonth('2026-09-05'), '05/09')
 
   assert.equal(getTransferNoteHeight([]), 0)
   assert.ok(
@@ -206,7 +208,7 @@ test('reportFormatters dan reportPagination memformat rentang, catatan transfer,
       { fromCategoryLabel: 'Kas', toCategoryLabel: 'Pembangunan', amount: 50000, date: '2026-04-10' },
     ]) > 0
   )
-  assert.throws(() => getSheetCapacity(30), /terlalu panjang/)
+  assert.throws(() => getSheetCapacity(45), /terlalu panjang/)
 
   assert.equal(
     describeSheet({ income: [{ id: 1 }, { id: 2 }], incomeStart: 1, expense: [{ id: 3 }], expenseStart: 1, showSummary: true }),

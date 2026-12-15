@@ -155,6 +155,11 @@ export default function AdminTransactionFields({
   return <>
       <div className="admin-transaction-row">
         <div className="admin-transaction-field">
+          {fieldLabel('amount', 'Nominal', true)}
+          <AdminRupiahInput {...attributes('amount')} required />
+          {error('amount')}
+        </div>
+        <div className="admin-transaction-field">
           {fieldLabel('date', 'Tanggal', true)}
           <CustomDatePicker
             id="admin-transaction-date"
@@ -168,11 +173,6 @@ export default function AdminTransactionFields({
             onChange={(nextDate) => change('date', nextDate)}
           />
           {error('date')}
-        </div>
-        <div className="admin-transaction-field">
-          {fieldLabel('amount', 'Nominal', true)}
-          <AdminRupiahInput {...attributes('amount')} required />
-          {error('amount')}
         </div>
       </div>
 

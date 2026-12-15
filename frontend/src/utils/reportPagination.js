@@ -2,9 +2,10 @@ import { formatTransferNote } from './reportFormatters.js'
 
 // Ukuran piksel CSS pada 96 dpi, sebanding dengan A4 lanskap 297 × 210 mm.
 export const REPORT_SHEET_LAYOUT = Object.freeze({
-  width: 1122.52, height: 793.7, padding: 18, header: 34, gap: 8,
-  columnHeader: 28, columnLabels: 15, row: 24, footer: 12, footerGap: 6,
-  summaryGap: 10, summaryHeading: 18, summaryTitleGap: 4, summaryHeader: 20, summaryRow: 21,
+  width: 1122.52, height: 793.7, padding: 16, header: 28, gap: 6,
+  columnHeader: 19, columnLabels: 16, row: 17, footer: 12, footerGap: 5,
+  summaryGap: 8, summaryHeading: 0, summaryTitleGap: 0, summaryHeader: 17, summaryRow: 17,
+  summaryBorder: 2,
   transferNoteGap: 4, transferNoteLine: 10, transferNoteCharsPerLine: 220,
 })
 
@@ -21,7 +22,7 @@ export function getSheetCapacity(categoryCount, summaryExtra = 0) {
   // Kurangi 2px untuk border atas/bawah panel kolom transaksi agar tidak pernah melampaui tepi kertas.
   const baseSpace = layout.height - 2 * layout.padding - layout.header - layout.gap - layout.columnHeader - layout.columnLabels - 2
   const multiSpace = baseSpace - layout.footer - layout.footerGap
-  const summaryHeight = layout.summaryHeading + layout.summaryTitleGap + layout.summaryHeader + (categoryCount + 1) * layout.summaryRow + summaryExtra
+  const summaryHeight = layout.summaryHeading + layout.summaryTitleGap + layout.summaryHeader + (categoryCount + 1) * layout.summaryRow + layout.summaryBorder + summaryExtra
   const regular = Math.floor(multiSpace / layout.row)
   const final = Math.floor((multiSpace - layout.summaryGap - summaryHeight) / layout.row)
   const singleFinal = Math.floor((baseSpace - layout.summaryGap - summaryHeight) / layout.row)
@@ -36,12 +37,12 @@ export function paginateReport(report) {
   const capacity = getSheetCapacity(report.summary.rows.length, getTransferNoteHeight(report.summary.transfers))
   const longest = Math.max(income.length, expense.length)
   const count = longest <= capacity.singleFinal ? 1 : Math.ceil((longest - capacity.final) / capacity.regular) + 1
-  const lastLimit = count === 1 ? capacity.singleFinal : capacity.final
   let offset = 0
   return Array.from({ length: count }, (_, index) => {
     const showSummary = index === count - 1
-    const remaining = longest - offset
-    const size = showSummary ? lastLimit : remaining > capacity.regular ? capacity.regular : Math.max(1, remaining - lastLimit)
+    const remaining = Math.max(0, longest - offset)
+    // Isi setiap halaman non-terakhir hingga penuh sebelum meluber ke halaman berikutnya.
+    const size = showSummary ? remaining : Math.min(remaining, capacity.regular)
     const page = {
       number: index + 1, showSummary, incomeStart: offset + 1, expenseStart: offset + 1,
       income: income.slice(offset, offset + size).map((item) => ({ ...item })),

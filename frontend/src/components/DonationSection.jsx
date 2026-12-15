@@ -55,7 +55,7 @@ export default function DonationSection({ donation }) {
 
   return (
     <section className="contact-donation" aria-labelledby="donation-heading">
-      <h2 id="donation-heading">Infaq</h2>
+      <h2 id="donation-heading" data-reveal>Infaq</h2>
       {visibleCards === 0 ? (
         <div className="contact-donation-empty">
           <HandHeart aria-hidden="true" />
@@ -67,7 +67,7 @@ export default function DonationSection({ donation }) {
       ) : (
         <div className={`contact-donation-grid${visibleCards === 1 ? ' contact-donation-grid--single' : ''}`}>
           {showQris && (
-            <article className="contact-donation-card">
+            <article className="contact-donation-card" data-reveal style={{ '--reveal-delay': '0ms' }}>
               <div className="contact-donation-heading"><h3>Pindai QRIS</h3></div>
               <p className="contact-donation-description">Pindai kode QRIS untuk infaq cepat dan aman.</p>
               <figure className="contact-qris">
@@ -77,7 +77,7 @@ export default function DonationSection({ donation }) {
             </article>
           )}
           {showBank && (
-            <article className="contact-donation-card">
+            <article className="contact-donation-card" data-reveal style={{ '--reveal-delay': `${showQris ? 60 : 0}ms` }}>
               <div className="contact-donation-heading"><h3>Transfer Bank</h3></div>
               <p className="contact-donation-description">Informasi rekening untuk infaq Anda.</p>
               {verifiedBanks.length === 2 ? (
@@ -113,7 +113,7 @@ export default function DonationSection({ donation }) {
         </p>
       )}
       {showWhatsappCta && (
-        <div className="contact-infaq-cta">
+        <div className="contact-infaq-cta" data-reveal style={{ '--reveal-delay': '120ms' }}>
           <div className="contact-infaq-cta-copy">
             <span className="contact-infaq-cta-icon" aria-hidden="true">
               <MessageCircle size={22} />

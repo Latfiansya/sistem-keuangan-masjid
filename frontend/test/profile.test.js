@@ -39,6 +39,8 @@ test('Profil mengikuti periode final, tujuh pengurus dan linimasa sumber', async
   ])
   const html = renderPage(ProfilePage, { content, error: '' })
   assert.equal((html.match(/class="profile-member"/g) || []).length, 7)
+  assert.doesNotMatch(html, /profile-member-avatar/)
+  assert.match(html, /class="profile-management"[^>]*><div class="page-container">/)
   assert.equal((html.match(/class="profile-timeline-row"/g) || []).length, 2)
   assert.equal((html.match(/<h1\b/g) || []).length, 1)
   assert.ok(html.includes('href="/kontak"'))

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import JSZip from 'jszip'
 
 const baseUrl = process.env.REPORT_BROWSER_QA_URL
 const apiUrl = process.env.REPORT_BROWSER_API_QA_URL
@@ -257,7 +256,7 @@ test('interaksi gate dan laporan pada Chrome terpisah', {
       await evaluate('document.querySelector(".financial-export button").click()')
       await waitFor('!!document.querySelector(".report-format-options")')
       assert.equal(await evaluate('document.querySelector("input[value=pdf]").checked'), true)
-      assert.match(await evaluate('document.querySelector(".report-export-period").textContent'), /17 transaksi masuk · 33 transaksi keluar · 2 lembar/)
+      assert.match(await evaluate('document.querySelector(".report-export-period").textContent'), /17 transaksi masuk · 33 transaksi keluar · 1 lembar/)
       assert.equal(await evaluate('location.pathname'), '/laporan-keuangan')
     })
     await t.test('pilihan PDF dan PNG dapat diganti dan status aktif mengikuti radio', async () => {
@@ -269,13 +268,13 @@ test('interaksi gate dan laporan pada Chrome terpisah', {
     })
     await t.test('lanjut PDF menampilkan seluruh baris dan ringkasan pada halaman terakhir', async () => {
       await evaluate('document.querySelector(".report-export-actions .export-button--primary").click()')
-      await waitFor('document.querySelectorAll(".report-sheet").length === 2')
+      await waitFor('document.querySelectorAll(".report-sheet").length === 1')
       assert.equal(await evaluate(`([...document.querySelectorAll('.report-sheet .financial-category')]).every(e => {
         const style = getComputedStyle(e), box = e.getBoundingClientRect(), cell = e.closest('td, th').getBoundingClientRect()
         return style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.borderRadius === '0px' && e.scrollWidth <= e.clientWidth && box.right <= cell.right
       })`), true)
       assert.equal(await evaluate('document.querySelectorAll(".report-sheet [data-transaction-id]").length'), 50)
-      assert.equal(await evaluate('document.querySelector(".report-sheet").querySelectorAll(".financial-summary--sheet").length'), 0)
+      assert.equal(await evaluate('document.querySelector(".report-sheet").querySelectorAll(".financial-summary--sheet").length'), 1)
       assert.equal(await evaluate('document.querySelector(".financial-summary--sheet tfoot td:last-child").textContent'), '20.484.700')
       assert.equal(await evaluate('document.querySelectorAll(".report-preview-toolbar-actions button:disabled, .report-export-actions button:disabled").length'), 0)
       await evaluate('window.__qaSheetContent = [...document.querySelectorAll(".report-sheet")].map(e=>e.outerHTML).join("")')
@@ -283,14 +282,14 @@ test('interaksi gate dan laporan pada Chrome terpisah', {
     await t.test('mengganti pratinjau ke PNG mempertahankan isi lembar dan total', async () => {
       await evaluate('document.querySelectorAll(".report-preview-format button")[1].click()')
       assert.equal(await evaluate('[...document.querySelectorAll(".report-sheet")].map(e=>e.outerHTML).join("") === window.__qaSheetContent'), true)
-      assert.match(await evaluate('document.querySelector(".report-preview-page-label h3").textContent'), /Gambar 1 dari 2/)
+      assert.match(await evaluate('document.querySelector(".report-preview-page-label h3").textContent'), /Gambar 1 dari 1/)
       assert.equal(await evaluate('document.querySelectorAll(".report-preview-toolbar-actions button").length'), 1)
-      assert.equal(await evaluate('document.querySelector(".report-preview-toolbar-actions button").textContent'), 'Unduh ZIP · 2 PNG')
+      assert.equal(await evaluate('document.querySelector(".report-preview-toolbar-actions button").textContent'), 'Unduh PNG')
       assert.equal(await evaluate('document.querySelectorAll("[download], canvas, iframe").length'), 0)
     })
-    await t.test('ekspor PDF nyata berisi dua halaman A4 dan submit ganda hanya mengunduh satu berkas', async () => {
+    await t.test('ekspor PDF nyata berisi satu halaman A4 dan submit ganda hanya mengunduh satu berkas', async () => {
       await evaluate('document.querySelector(".report-preview-format button").click()')
-      assert.equal(await evaluate('document.querySelector(".report-preview-toolbar-actions button").textContent'), 'Unduh PDF · 2 halaman')
+      assert.equal(await evaluate('document.querySelector(".report-preview-toolbar-actions button").textContent'), 'Unduh PDF · 1 halaman')
       const index = downloads.length
       await evaluate('document.querySelectorAll(".report-preview-toolbar-actions .export-button--primary, .report-export-actions .export-button--primary").forEach(button => { for (let i = 0; i < 5; i++) button.click() })')
       assert.equal(await evaluate('document.querySelector(".report-preview-toolbar-actions").getAttribute("aria-busy")'), 'true')
@@ -299,17 +298,15 @@ test('interaksi gate dan laporan pada Chrome terpisah', {
       const file = await readDownload(index)
       assert.equal(downloads.length, index + 1)
       assert.equal(file.suggestedFilename, 'laporan-keuangan-masjid-al-hidayah-2026-04.pdf')
-      checkPdf(file, 2)
+      checkPdf(file, 1)
       assert.equal(await evaluate('[...document.querySelectorAll(".report-sheet")].map(e=>e.outerHTML).join("") === window.__qaSheetContent'), true)
     })
-    await t.test('ekspor PNG jamak menghasilkan ZIP dengan dua PNG 2× yang berurutan', async () => {
+    await t.test('ekspor PNG tunggal menghasilkan satu PNG 2× langsung', async () => {
       await evaluate('document.querySelectorAll(".report-preview-format button")[1].click()')
-      assert.match(await evaluate('document.querySelector(".report-preview-meta").textContent'), /ZIP/)
+      assert.match(await evaluate('document.querySelector(".report-preview-meta").textContent'), /1 gambar PNG/)
       const file = await exportCurrent()
-      assert.equal(file.suggestedFilename, 'laporan-keuangan-masjid-al-hidayah-2026-04.zip')
-      const zip = await JSZip.loadAsync(file.bytes, { checkCRC32: true })
-      assert.deepEqual(Object.keys(zip.files), ['halaman-01.png', 'halaman-02.png'])
-      for (const image of Object.values(zip.files)) checkPng(await image.async('uint8array'))
+      assert.equal(file.suggestedFilename, 'laporan-keuangan-masjid-al-hidayah-2026-04.png')
+      checkPng(file.bytes)
     })
     await t.test('render kosong ditolak tanpa mengunduh dan tombol dapat dicoba kembali', async () => {
       const count = downloads.length
@@ -495,7 +492,7 @@ test('interaksi gate dan laporan pada Chrome terpisah', {
         await waitFor('!!document.querySelector(".report-format-options")')
         assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false)
         await evaluate('document.querySelector(".report-export-actions .export-button--primary").click()')
-        await waitFor('document.querySelectorAll(".report-sheet").length === 2')
+        await waitFor('document.querySelectorAll(".report-sheet").length === 1')
         assert.equal(await evaluate('document.querySelectorAll(".report-sheet [data-transaction-id]").length'), 50)
         assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false)
         if (width < 768) await panRight('.report-sheet-scroll')
@@ -552,22 +549,20 @@ test('interaksi gate dan laporan pada Chrome terpisah', {
       await waitFor('document.querySelectorAll(".financial-transactions-table tbody tr").length === 50')
       assert.equal(await evaluate('!!document.querySelector("dialog")'), false)
     })
-    await t.test('ekspor mobile memakai dua lembar yang sama dan menghasilkan PDF serta ZIP PNG nyata', async () => {
+    await t.test('ekspor mobile memakai satu lembar yang sama dan menghasilkan PDF serta PNG nyata', async () => {
       for (const width of [360, 390]) {
         await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: false })
         await send('Page.navigate', { url: `${baseUrl}/laporan-keuangan?qa=export-mobile-${width}` })
         await waitFor('document.querySelectorAll(".financial-transactions-table tbody tr").length === 50')
         await clickVisible('.financial-export button')
         await clickVisible('.report-export-actions .export-button--primary')
-        await waitFor('document.querySelectorAll(".report-sheet").length === 2')
+        await waitFor('document.querySelectorAll(".report-sheet").length === 1')
         assert.equal(await evaluate('new Set([...document.querySelectorAll("[data-transaction-id]")].map(e=>e.dataset.transactionId)).size'), 50)
         assert.match(await evaluate('document.querySelector(".report-sheet .financial-summary-table tfoot td:last-child").textContent'), /20\.484\.700/)
         const pdf = await exportCurrent()
-        checkPdf(pdf, 2)
+        checkPdf(pdf, 1)
         await clickVisible('.report-preview-format button:nth-child(2)')
-        const zip = await JSZip.loadAsync((await exportCurrent()).bytes, { checkCRC32: true })
-        assert.deepEqual(Object.keys(zip.files), ['halaman-01.png', 'halaman-02.png'])
-        for (const file of Object.values(zip.files)) checkPng(await file.async('nodebuffer'))
+        checkPng((await exportCurrent()).bytes)
       }
     })
     await t.test('Navbar publik tetap terlihat dan dapat dipakai saat scroll tanpa masuk ke layout laporan', async () => {
