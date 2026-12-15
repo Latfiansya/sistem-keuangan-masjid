@@ -12,6 +12,7 @@ import {
   toIsoDate,
 } from '../src/utils/customDate.js'
 import {
+  formatReportCompactDate,
   formatReportDayMonth,
   formatReportPeriod,
   formatReportRange,
@@ -201,6 +202,8 @@ test('reportFormatters dan reportPagination memformat rentang, catatan transfer,
   assert.equal(formatReportPeriod({ startDate: '2026-04-01', endDate: '2026-04-30' }), 'April 2026')
   assert.equal(formatReportPeriod({ startDate: '2026-04-02', endDate: '2026-04-30' }), '2 April 2026 – 30 April 2026')
   assert.equal(formatReportDayMonth('2026-09-05'), '05/09')
+  assert.equal(formatReportCompactDate('2026-09-05'), '05/09/2026')
+  assert.equal(formatReportCompactDate('invalid'), 'invalid')
 
   assert.equal(getTransferNoteHeight([]), 0)
   assert.ok(

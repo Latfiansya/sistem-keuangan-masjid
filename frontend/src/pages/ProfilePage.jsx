@@ -3,6 +3,9 @@ import { useOutletContext } from 'react-router'
 import Button from '../components/Button.jsx'
 import VisionMission from '../components/VisionMission.jsx'
 
+const DEFAULT_CONTACT_DESCRIPTION =
+  'Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq? Pengurus takmir siap membantu Anda.'
+
 export default function ProfilePage() {
   const { content, error } = useOutletContext()
   if (error) return <p role="alert" className="profile-status page-container">{error}</p>
@@ -10,6 +13,7 @@ export default function ProfilePage() {
   const { profile, statistics, vision, missions } = content
   if (!profile) return <p role="status" className="profile-status page-container">Profil masjid belum tersedia.</p>
   const profileStatistics = statistics.filter((statistic) => ['area', 'capacity'].includes(statistic.id))
+  const contactDescription = profile.contactDescription?.trim() || DEFAULT_CONTACT_DESCRIPTION
 
   return (
     <>
@@ -72,7 +76,7 @@ export default function ProfilePage() {
       <section className="profile-contact profile-wide-container" aria-labelledby="profile-contact-heading">
         <div className="profile-contact-panel" data-reveal>
           <h2 id="profile-contact-heading">{profile.contactTitle}</h2>
-          <p>{profile.contactDescription}</p>
+          <p>{contactDescription}</p>
           <Button to="/kontak">Hubungi Takmir</Button>
         </div>
       </section>

@@ -57,6 +57,8 @@ test('kategori menangani loading/error dan menampilkan tiga kategori dengan tuju
   assert.match(html, /Kotak Jum&#x27;at Berkah/)
   assert.match(html, /Kotak Pembangunan &amp; Pemeliharaan/)
   assert.match(html, /Saldo Awal \(Rp\)/)
+  assert.match(html, /<thead><tr><th scope="col">Kategori<\/th><th scope="col">Aksi<\/th><\/tr><\/thead>/)
+  assert.doesNotMatch(html, /<th scope="col">No<\/th>/)
   assert.doesNotMatch(html, /<form|<input|<dialog|<a\b/)
 })
 

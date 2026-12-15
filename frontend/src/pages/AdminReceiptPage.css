@@ -12,26 +12,26 @@
 @keyframes admin-receipt-spin { to { transform: rotate(360deg); } }
 
 /* Modal form buat/ubah kwitansi. */
-.admin-receipt-dialog { inset: 0; width: min(520px, calc(100% - 32px)); max-width: none; max-height: calc(var(--receipt-viewport-height, 100dvh) - 32px); margin: auto; padding: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 16px; color: #34465f; background: #fff; font-family: "Plus Jakarta Sans", Arial, sans-serif; box-shadow: 0 24px 64px #00000040; }
+.admin-receipt-dialog { inset: 0; width: min(540px, calc(100% - 24px)); max-width: none; max-height: calc(var(--receipt-viewport-height, 100dvh) - 24px); margin: auto; padding: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: var(--radius-lg, 18px); color: #34465f; background: #fff; font-family: "Plus Jakarta Sans", Arial, sans-serif; box-shadow: 0 24px 64px #00000040; }
 .admin-receipt-dialog::backdrop { background: #08180c88; }
-.admin-receipt-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; border-bottom: 1px solid #f1f5f9; }
-.admin-receipt-dialog h2 { margin: 0; letter-spacing: normal; font-size: 18px; font-weight: 750; line-height: 1.5; }
-.admin-receipt-dialog > header button { display: grid; place-items: center; width: 36px; height: 36px; margin-right: -8px; border: 0; border-radius: 8px; color: #8299b9; background: transparent; cursor: pointer; }
+.admin-receipt-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; border-bottom: 1px solid #f1f5f9; }
+.admin-receipt-dialog h2 { margin: 0; letter-spacing: normal; font-size: 19px; font-weight: 750; line-height: 1.3; }
+.admin-receipt-dialog > header button { display: grid; place-items: center; width: 34px; height: 34px; margin-right: -4px; border: 0; border-radius: 10px; color: #8299b9; background: transparent; cursor: pointer; }
 .admin-receipt-dialog > header button:hover { color: #34465f; background: #f1f5f9; }
-.admin-receipt-dialog > form { display: grid; gap: 14px; padding: 16px 24px 22px; }
+.admin-receipt-dialog > form { display: grid; gap: 11px; padding: 14px 18px 16px; }
 .admin-receipt-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
 .admin-receipt-field { min-width: 0; }
-.admin-receipt-field label { display: flex; gap: 2px; margin-bottom: 5px; font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+.admin-receipt-field label { display: flex; gap: 2px; margin-bottom: 4px; font-size: 13px; font-weight: 650; line-height: 1.3; }
 .admin-receipt-field label > span { color: #e62740; }
-.admin-receipt-field input { display: block; width: 100%; min-width: 0; min-height: 38px; padding: 8px 11px; border: 1px solid #e1e9f4; border-radius: 12px; background: #f7f9fc; color: #34465f; font: inherit; font-size: 13.5px; line-height: 1.4; }
+.admin-receipt-field input { display: block; width: 100%; min-width: 0; min-height: 38px; padding: 8px 11px; border: 1px solid #dbe4f0; border-radius: 11px; background: #f7f9fc; color: #34465f; font: inherit; font-size: 13.5px; line-height: 1.35; }
 .admin-receipt-field .admin-rupiah-input > input[type="text"] { padding-left: 38px; }
 .admin-receipt-field .admin-rupiah-input > span { left: 11px; font-size: 13px; }
 .admin-receipt-field input::placeholder { color: #8b97a8; opacity: 1; }
 .admin-receipt-field [aria-invalid="true"] { border-color: #bc2439; }
-.admin-receipt-error { margin: 6px 0 0; color: #b81c30; font-size: 12px; line-height: 1.5; }
+.admin-receipt-error { margin: 4px 0 0; color: #b81c30; font-size: 11.5px; line-height: 1.4; }
 .admin-receipt-dialog .admin-receipt-note { margin: 0; }
-.admin-receipt-dialog > form > footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
-.admin-receipt-dialog > form > footer button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 16px; border: 1px solid #e1e9f4; border-radius: 14px; color: #34465f; background: #f7f9fc; font-size: 14px; cursor: pointer; }
+.admin-receipt-dialog > form > footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 4px; padding-top: 10px; border-top: 1px solid #edf2f7; }
+.admin-receipt-dialog > form > footer button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 92px; min-height: 38px; padding: 8px 16px; border: 1px solid #e1e9f4; border-radius: 11px; color: #34465f; background: #f7f9fc; font-size: 13.5px; font-weight: 650; white-space: nowrap; cursor: pointer; }
 .admin-receipt-dialog > form > footer .admin-receipt-confirm { border-color: #14813b; color: #fff; background: #14813b; font-weight: 600; }
 .admin-receipt-dialog > form > footer button:hover { filter: brightness(.95); }
 .admin-receipt-dialog :focus-visible { outline: 3px solid #d58b00; outline-offset: 3px; }
@@ -198,9 +198,9 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 40px;
+  min-height: 38px;
   padding: 8px 16px;
-  border-radius: 12px;
+  border-radius: 11px;
   font: inherit;
   font-size: 13.5px;
   font-weight: 650;
@@ -281,9 +281,9 @@
   .admin-receipt-create { width: auto; min-height: 36px; padding: 7px 12px; border-radius: 10px; font-size: 12.5px; gap: 6px; }
   .admin-receipt-create svg { width: 15px; height: 15px; }
   .admin-receipt-note { font-size: 11.5px; line-height: 1.45; }
-  .admin-receipt-dialog { width: calc(100% - 16px); max-height: calc(var(--receipt-viewport-height, 100dvh) - 16px); border-radius: 16px; }
-  .admin-receipt-dialog > header { padding: 10px 14px; }
-  .admin-receipt-dialog h2 { font-size: 17px; }
+  .admin-receipt-dialog { width: calc(100% - 16px); max-height: calc(var(--receipt-viewport-height, 100dvh) - 16px); border-radius: var(--radius-lg, 18px); }
+  .admin-receipt-dialog > header { padding: 12px 14px; }
+  .admin-receipt-dialog h2 { font-size: 17.5px; }
   .admin-receipt-dialog > header button { width: 32px; height: 32px; min-height: 32px; }
   .admin-receipt-dialog > form { gap: 10px; padding: 12px 14px 14px; }
   .admin-receipt-row { gap: 8px; }

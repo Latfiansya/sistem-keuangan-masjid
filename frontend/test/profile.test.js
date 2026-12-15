@@ -44,6 +44,13 @@ test('Profil mengikuti periode final, tujuh pengurus dan linimasa sumber', async
   assert.equal((html.match(/class="profile-timeline-row"/g) || []).length, 2)
   assert.equal((html.match(/<h1\b/g) || []).length, 1)
   assert.ok(html.includes('href="/kontak"'))
+
+  // Mode API mengirim contactDescription kosong: pastikan kalimat fallback tampil di panel Hubungi Takmir.
+  const apiLike = structuredClone(content)
+  apiLike.profile.contactTitle = 'Hubungi Takmir'
+  apiLike.profile.contactDescription = ''
+  const apiHtml = renderPage(ProfilePage, { content: apiLike, error: '' })
+  assert.match(apiHtml, /Pengurus takmir siap membantu Anda\./)
 })
 
 test('statistik dan visi-misi Beranda/Profil konsisten serta salinan terisolasi', async () => {

@@ -61,22 +61,22 @@
 .admin-transaction-not-found a { color: #087815; }
 .admin-transaction-page :focus-visible, .admin-transaction-delete :focus-visible { outline: 3px solid #d58b00; outline-offset: 3px; }
 .admin-transaction-page button:hover, .admin-transaction-primary:hover { filter: brightness(.95); }
-.admin-transaction-delete { position: fixed; top: 50%; bottom: auto; width: min(600px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: 0 auto; transform: translateY(-50%); overflow-y: auto; padding: 30px; border: 0; border-radius: var(--radius-lg, 18px); color: #253247; background: white; box-shadow: 0 24px 64px #0003; font-family: inherit; }
+.admin-transaction-delete { position: fixed; top: 50%; bottom: auto; width: min(520px, calc(100% - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: 0 auto; transform: translateY(-50%); overflow-y: auto; padding: 20px; border: 0; border-radius: var(--radius-lg, 18px); color: #253247; background: white; box-shadow: 0 24px 64px #0003; font-family: inherit; }
 .admin-transaction-delete::backdrop { background: #18233580; }
-.admin-transaction-delete-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; color: #f12d3f; background: #fff1f2; }
-.admin-transaction-delete-close { position: absolute; top: 24px; right: 24px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; color: #7b8799; background: transparent; cursor: pointer; }
-.admin-transaction-delete h2 { margin: 26px 0 12px; font-size: 26px; line-height: 1.3; letter-spacing: normal; }
-.admin-transaction-delete > p { margin: 0 0 24px; color: #758296; font-size: 14px; line-height: 1.6; }
-.admin-transaction-delete-summary { display: grid; grid-template-columns: 1fr auto; gap: 14px; padding: 20px; border: 1px solid #e1e9f4; border-radius: 16px; background: #f7f9fc; overflow-wrap: anywhere; }
-.admin-transaction-delete-summary span { grid-column: 1 / -1; color: #758296; font-size: 13px; line-height: 1.5; }
-.admin-transaction-delete .admin-transaction-delete-warning { display: flex; gap: 12px; align-items: flex-start; margin: 24px 0; padding: 16px; border-radius: 14px; color: #d42738; background: #fff1f2; font-size: 13px; }
+.admin-transaction-delete-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: #f12d3f; background: #fff1f2; }
+.admin-transaction-delete-close { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; color: #7b8799; background: transparent; cursor: pointer; }
+.admin-transaction-delete h2 { margin: 14px 0 8px; font-size: 20px; line-height: 1.3; letter-spacing: normal; }
+.admin-transaction-delete > p { margin: 0 0 16px; color: #758296; font-size: 13.5px; line-height: 1.5; }
+.admin-transaction-delete-summary { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 14px 16px; border: 1px solid #e1e9f4; border-radius: 12px; background: #f7f9fc; overflow-wrap: anywhere; }
+.admin-transaction-delete-summary span { grid-column: 1 / -1; color: #758296; font-size: 12.5px; line-height: 1.45; }
+.admin-transaction-delete .admin-transaction-delete-warning { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0; padding: 12px 14px; border-radius: 12px; color: #d42738; background: #fff1f2; font-size: 12.5px; }
 .admin-transaction-delete-warning svg { flex-shrink: 0; }
-.admin-transaction-delete form { display: grid; gap: 10px; }
-.admin-transaction-delete label { font-size: 14px; font-weight: 650; }
-.admin-transaction-delete input { width: 100%; min-width: 0; min-height: 48px; padding: 12px 14px; border: 1px solid #e1e9f4; border-radius: 14px; color: #253247; font: inherit; }
-.admin-transaction-delete small { color: #758296; font-size: 12px; }
-.admin-transaction-delete footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; }
-.admin-transaction-delete footer button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; border: 1px solid #e1e9f4; border-radius: 14px; color: #43546b; background: white; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.admin-transaction-delete form { display: grid; gap: 8px; }
+.admin-transaction-delete label { font-size: 13px; font-weight: 650; }
+.admin-transaction-delete input { width: 100%; min-width: 0; min-height: 38px; padding: 8px 12px; border: 1px solid #dbe4f0; border-radius: 11px; color: #253247; font: inherit; font-size: 13.5px; }
+.admin-transaction-delete small { color: #758296; font-size: 11.5px; }
+.admin-transaction-delete footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #edf2f7; }
+.admin-transaction-delete footer button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 92px; min-height: 38px; padding: 8px 16px; border: 1px solid #e1e9f4; border-radius: 11px; color: #43546b; background: white; font: inherit; font-size: 13.5px; font-weight: 650; white-space: nowrap; cursor: pointer; }
 .admin-transaction-delete footer button[type=submit] { color: white; border-color: #e52229; background: #e52229; }
 .admin-transaction-delete footer button:disabled { cursor: not-allowed; color: #9aa6b7; border-color: #e6e9ed; background: #e6e9ed; }
 @media (max-width: 1200px) { .admin-transaction-columns { grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); } }

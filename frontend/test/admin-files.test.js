@@ -86,13 +86,14 @@ test('hash foto bawaan sesuai aset dan overlay hero tetap tampil untuk salinan f
   const { readFile } = await import('node:fs/promises')
   const { DEFAULT_MASJID_PHOTO_SHA256S, isDefaultMasjidPhoto } = await server.ssrLoadModule('/src/utils/uploadedImage.js')
   const asset = await readFile(fileURLToPath(new URL('../public/assets/masjid-background.webp', import.meta.url)))
-  const [assetHash, originalPngHash] = DEFAULT_MASJID_PHOTO_SHA256S
+  const [assetHash, originalPngHash, legacyWebpHash] = DEFAULT_MASJID_PHOTO_SHA256S
   assert.equal(createHash('sha256').update(asset).digest('hex'), assetHash)
   assert.equal(isDefaultMasjidPhoto({ photoPath: null }), true)
   assert.equal(isDefaultMasjidPhoto({ photoPath: '/images/Background Pict.png' }), true)
   const photoPath = (hash) => `/api/public/files/masjid-photo/${hash}`
   assert.equal(isDefaultMasjidPhoto({ photoPath: photoPath(assetHash), photoSha256: assetHash }), true)
   assert.equal(isDefaultMasjidPhoto({ photoPath: photoPath(originalPngHash), photoSha256: originalPngHash }), true)
+  assert.equal(isDefaultMasjidPhoto({ photoPath: photoPath(legacyWebpHash), photoSha256: legacyWebpHash }), true)
   assert.equal(isDefaultMasjidPhoto({ photoPath: photoPath('f'.repeat(64)), photoSha256: 'f'.repeat(64) }), false)
   assert.equal(isDefaultMasjidPhoto({ photoPath: photoPath('f'.repeat(64)) }), false)
 })

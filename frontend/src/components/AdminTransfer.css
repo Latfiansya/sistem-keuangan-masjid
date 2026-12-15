@@ -1,19 +1,19 @@
 .admin-transfer-history { box-shadow: 0 6px 20px #345d8308; }
-.admin-transfer-history-heading { padding: 16px 24px 14px; border-bottom: 1px solid #f1f5f9; }
-.admin-transfer-history-heading h2 { font-size: 20px; }
-.admin-transfer-history-heading p { margin: 2px 0 0; color: #8b9fbf; font-size: 13px; line-height: 1.5; }
-.admin-transfer-state { margin: 0; padding: 20px 24px; color: #61768e; font-size: 13px; line-height: 1.5; }
-.admin-transfer-list { display: grid; margin: 0; padding: 8px 12px 12px; list-style: none; }
-.admin-transfer-item { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }
+.admin-transfer-history-heading { padding: 14px 20px 12px; border-bottom: 1px solid #f1f5f9; }
+.admin-transfer-history-heading h2 { font-size: 18px; }
+.admin-transfer-history-heading p { margin: 2px 0 0; color: #8b9fbf; font-size: 12.5px; line-height: 1.45; }
+.admin-transfer-state { margin: 0; padding: 18px 20px; color: #61768e; font-size: 13px; line-height: 1.5; }
+.admin-transfer-list { display: grid; margin: 0; padding: 6px 12px 10px; list-style: none; }
+.admin-transfer-item { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 9px 10px; border-bottom: 1px solid #f1f5f9; }
 .admin-transfer-item:last-child { border-bottom: 0; }
-.admin-transfer-icon { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 12px; color: #1f6fb2; background: #eaf3fc; }
+.admin-transfer-icon { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; color: #1f6fb2; background: #eaf3fc; }
 .admin-transfer-copy { flex: 1; min-width: 0; }
-.admin-transfer-route { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; color: #34465f; font-size: 14px; font-weight: 650; line-height: 1.5; }
+.admin-transfer-route { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; color: #34465f; font-size: 13.5px; font-weight: 650; line-height: 1.4; }
 .admin-transfer-route svg { flex-shrink: 0; color: #8b9fbf; }
-.admin-transfer-meta { margin: 2px 0 0; color: #8091aa; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
-.admin-transfer-amount { flex-shrink: 0; color: #1f6fb2; font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.admin-transfer-delete { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; color: #ff2138; background: transparent; cursor: pointer; }
-.admin-transfer-delete:hover { background: #fff2f4; }
+.admin-transfer-meta { margin: 2px 0 0; color: #8091aa; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.admin-transfer-amount { flex-shrink: 0; color: #1f6fb2; font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.admin-transfer-delete { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; padding: 0; border: 1px solid #fbd0d6; border-radius: 9px; color: #c41d34; background: #fff5f6; cursor: pointer; }
+.admin-transfer-delete:hover { background: #ffe7ea; }
 .admin-transfer-help { margin: 0; color: #61748e; font-size: 12px; line-height: 1.5; }
 .admin-crud-dialog.admin-transfer-dialog { background: #eaf3fc; }
 .admin-crud-dialog.admin-transfer-dialog > form { border-color: #b7d2eb; }

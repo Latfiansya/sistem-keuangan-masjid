@@ -9,12 +9,32 @@
 
 .admin-login *, .admin-login *::before, .admin-login *::after { box-sizing: border-box; }
 .admin-login-brand {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   min-width: 0;
   display: flex;
   align-items: flex-end;
   padding: clamp(28px, 2.8vw, 58px);
   color: #fff;
-  background: linear-gradient(180deg, #2589d838 0%, #208b9d85 40%, #007300d6 100%), url("/assets/masjid-background.webp") center bottom / cover no-repeat;
+  background-color: #164f78;
+}
+/* Bleed 16px memotong potensi feathering WebP lama agar keempat tepi panel foto 100% rapat. */
+.admin-login-brand::before {
+  content: "";
+  position: absolute;
+  inset: -16px;
+  z-index: -2;
+  background: url("/assets/masjid-background.webp") center bottom / cover no-repeat;
+  pointer-events: none;
+}
+.admin-login-brand::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #2589d838 0%, #208b9d85 40%, #007300d6 100%);
+  pointer-events: none;
 }
 .admin-login-brand-copy { width: 100%; }
 .admin-login-logo { display: block; width: clamp(180px, 12vw, 250px); max-width: 100%; height: auto; margin-bottom: 28px; }
@@ -57,11 +77,13 @@
 
 @media (max-width: 767px) {
   .admin-login { display: flex; flex-direction: column; min-height: 100svh; }
-  .admin-login-brand { flex: 0 0 auto; align-items: center; padding: 18px 16px; background: linear-gradient(180deg, rgba(0, 78, 0, 0.68) 0%, rgba(0, 107, 0, 0.88) 100%), url("/assets/masjid-background.webp") center 68% / cover no-repeat; }
-  .admin-login-brand-copy { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 12px; max-width: 100%; margin: 0; }
-  .admin-login-logo { width: 80px; flex-shrink: 0; margin: 0; }
-  .admin-login-brand h2 { min-width: 0; max-width: none; margin: 0; padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, 0.42); font-size: clamp(13px, 3.6vw, 15px); line-height: 1.2; white-space: normal; text-align: left; }
-  .admin-login-brand p { display: none; }
+  .admin-login-brand { flex: 0 0 auto; min-height: clamp(160px, 22svh, 200px); align-items: center; justify-content: center; padding: 18px 20px; }
+  .admin-login-brand::before { background-position: center 68%; }
+  .admin-login-brand::after { background: linear-gradient(180deg, rgba(16, 78, 52, 0.62) 0%, rgba(0, 96, 0, 0.88) 100%); }
+  .admin-login-brand-copy { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; max-width: 340px; margin: 0 auto; }
+  .admin-login-logo { width: 112px; flex-shrink: 0; margin: 0 0 2px; }
+  .admin-login-brand h2 { min-width: 0; max-width: none; margin: 0; padding: 0; border: 0; font-size: 16.5px; line-height: 1.2; font-weight: 800; white-space: normal; text-align: center; }
+  .admin-login-brand p { display: block; margin: 0; max-width: 36ch; color: #e2f1df; font-size: 11.5px; line-height: 1.35; }
   .admin-login-content { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 20px 16px; }
   .admin-login-card { padding: 24px 20px; border-radius: var(--radius-lg, 18px); }
   .admin-login-card h1 { font-size: 24px; }

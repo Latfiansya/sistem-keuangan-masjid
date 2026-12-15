@@ -36,8 +36,9 @@
 .admin-donation-qris-upload h4 { margin: 0 0 8px; font-size: 13px; font-weight: 700; }
 .admin-donation-help { margin: 8px 0 0; color: #758296; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
 .admin-donation-upload-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.admin-donation button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 9px 18px; border: 1px solid #dde5ef; border-radius: 10px; color: #43546b; background: white; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+.admin-donation button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 7px 14px; border: 1px solid #dde5ef; border-radius: 10px; color: #43546b; background: white; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
 .admin-donation .admin-donation-primary { color: white; border-color: #007500; background: #007500; }
+.admin-donation button.admin-donation-qris-remove { border-color: #f3c2c7; color: #af2338; background: #fff5f6; }
 .admin-donation button:not(:disabled):hover { filter: brightness(.95); }
 .admin-donation button:disabled { cursor: not-allowed; opacity: .45; }
 .admin-donation :focus-visible { outline: 3px solid #d58b00; outline-offset: 3px; }

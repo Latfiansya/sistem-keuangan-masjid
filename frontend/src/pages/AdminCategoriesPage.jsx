@@ -48,13 +48,12 @@ export default function AdminCategoriesPage() {
         <div className="admin-table-scroll" role="region" aria-label="Daftar kategori dana, dapat digeser pada layar kecil" tabIndex={0}>
           <table className="admin-categories-table">
             <caption className="sr-only">Kategori dana dalam sistem. Kategori yang digunakan transaksi dilindungi dari penghapusan.</caption>
-            <thead><tr><th scope="col">No</th><th scope="col">Kategori</th><th scope="col">Aksi</th></tr></thead>
-            <tbody>{categories.map((category, index) => <tr key={category.id} data-category-id={category.id}>
-              <td>{index + 1}</td>
+            <thead><tr><th scope="col">Kategori</th><th scope="col">Aksi</th></tr></thead>
+            <tbody>{categories.map((category) => <tr key={category.id} data-category-id={category.id}>
               <th scope="row"><span style={adminCategoryColorStyle(category.color)} className={`admin-category-badge admin-category-badge--${category.color}`}>{category.label}</span></th>
               <td><div className="admin-category-actions">
-                <button type="button" aria-label={`Ubah kategori ${category.label}`} onClick={(event) => openDialog('edit', category, event)}><Pencil size={16} aria-hidden="true" /></button>
-                <button type="button" aria-label={`Hapus kategori ${category.label}`} onClick={(event) => openDialog('delete', category, event)}><Trash2 size={16} aria-hidden="true" /></button>
+                <button type="button" aria-label={`Ubah kategori ${category.label}`} onClick={(event) => openDialog('edit', category, event)}><Pencil size={15} aria-hidden="true" /></button>
+                <button type="button" aria-label={`Hapus kategori ${category.label}`} onClick={(event) => openDialog('delete', category, event)}><Trash2 size={15} aria-hidden="true" /></button>
               </div></td>
             </tr>)}</tbody>
           </table>

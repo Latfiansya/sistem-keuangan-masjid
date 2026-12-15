@@ -52,43 +52,46 @@
 .admin-statistic--green .admin-statistic-label > span { color: #966400; background: #ffbf00; }
 .admin-statistic--green h2 { color: #ffe100; }
 .admin-statistic--expense .admin-statistic-label > span { color: #ff243c; background: #ffe1e4; }
-.admin-panel { min-width: 0; overflow: hidden; border-radius: 24px; background: #fff; }
-.admin-panel-heading { padding: 16px 24px 14px; }
-.admin-panel h2, .admin-transparency h2 { margin: 0; font-size: 24px; line-height: 1.4; letter-spacing: -.5px; font-weight: 750; }
-.admin-panel-heading .admin-updated { margin-top: 4px; padding: 3px 12px; font-size: 14px; }
-.admin-panel-heading .admin-updated i { width: 9px; height: 9px; }
-.admin-panel-heading > p { margin: 10px 0 0; color: #8b9fbf; font-size: 16px; line-height: 1.5; }
+.admin-panel { min-width: 0; overflow: hidden; border-radius: 20px; background: #fff; }
+.admin-panel-heading { padding: 14px 20px 12px; }
+.admin-panel h2, .admin-transparency h2 { margin: 0; font-size: 19px; line-height: 1.35; letter-spacing: -.4px; font-weight: 750; }
+.admin-panel-heading .admin-updated { margin-top: 4px; padding: 3px 12px; font-size: 12.5px; }
+.admin-panel-heading .admin-updated i { width: 8px; height: 8px; }
+.admin-panel-heading > p { margin: 4px 0 0; color: #8b9fbf; font-size: 13px; line-height: 1.45; }
 .admin-table-scroll { max-width: 100%; overflow-x: auto; }
 .admin-table-hint { display: none; }
-.admin-panel table { width: 100%; border-collapse: collapse; font-size: 16px; }
-.admin-panel th, .admin-panel td { padding: 18px 24px; border-top: 1px solid #f1f5f9; text-align: right; vertical-align: middle; }
-.admin-panel thead th { padding-top: 16px; padding-bottom: 16px; color: #8fa2be; font-size: 14px; line-height: 1.4; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
-.admin-balance-table { min-width: 840px; }
-.admin-balance-table tbody th { position: relative; width: 44%; min-width: 230px; padding-left: 40px; text-align: left; font-weight: 600; color: #43546b; }
+.admin-panel table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.admin-panel th, .admin-panel td { padding: 11px 16px; border-top: 1px solid #f1f5f9; text-align: right; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.admin-panel thead th { padding-top: 10px; padding-bottom: 10px; color: #8fa2be; font-size: 11px; line-height: 1.35; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; }
+.admin-balance-table { width: 100%; min-width: 0; }
+.admin-balance-table tbody th { position: relative; width: 34%; min-width: 170px; padding-left: 30px; text-align: left; font-weight: 600; color: #43546b; }
 .admin-balance-table th:first-child { text-align: left; }
-.admin-balance-table tbody td, .admin-balance-table tfoot { font-weight: 750; }
-.admin-category-dot { position: absolute; top: 50%; left: 24px; width: 8px; height: 8px; border-radius: 50%; background: var(--category-dot, #148447); }
-.admin-category-name { display: block; max-width: 245px; }
+.admin-balance-table tbody td, .admin-balance-table tfoot { font-weight: 700; white-space: nowrap; }
+.admin-category-dot { position: absolute; top: 50%; left: 16px; width: 7px; height: 7px; border-radius: 50%; background: var(--category-dot, #148447); transform: translateY(-50%); }
+.admin-category-name { display: block; max-width: 260px; overflow-wrap: break-word; }
 .admin-panel .admin-money-income { color: #00a775; }
 .admin-panel .admin-money-expense { color: #ff2138; }
 .admin-panel .admin-money-closing { color: #129342; }
 .admin-balance-table tfoot { background: #f5fdf9; }
-.admin-transparency { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 120px; padding: 28px 32px; border-radius: 24px; color: #fff; background: linear-gradient(90deg, #f59c08f5 0%, #ff7b07e6 49%, #ffc400ed 100%), url("/assets/masjid-background.webp") center 65% / cover; box-shadow: 0 6px 12px #af8b5424; }
-.admin-transparency p { margin: 4px 0 0; color: #fff3d2; font-size: 14px; line-height: 1.5; }
+.admin-transparency { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 112px; padding: 24px 28px; border-radius: 20px; color: #fff; background: linear-gradient(90deg, #f59c08f5 0%, #ff7b07e6 49%, #ffc400ed 100%), url("/assets/masjid-background.webp") center 65% / cover; box-shadow: 0 6px 12px #af8b5424; }
+.admin-transparency p { margin: 4px 0 0; color: #fff3d2; font-size: 13.5px; line-height: 1.45; }
 .admin-transparency button { flex-shrink: 0; color: #ed700c; box-shadow: 0 5px 8px #ac720023; }
 .admin-recent { box-shadow: 0 8px 28px #345d830c; }
-.admin-recent-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; }
-.admin-recent-heading h2 { font-size: 20px; }
-.admin-recent-heading button { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 12px; border: 1px solid #e3eaf3; border-radius: 14px; color: #42536c; background: #f7f9fc; font-size: 14px; }
-.admin-recent-table { min-width: 1040px; }
-.admin-recent-table th, .admin-recent-table td { text-align: center; border-color: #dcebdd; }
-.admin-recent-table tbody td { padding-top: 18px; padding-bottom: 18px; color: #087d13; font-size: 15px; }
-.admin-recent-table thead th { color: #8fb58b; letter-spacing: 1px; }
+.admin-recent-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; }
+.admin-recent-heading h2 { font-size: 18px; }
+.admin-recent-heading button { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 12px; border: 1px solid #e3eaf3; border-radius: 10px; color: #42536c; background: #f7f9fc; font-size: 12.5px; font-weight: 600; }
+.admin-recent-table { width: 100%; min-width: 0; }
+.admin-recent-table th, .admin-recent-table td { padding: 10px 14px; text-align: left; border-color: #dcebdd; }
+.admin-recent-table tbody td { color: #253247; font-size: 13px; line-height: 1.4; }
+.admin-recent-table thead th { color: #8fb58b; letter-spacing: .6px; }
+.admin-recent-table th:nth-child(3), .admin-recent-table td:nth-child(3) { text-align: center; }
 .admin-recent-table th:last-child, .admin-recent-table td:last-child { text-align: right; white-space: nowrap; }
-.admin-recent-table td:first-child { font-size: 19px; font-weight: 600; white-space: nowrap; }
-.admin-recent-table td:last-child { font-size: 20px; font-weight: 750; }
-.admin-recent-table td:nth-child(4) { min-width: 290px; text-align: left; }
-.admin-category-badge, .admin-type-badge { display: inline-block; padding: 6px 16px; border: 1px solid #59a946; border-radius: 999px; color: #087c11; background: #fbfff0; font-size: 15px; font-weight: 650; line-height: 1.5; white-space: nowrap; }
+.admin-recent-table td:first-child { color: #43546b; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.admin-recent-table td:nth-child(2) { max-width: 220px; overflow-wrap: anywhere; }
+.admin-recent-table td:last-child { font-size: 13.5px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.admin-recent-table td:nth-child(4) { min-width: 160px; text-align: left; overflow-wrap: anywhere; }
+.admin-category-badge, .admin-type-badge { display: inline-block; max-width: 100%; padding: 3px 10px; border: 1px solid #59a946; border-radius: 999px; color: #087c11; background: #fbfff0; font-size: 12px; font-weight: 650; line-height: 1.3; white-space: normal; overflow-wrap: break-word; text-align: left; }
+.admin-type-badge { white-space: nowrap; text-align: center; }
 .admin-type-badge--expense { border-color: #ffa2a8; color: #ff6471; background: #fff3f4; font-weight: 500; }
 .admin-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .admin-shortcuts button { display: flex; align-items: center; gap: 16px; min-height: 80px; padding: 16px 20px; border: 0; border-radius: 18px; text-align: left; color: #40516a; background: #fff; }
@@ -102,9 +105,9 @@
   .admin-account { gap: 8px; padding-left: 18px; padding-right: 18px; }
   .admin-statistic { padding: 18px; }
   .admin-statistic > p { font-size: 23px; }
-  .admin-panel th, .admin-panel td { padding-left: 18px; padding-right: 18px; }
-  .admin-balance-table tbody th { padding-left: 34px; }
-  .admin-category-dot { left: 18px; }
+  .admin-panel th, .admin-panel td { padding-left: 12px; padding-right: 12px; }
+  .admin-balance-table tbody th { padding-left: 26px; }
+  .admin-category-dot { left: 12px; }
 }
 @media (max-width: 1023px) {
   .admin-shell { --admin-finance-hero-min-height: 330px; --admin-finance-hero-compact-min-height: 204px; }
@@ -131,7 +134,19 @@
   .admin-shell { --admin-finance-hero-min-height: 154px; --admin-finance-hero-compact-min-height: 154px; }
   .admin-topbar { min-height: 56px; gap: 10px; padding: 6px 12px; }
   .admin-topbar h1 { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-  .admin-sidebar { top: 57px; }
+  .admin-sidebar { top: 57px; width: min(248px, 70vw); }
+  .admin-sidebar-brand { min-height: 54px; padding: 10px 14px; }
+  .admin-sidebar-brand img { width: 148px; }
+  .admin-navigation { padding: 6px 8px 16px; }
+  .admin-nav-group { margin-bottom: 14px; }
+  .admin-nav-group > p { margin: 0 8px 5px; font-size: 9.5px; }
+  .admin-nav-link { gap: 10px; min-height: 38px; padding: 7px 10px; border-radius: 10px; font-size: 13px; line-height: 1.3; }
+  .admin-nav-link svg { width: 16px; height: 16px; }
+  .admin-nav-badge { min-width: 19px; height: 19px; padding: 0 5px; font-size: 10px; }
+  .admin-account { gap: 8px; min-height: 60px; padding: 10px 12px; }
+  .admin-avatar { width: 28px; height: 28px; font-size: 11px; }
+  .admin-account strong { font-size: 12px; }
+  .admin-account > div > span { font-size: 10.5px; line-height: 1.3; }
   .admin-sidebar-backdrop { inset: 57px 0 0; }
   .admin-content { padding: 14px 12px calc(88px + env(safe-area-inset-bottom)); }
   .admin-dashboard { gap: 14px; }
@@ -163,7 +178,7 @@
   .admin-balance-table tbody, .admin-balance-table tfoot, .admin-recent-table tbody { display: grid; }
   .admin-balance-table tr { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px 0; padding: 12px 14px; border-top: 1px solid #edf2f7; }
   .admin-balance-table tbody th[scope="row"], .admin-balance-table tfoot th[scope="row"] { grid-column: 1 / 8; grid-row: 1; display: flex; align-items: center; gap: 8px; width: auto; min-width: 0; padding: 0 8px 0 0; border: 0; text-align: left; font-size: 13.5px; font-weight: 700; line-height: 1.35; color: #253247; }
-  .admin-balance-table .admin-category-dot { position: static; flex-shrink: 0; width: 9px; height: 9px; }
+  .admin-balance-table .admin-category-dot { position: static; flex-shrink: 0; width: 9px; height: 9px; transform: none; }
   .admin-balance-table .admin-category-name { max-width: none; overflow-wrap: anywhere; }
   .admin-balance-table td:last-child { grid-column: 8 / 13; grid-row: 1; align-self: center; justify-self: end; padding: 0; border: 0; text-align: right; font-size: 14px; font-weight: 800; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; color: #129342; }
   .admin-balance-table td:last-child::before { content: "Rp "; }

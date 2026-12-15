@@ -69,18 +69,19 @@
 .admin-transaction-dialog > form > footer button:hover:not(:disabled) { filter: brightness(.95); }
 .admin-transaction-dialog > form > footer button:disabled { opacity: .6; cursor: not-allowed; }
 
-@media (max-width: 639px) {
-  .admin-transaction-dialog { width: calc(100% - 16px); max-height: calc(var(--transaction-viewport-height, 100dvh) - 16px); padding: 12px; border-radius: 18px; }
+@media (max-width: 767px) {
+  .admin-transaction-dialog { width: calc(100% - 16px); max-height: calc(var(--transaction-viewport-height, 100dvh) - 16px); padding: 12px; border-radius: var(--radius-lg, 18px); }
   .admin-transaction-dialog > header { gap: 8px; margin-bottom: 10px; }
   .admin-transaction-dialog h2 { font-size: 18px; }
   .admin-transaction-dialog > header p { font-size: 12px; }
+  .admin-transaction-dialog > form { border-radius: var(--radius-sm, 10px); }
   .admin-transaction-form-body { gap: 10px; padding: 12px; }
   .admin-transaction-field > input,
   .admin-transaction-field .admin-rupiah-input > input,
   .admin-transaction-field .admin-transaction-combobox > input,
-  .admin-transaction-field > textarea { min-height: 40px; font-size: 16px; }
+  .admin-transaction-field > textarea { min-height: 38px; border-radius: 10px; font-size: 16px; }
   .admin-transaction-category-radios { grid-template-columns: 1fr; gap: 2px; }
   .admin-transaction-radio { min-height: 34px; padding: 5px 6px; font-size: 13.5px; }
   .admin-transaction-dialog > form > footer { gap: 8px; padding: 10px 12px; }
-  .admin-transaction-dialog > form > footer button { flex: 1 1 0; min-height: 42px; padding: 8px 12px; font-size: 13.5px; }
+  .admin-transaction-dialog > form > footer button { flex: 1 1 0; min-width: 0; min-height: 38px; padding: 8px 12px; border-radius: 10px; font-size: 13px; }
 }

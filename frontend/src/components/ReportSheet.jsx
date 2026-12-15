@@ -1,5 +1,5 @@
 import BalanceSummary from './BalanceSummary.jsx'
-import { formatReportDayMonth, formatReportPeriod, formatRupiah } from '../utils/reportFormatters.js'
+import { formatReportCompactDate, formatReportPeriod, formatRupiah } from '../utils/reportFormatters.js'
 import { REPORT_SHEET_LAYOUT } from '../utils/reportPagination.js'
 
 export default function ReportSheet({ report, page, pageCount }) {
@@ -34,7 +34,7 @@ export default function ReportSheet({ report, page, pageCount }) {
               </colgroup>
               <thead>
                 <tr>
-                  <th scope="col">Tgl</th>
+                  <th scope="col">Tanggal</th>
                   <th scope="col">Kategori</th>
                   <th scope="col">Uraian</th>
                   <th scope="col">Jumlah</th>
@@ -43,7 +43,7 @@ export default function ReportSheet({ report, page, pageCount }) {
               <tbody>{page[type].length ? page[type].map((item) => {
                 const category = report.summary.rows.find((entry) => entry.id === item.categoryId) || { label: 'Kategori', color: 'green' }
                 return <tr key={item.id} data-transaction-id={item.id}>
-                  <td className="report-sheet-cell-date"><time dateTime={item.date}>{formatReportDayMonth(item.date)}</time></td>
+                  <td className="report-sheet-cell-date"><time dateTime={item.date}>{formatReportCompactDate(item.date)}</time></td>
                   <td className="report-sheet-cell-category"><span className={`financial-category financial-category--${category.color || 'green'} report-sheet-category`} title={category.label}>{category.label}</span></td>
                   <td className="report-sheet-cell-description" title={item.description}>{item.description}</td>
                   <td className="report-sheet-cell-amount">{formatRupiah(item.amount)}</td>

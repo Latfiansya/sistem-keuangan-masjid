@@ -233,6 +233,9 @@ test('halaman Pengaturan Infaq menampilkan badge narasi baru tanpa kata Lengkap 
   assert.ok(emptyBadges.length >= 4)
   for (const badge of emptyBadges) assert.doesNotMatch(badge, /lengkap/i)
   assert.match(emptyHtml, /class="admin-donation-qris-edit-fab"[^>]*aria-label="Ubah gambar QRIS"/)
+  const emptyQrisButtons = emptyHtml.match(/class="admin-donation-upload-buttons">[\s\S]*?<\/div>/)?.[0] || ''
+  assert.match(emptyQrisButtons, /Unggah QRIS/)
+  assert.doesNotMatch(emptyQrisButtons, /Ganti|Hapus/)
   assert.doesNotMatch(emptyHtml, /<select\b|type="(date|time|month)"|<datalist\b/)
 
   const inactiveDraft = service.normalizeAdminDonationSettings({
@@ -255,6 +258,10 @@ test('halaman Pengaturan Infaq menampilkan badge narasi baru tanpa kata Lengkap 
   const inactiveHtml = renderWithDraft(inactiveDraft)
   assert.match(inactiveHtml, /QRIS Nonaktif/)
   assert.match(inactiveHtml, /2 Rekening Nonaktif/)
+  const filledQrisButtons = inactiveHtml.match(/class="admin-donation-upload-buttons">[\s\S]*?<\/div>/)?.[0] || ''
+  assert.match(filledQrisButtons, /Ganti QRIS/)
+  assert.match(filledQrisButtons, /Hapus/)
+  assert.doesNotMatch(filledQrisButtons, /Unggah QRIS/)
 
   const activeDraft = service.normalizeAdminDonationSettings({
     ...inactiveDraft,

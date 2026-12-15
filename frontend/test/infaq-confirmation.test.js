@@ -251,10 +251,12 @@ test('menu dan halaman /admin/konfirmasi-infaq tersedia untuk Admin dan Super Ad
   assert.match(verifiedDetailHtml, /Hamba Allah \(Anonim\)/)
   assert.match(verifiedDetailHtml, /Kas Masjid/)
   assert.match(verifiedDetailHtml, /012/)
-  assert.match(verifiedDetailHtml, /Unduh Kwitansi PNG/)
+  assert.match(verifiedDetailHtml, /Unduh Kwitansi<\/span>/)
+  assert.doesNotMatch(verifiedDetailHtml, /Unduh Kwitansi PNG/)
   assert.match(verifiedDetailHtml, /Kirim WA/)
   assert.match(verifiedDetailHtml, /Bagikan/)
-  assert.match(verifiedDetailHtml, /Buka di Menu Kwitansi/)
+  assert.match(verifiedDetailHtml, /Buka Kwitansi<\/span>/)
+  assert.doesNotMatch(verifiedDetailHtml, /Buka di Menu Kwitansi/)
   assert.match(verifiedDetailHtml, /Detail Transaksi/)
 
   const bannerHtml = renderToStaticMarkup(h(MemoryRouter, null, h(InfaqActionResultBanner, {

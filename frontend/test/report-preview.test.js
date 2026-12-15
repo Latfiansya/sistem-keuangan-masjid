@@ -7,7 +7,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { mockReport } from '../src/mocks/report.js'
 import { calculateReport } from '../src/utils/reportCalculations.js'
-import { paginateReport, getSheetCapacity, REPORT_SHEET_LAYOUT } from '../src/utils/reportPagination.js'
+import { describeSheet, estimateCategoryLines, estimateReportRowHeight, getSheetCapacity, paginateReport, REPORT_SHEET_LAYOUT } from '../src/utils/reportPagination.js'
 import { formatReportRange, formatReportYear } from '../src/utils/reportFormatters.js'
 
 let server
@@ -114,10 +114,10 @@ test('PDF dan PNG memakai lembar identik dengan semua nominal dan total dari ser
     for (const value of ['18.590.700', '10.665.500', '8.771.500', '20.484.700', 'Laporan keuangan resmi · diperbarui berkala', 'MASJID AL-HIDAYAH', 'Laporan Keuangan · April 2026']) assert.ok(markup.includes(value))
     const sheetJoined = sheets[0].join('\n')
     assert.doesNotMatch(sheetJoined, /A4 lanskap|total periode|\d+ transaksi|Halaman \d+ dari \d+|report-sheet-footer|Hal\. 1 \/ 1/i)
-    assert.match(sheetJoined, /<th scope="col">Tgl<\/th><th scope="col">Kategori<\/th><th scope="col">Uraian<\/th><th scope="col">Jumlah<\/th>/)
+    assert.match(sheetJoined, /<th scope="col">Tanggal<\/th><th scope="col">Kategori<\/th><th scope="col">Uraian<\/th><th scope="col">Jumlah<\/th>/)
     assert.match(sheetJoined, /<th id="report-sheet-summary-heading" scope="col">Resume Saldo<\/th><th scope="col">Saldo Awal<\/th><th scope="col">Pemasukan<\/th><th scope="col">Pengeluaran<\/th><th scope="col">Saldo Akhir<\/th>/)
     assert.doesNotMatch(sheetJoined, /<h2\b/)
-    assert.match(sheetJoined, /<time dateTime="2026-04-\d{2}">\d{2}\/04<\/time>/)
+    assert.match(sheetJoined, /<time dateTime="2026-04-\d{2}">\d{2}\/04\/2026<\/time>/)
     assert.doesNotMatch(markup, /Data contoh pengembangan|bukan laporan produksi|simulasi|mock/i)
     assert.match(markup, /aria-describedby="report-export-status"/)
     assert.doesNotMatch(markup, /Ubah format/)
@@ -196,10 +196,14 @@ test('ReportSheet menampilkan kategori terpilih pada subjudul dan merender nilai
   assert.match(html, /<td>—<\/td>/)
   assert.doesNotMatch(html, /report-sheet-footer|A4 lanskap|total periode|transaksi ·|Rekapitulasi per kategori dana|<h2\b/i)
 
-  // Pastikan zebra striping tersedia untuk cetak lanskap maupun potret.
+  // Pastikan zebra striping, garis vertikal tipis, dan perataan header/vertical-align tersedia.
   const indexCss = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
   const downloadCss = readFileSync(new URL('../src/pages/AdminReportDownloadPage.css', import.meta.url), 'utf8')
   assert.match(indexCss, /\.report-sheet-transactions tbody tr:not\(\.report-sheet-empty-row\):nth-child\(even\)/)
+  assert.match(indexCss, /\.report-sheet-transactions thead th \{[^}]*text-align:\s*center/)
+  assert.match(indexCss, /\.report-sheet-transactions tbody td \{[^}]*vertical-align:\s*top/)
+  assert.match(indexCss, /border-right:\s*1px solid rgba\(0, 107, 0, 0\.14\)/)
+  assert.match(indexCss, /border-right-color:\s*rgba\(201, 12, 69, 0\.14\)/)
   assert.match(downloadCss, /\.admin-download-sheet\[data-section="income"\].*nth-child\(even\)/)
   assert.match(downloadCss, /\.admin-download-sheet\[data-section="expense"\].*nth-child\(even\)/)
   assert.match(downloadCss, /\.admin-download-sheet\[data-section="monthly"\].*nth-child\(even\)/)
@@ -217,4 +221,43 @@ test('ReportSheet menampilkan kategori terpilih pada subjudul dan merender nilai
     pageCount: 2,
   }))
   assert.match(multiHtml, /Hal\. 1 \/ 2/)
+  assert.equal(describeSheet({ income: [], expense: [], showSummary: true }), 'Resume saldo periode')
+})
+
+test('paginasi adaptif menghitung kategori panjang 2 baris agar tidak meluber ke bawah halaman A4', () => {
+  assert.equal(estimateCategoryLines('Kas Masjid'), 1)
+  assert.equal(estimateCategoryLines("Kotak Jum'at Berkah"), 1)
+  assert.equal(estimateCategoryLines('Kotak Pembangunan & Pemeliharaan'), 2)
+  const labels = new Map([['short', 'Kas Masjid'], ['long', 'Kotak Pembangunan & Pemeliharaan']])
+  assert.equal(estimateReportRowHeight({ categoryId: 'short' }, labels), REPORT_SHEET_LAYOUT.row)
+  assert.equal(estimateReportRowHeight({ categoryId: 'long' }, labels), REPORT_SHEET_LAYOUT.row + REPORT_SHEET_LAYOUT.rowExtraLine)
+
+  const cap = getSheetCapacity(3)
+  const makeLongReport = (count) => ({
+    status: 'ready',
+    transactions: Array.from({ length: count }, (_, i) => ({
+      id: `out-${i}`, type: 'expense', date: '2026-04-17', description: `Belanja material ${i}`, categoryId: 'long', amount: 150000,
+    })),
+    summary: {
+      rows: [
+        { id: 'short', label: 'Kas Masjid', color: 'green', openingBalance: 0, income: 0, expense: 0, closingBalance: 0 },
+        { id: 'long', label: 'Kotak Pembangunan & Pemeliharaan', color: 'orange', openingBalance: 0, income: 0, expense: 0, closingBalance: 0 },
+        { id: 'friday', label: "Kotak Jum'at Berkah", color: 'blue', openingBalance: 0, income: 0, expense: 0, closingBalance: 0 },
+      ],
+      totals: { openingBalance: 0, income: 0, expense: 0, closingBalance: 0 },
+      transfers: [],
+    },
+  })
+
+  // 20 baris 2-line (20 * 28 = 560 <= singleFinalSpace 595.7) muat 1 halaman.
+  assert.equal(paginateReport(makeLongReport(20)).length, 1)
+  // 28 baris 2-line (28 * 28 = 784) wajib terpecah > 1 halaman dan tiap sisi <= kapasitas tinggi halaman.
+  const pages = paginateReport(makeLongReport(28))
+  assert.ok(pages.length >= 2)
+  for (const page of pages) {
+    const budget = pages.length === 1 ? cap.singleFinalSpace : (page.showSummary ? cap.finalSpace : cap.multiSpace)
+    const expHeight = page.expense.reduce((sum, item) => sum + estimateReportRowHeight(item, labels), 0)
+    assert.ok(expHeight <= budget, `Tinggi ${expHeight} melebihi batas ${budget}`)
+  }
+  assert.equal(pages.flatMap((p) => p.expense).length, 28)
 })

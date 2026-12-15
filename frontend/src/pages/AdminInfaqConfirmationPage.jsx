@@ -479,7 +479,7 @@ export function InfaqDetailDialog({
                   {exportingKey === downloadKey
                     ? <LoaderCircle size={15} className="admin-infaq-spinner" aria-hidden="true" />
                     : <Download size={15} aria-hidden="true" />}
-                  <span>{exportingKey === downloadKey ? 'Membuat PNG…' : 'Unduh Kwitansi PNG'}</span>
+                  <span>{exportingKey === downloadKey ? 'Membuat PNG…' : 'Unduh Kwitansi'}</span>
                 </button>
               )}
               {item.whatsappReplyUrl && (
@@ -514,7 +514,7 @@ export function InfaqDetailDialog({
                   onClick={onClose}
                 >
                   <Receipt size={15} aria-hidden="true" />
-                  <span>Buka di Menu Kwitansi</span>
+                  <span>Buka Kwitansi</span>
                 </Link>
               )}
               {item.transactionId && (
