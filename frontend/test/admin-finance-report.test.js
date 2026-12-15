@@ -201,6 +201,11 @@ test('route/menu benar, loading/error, tiga jenis laporan saja dan aksi mutasi n
   assert.equal(html.includes('(belum tersedia)'), false)
   const monthlyHtml = renderPage(Page, { dashboard: await getAdminDashboard(), error: '', reportView: { tabId: 'monthly' } })
   assert.match(monthlyHtml, /class="admin-report-monthly-table"[\s\S]*data-label="Awal"[\s\S]*data-label="Masuk"[\s\S]*data-label="Keluar"/)
+  assert.match(monthlyHtml, /admin-report-monthly-category-filter[\s\S]*Semua Kategori/)
+  const filteredMonthlyHtml = renderPage(Page, { dashboard: await getAdminDashboard(), error: '', reportView: { tabId: 'monthly', categoryFilter: 'mosque' } })
+  assert.match(filteredMonthlyHtml, /admin-report-monthly-table--single/)
+  assert.match(filteredMonthlyHtml, /Kategori: Kas Masjid/)
+  assert.doesNotMatch(filteredMonthlyHtml, /data-category-id="friday"|data-month-total=/)
 })
 
 test('tabel resume laporan identik dengan Dashboard dan ID heading tidak ganda', async () => {
@@ -259,6 +264,11 @@ test('rekap bulanan dihitung dari seluruh transaksi, membawa saldo dan mendukung
   assert.equal(months[0].totals.openingBalance, 7069500)
   assert.deepEqual(months.at(-1).totals, { ...report.totals, count: 13 })
   assert.throws(() => buildAdminMonthlyRecap(report, { startDate: '', endDate: report.updatedDate }))
+  const mosqueMonths = buildAdminMonthlyRecap(report, report.coverage, 'asc', { categoryId: 'mosque' })
+  assert.equal(mosqueMonths.length, 10)
+  assert.ok(mosqueMonths.every((item) => item.categories.length === 1 && item.categories[0].id === 'mosque'))
+  assert.equal(mosqueMonths.at(-1).totals.closingBalance, report.categories.find((c) => c.id === 'mosque').closingBalance)
+  assert.equal(mosqueMonths.at(-1).totals.income, report.categories.find((c) => c.id === 'mosque').income)
   assert.deepEqual(report, before)
 })
 

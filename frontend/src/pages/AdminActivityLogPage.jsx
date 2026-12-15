@@ -44,7 +44,6 @@ export default function AdminActivityLogPage() {
   return (
     <div className="admin-activity">
       <header className="admin-activity-hero">
-        <span className="admin-activity-hero-badge"><Shield size={14} aria-hidden="true" />RIWAYAT PERMANEN · TIDAK DAPAT DIHAPUS</span>
         <h2>Riwayat Aktivitas</h2>
         <p>{dataSource === 'mock' ? <>Data contoh aktivitas pengurus untuk meninjau konsep pencatatan<br className="admin-activity-desktop-break" /> perubahan yang tidak menyediakan fitur ubah/hapus riwayat.</> : <>Riwayat aktivitas perubahan data keuangan, konten, dan akun pengurus.</>}</p>
       </header>

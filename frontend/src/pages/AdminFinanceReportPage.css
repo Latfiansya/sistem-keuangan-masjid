@@ -113,9 +113,12 @@
 .admin-report-sort-toggle:hover { border-color: var(--category-color); color: var(--category-color); background: var(--category-soft); }
 .admin-report-sort-toggle:focus-visible { outline: 3px solid #d58b00; outline-offset: 2px; }
 .admin-report-search-tip { margin: 0; color: #7e90a8; font-size: 11.5px; line-height: 1.45; }
-.admin-report-monthly-controls { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.admin-report-monthly-controls { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.admin-report-monthly-category-filter { flex: 0 0 200px; min-width: 0; }
 .admin-report-monthly-controls > span { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 8px 12px; border: 1px solid #e1e9f4; border-radius: 12px; color: #61748e; background: #fff; font-size: 12px; white-space: nowrap; }
 .admin-report-ledger-table { min-width: 840px; }
+.admin-report-ledger-table tbody tr:nth-child(odd) { background: #ffffff; }
+.admin-report-ledger-table tbody tr:nth-child(even) { background: rgba(0, 107, 0, 0.04); }
 .admin-report .admin-report-ledger-table th, .admin-report .admin-report-ledger-table td { padding: 16px; text-align: left; font-size: 13px; }
 .admin-report .admin-report-ledger-table thead th { font-size: 11px; }
 .admin-report-ledger-table td:first-child { white-space: nowrap; }
@@ -198,9 +201,11 @@
   .admin-report-tabs button { flex-direction: column; gap: 4px; min-height: 52px; padding: 8px 6px; border-radius: 12px; font-size: 11.5px; line-height: 1.2; text-align: center; }
   .admin-report-ledger-heading { align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 10px; }
   .admin-report-ledger-heading p { font-size: 12px; }
-  .admin-report-monthly-controls { flex-wrap: nowrap; align-items: center; gap: 6px; width: 100%; }
-  .admin-report-monthly-controls .admin-report-sort-toggle { flex: 0 0 auto; width: auto; min-height: 34px; padding: 6px 10px; font-size: 12px; }
-  .admin-report-monthly-controls > span { min-height: 34px; padding: 6px 10px; border-radius: 10px; font-size: 12px; }
+  .admin-report-monthly-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; width: 100%; }
+  .admin-report-monthly-category-filter { grid-column: 1 / -1; width: 100%; flex: none; }
+  .admin-report-monthly-category-filter .custom-control-trigger { min-height: 36px; padding-block: 6px; font-size: 12.5px; }
+  .admin-report-monthly-controls .admin-report-sort-toggle { justify-self: start; width: auto; min-height: 34px; padding: 6px 10px; font-size: 12px; }
+  .admin-report-monthly-controls > span { justify-self: end; min-height: 34px; padding: 6px 10px; border-radius: 10px; font-size: 12px; }
   .admin-report-ledger-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
   .admin-report-ledger-total, .admin-report-ledger-count { padding: 10px 12px; border-radius: 14px; }
   .admin-report-ledger-tools article > strong { font-size: clamp(14.5px, 3.9vw, 19px); white-space: nowrap; }
@@ -231,7 +236,13 @@
 .admin-report-monthly-table .admin-report-category-label { max-width: 270px; }
 .admin-report-monthly-table tbody td { font-weight: 650; white-space: nowrap; }
 .admin-report-monthly-table tbody td:last-child { color: #253247; font-weight: 750; }
-.admin-report-monthly-table .admin-report-month { min-width: 160px; border-right: 1px solid #f1f5f9; text-align: left; }
+.admin-report-monthly-table tbody tr[data-category-id]:nth-child(odd) { background: #ffffff; }
+.admin-report-monthly-table tbody tr[data-category-id]:nth-child(even) { background: rgba(0, 107, 0, 0.04); }
+.admin-report-monthly-table .admin-report-month { min-width: 160px; border-right: 1px solid #f1f5f9; background: #ffffff; text-align: left; }
+.admin-report-monthly-table--single tbody:nth-of-type(odd) tr[data-category-id],
+.admin-report-monthly-table--single tbody:nth-of-type(odd) .admin-report-month { background: #ffffff; }
+.admin-report-monthly-table--single tbody:nth-of-type(even) tr[data-category-id],
+.admin-report-monthly-table--single tbody:nth-of-type(even) .admin-report-month { background: rgba(0, 107, 0, 0.04); }
 .admin-report-month > span { display: inline-block; margin-right: 10px; padding: 8px 6px; border-radius: 10px; color: #008b60; background: #ecfdf5; font-size: 12px; }
 .admin-report-month > div { display: inline-block; vertical-align: middle; }
 .admin-report-month small { display: block; margin-top: 4px; color: #8b9fbf; font-size: 12px; font-weight: 400; }
@@ -270,8 +281,9 @@
 @media (max-width: 767px) {
   .admin-report-ledger-hint { display: none; }
   /* Compact Mobile List untuk Resume Saldo, Buku Kas (Kas Masuk/Keluar), dan Rekap Bulanan (0 scroll horizontal) */
-  .admin-report .admin-balance-table th, .admin-report .admin-balance-table td { padding: 0; }
-  .admin-report .admin-balance-table td[data-label] { padding: 6px 7px; }
+  .admin-report .admin-balance-table thead th, .admin-report .admin-balance-table td:last-child { padding: 0; }
+  .admin-report .admin-balance-table tbody th[scope="row"], .admin-report .admin-balance-table tfoot th[scope="row"] { padding: 0 8px 0 0; }
+  .admin-report .admin-balance-table td[data-label] { padding-top: 2px; padding-bottom: 2px; }
   .admin-report .admin-report-ledger-table { min-width: 0; width: 100%; display: block; }
   .admin-report .admin-report-ledger-table thead { display: none; }
   .admin-report .admin-report-ledger-table tbody { display: grid; }
@@ -301,7 +313,8 @@
   .admin-report .admin-report-monthly-table tbody:last-child { border-bottom: 0; }
   .admin-report .admin-report-monthly-table tbody tr { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px 6px; padding: 12px 14px; border-top: 1px solid #edf2f7; }
   .admin-report .admin-report-monthly-table th, .admin-report .admin-report-monthly-table td { padding: 0; border: 0; min-width: 0; }
-  .admin-report .admin-report-monthly-table .admin-report-month { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 10px; min-width: 0; margin: -12px -14px 4px; padding: 10px 14px; border-right: 0; border-bottom: 1px solid #d9ece0; background: #f2faf5; text-align: left; }
+  .admin-report .admin-report-monthly-table .admin-report-month,
+  .admin-report .admin-report-monthly-table--single tbody .admin-report-month { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 10px; min-width: 0; margin: -12px -14px 4px; padding: 10px 14px; border-right: 0; border-bottom: 1px solid #d9ece0; background: #f2faf5; text-align: left; }
   .admin-report .admin-report-month > span { margin-right: 0; padding: 5px 8px; font-size: 11px; font-weight: 800; }
   .admin-report .admin-report-month > div { display: flex; align-items: baseline; gap: 6px; font-size: 14px; font-weight: 750; color: #1f3348; }
   .admin-report .admin-report-month small { margin-top: 0; font-size: 12px; font-weight: 600; }
@@ -315,7 +328,7 @@
   .admin-report .admin-report-monthly-table .admin-report-category-label { max-width: none; }
   .admin-report .admin-report-monthly-table tbody td:last-child:not(.admin-report-empty) { align-self: center; justify-self: end; text-align: right; font-size: 14px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; color: #129342; }
   .admin-report .admin-report-monthly-table tbody td:last-child:not(.admin-report-empty)::before { content: "Rp "; }
-  .admin-report .admin-report-monthly-table tbody td[data-label] { padding: 6px 7px; border-radius: 10px; background: #f6f9fc; text-align: left; font-size: 12px; font-weight: 700; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .admin-report .admin-report-monthly-table tbody td[data-label] { padding: 6px 7px; border-radius: 10px; background: rgba(241, 245, 249, 0.72); text-align: left; font-size: 12px; font-weight: 700; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .admin-report .admin-report-monthly-table tbody td:nth-of-type(1) { grid-column: 1 / 5; color: #43546b; }
   .admin-report .admin-report-monthly-table tbody td:nth-of-type(2) { grid-column: 5 / 9; }
   .admin-report .admin-report-monthly-table tbody td:nth-of-type(3) { grid-column: 9 / 13; }

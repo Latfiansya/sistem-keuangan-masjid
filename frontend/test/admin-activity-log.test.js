@@ -99,7 +99,7 @@ test('route/menu aktif dan copy riwayat permanen jelas, tanpa tombol atau form m
     assert.doesNotMatch(html, /public-layout|public-footer|admin-login-form|Activity Log/)
   }
   const html = renderToStaticMarkup(h(Page))
-  assert.match(html, /RIWAYAT PERMANEN · TIDAK DAPAT DIHAPUS/)
+  assert.doesNotMatch(html, /RIWAYAT PERMANEN|TIDAK DAPAT DIHAPUS|admin-activity-hero-badge/)
   assert.match(html, /Saat ini hanya data contoh; integritas dan kelengkapan pencatatan belum ditegakkan/)
   assert.doesNotMatch(html, /APPEND-ONLY|PostgreSQL/)
   assert.equal((html.match(/role="combobox"/g) || []).length, 3)
@@ -111,7 +111,6 @@ test('route/menu aktif dan copy riwayat permanen jelas, tanpa tombol atau form m
   try {
     const { default: ApiPage } = await api.ssrLoadModule('/src/pages/AdminActivityLogPage.jsx')
     const apiHtml = renderToStaticMarkup(h(ApiPage))
-    assert.match(apiHtml, /RIWAYAT PERMANEN · TIDAK DAPAT DIHAPUS/)
-    assert.doesNotMatch(apiHtml, /APPEND-ONLY|append-only|PostgreSQL|contoh|simulasi|mock/i)
+    assert.doesNotMatch(apiHtml, /RIWAYAT PERMANEN|TIDAK DAPAT DIHAPUS|admin-activity-hero-badge|APPEND-ONLY|append-only|PostgreSQL|contoh|simulasi|mock/i)
   } finally { await api.close() }
 })

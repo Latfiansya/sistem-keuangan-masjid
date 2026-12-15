@@ -15,25 +15,14 @@
 .admin-transfer-delete { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; color: #ff2138; background: transparent; cursor: pointer; }
 .admin-transfer-delete:hover { background: #fff2f4; }
 .admin-transfer-help { margin: 0; color: #61748e; font-size: 12px; line-height: 1.5; }
-.admin-transfer-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.admin-transfer-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px; align-items: start; }
 .admin-transfer-row > .admin-crud-field { min-width: 0; }
-.admin-transfer-row .admin-rupiah-input > input[type="text"] { padding-left: 38px; }
+.admin-transfer-row .admin-rupiah-input > input[type="text"] { padding-left: 38px; min-height: 38px; padding-top: 8px; padding-bottom: 8px; border-radius: 11px; }
 .admin-transfer-row .admin-rupiah-input > span { left: 11px; font-size: 13px; }
-.admin-transfer-radio-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.admin-transfer-field-label { color: #34465f; font-size: 13.5px; font-weight: 650; line-height: 1.3; }
-.admin-transfer-field-label > span, .admin-transfer-row label > span { margin-left: 2px; color: #f02841; }
+.admin-transfer-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.admin-transfer-field-head label > span, .admin-transfer-row label > span, .admin-transfer-category-field label > span { margin-left: 2px; color: #f02841; }
 .admin-transfer-balance-pill { color: #475d75; font-size: 11.5px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .admin-transfer-balance-pill strong { color: #0f7646; font-weight: 700; }
-.admin-transfer-radios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; padding: 2px 0; border-radius: 10px; }
-.admin-transfer-radios[aria-invalid="true"] { padding: 6px 8px; border: 1px solid #d0183e; background: #fff7f8; }
-.admin-transfer-radio { --category-color: #008b43; --category-soft: #ecfdf5; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 30px; padding: 4px 6px; border-radius: 8px; color: #33455e; font-size: 13px; font-weight: 500; line-height: 1.25; cursor: pointer; user-select: none; }
-.admin-transfer-radio:hover:not(.is-disabled) { background: #f3f7fb; }
-.admin-transfer-radio.is-selected { color: #18263a; font-weight: 700; background: var(--category-soft); }
-.admin-transfer-radio.is-disabled { opacity: .42; cursor: not-allowed; }
-.admin-transfer-radio input[type="radio"] { flex-shrink: 0; width: 14px; height: 14px; min-height: 0; padding: 0; margin: 0; accent-color: var(--category-color); cursor: pointer; }
-.admin-transfer-radio.is-disabled input[type="radio"] { cursor: not-allowed; }
-.admin-transfer-radio-dot { flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--category-color); }
-.admin-transfer-radio-text { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 767px) {
   .admin-transfer-history-heading { padding: 12px 14px 10px; }
   .admin-transfer-history-heading h2 { font-size: 16.5px; }
@@ -45,8 +34,5 @@
   .admin-transfer-amount { grid-column: 2; grid-row: 2; font-size: 13.5px; }
   .admin-transfer-delete { grid-column: 3; grid-row: 1 / span 2; width: 34px; height: 34px; }
   .admin-transfer-row { gap: 8px; }
-  .admin-transfer-field-label { font-size: 12.5px; }
   .admin-transfer-balance-pill { font-size: 11px; }
-  .admin-transfer-radios { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
-  .admin-transfer-radio { min-height: 28px; padding: 3px 5px; gap: 5px; font-size: 12px; }
 }

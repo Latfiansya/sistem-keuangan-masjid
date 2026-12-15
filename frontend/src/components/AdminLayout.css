@@ -1,4 +1,4 @@
-.admin-shell { --admin-green: #006b00; --admin-finance-hero-overlay: linear-gradient(90deg, #006b00 0%, #08752bed 34%, #13783299 63%, #006b0033 100%); min-height: 100svh; color: #253247; background: #f1f6fc; font-family: "Plus Jakarta Sans", Arial, Helvetica, sans-serif; }
+.admin-shell { --admin-green: #006b00; --admin-finance-hero-overlay: linear-gradient(90deg, #006b00 0%, #08752bed 34%, #13783299 63%, #006b0033 100%); --admin-finance-hero-min-height: 386px; --admin-finance-hero-compact-min-height: 216px; min-height: 100svh; color: #253247; background: #f1f6fc; font-family: "Plus Jakarta Sans", Arial, Helvetica, sans-serif; }
 .admin-shell *, .admin-shell *::before, .admin-shell *::after { box-sizing: border-box; }
 .admin-shell button:disabled { cursor: not-allowed; }
 .admin-shell :focus-visible { outline: 3px solid #d58b00; outline-offset: 3px; }
@@ -32,7 +32,7 @@
 .admin-content { min-width: 0; padding: 24px 24px 76px; }
 .admin-dashboard { display: grid; gap: 24px; }
 .admin-dashboard-state { padding: 32px; border-radius: 20px; background: #fff; font-size: 16px; }
-.admin-dashboard-hero { display: flex; align-items: center; min-height: 386px; padding: 48px 40px; overflow: hidden; border-radius: 24px; color: #fff; background: linear-gradient(90deg, #006b00 0%, #08752bed 34%, #13783299 63%, #006b0033 100%), url("/assets/masjid-background.webp") center 47% / cover no-repeat; box-shadow: 0 8px 18px #17476c14; }
+.admin-dashboard-hero { display: flex; align-items: center; min-height: var(--admin-finance-hero-min-height); padding: 48px 40px; overflow: hidden; border-radius: 24px; color: #fff; background: linear-gradient(90deg, #006b00 0%, #08752bed 34%, #13783299 63%, #006b0033 100%), url("/assets/masjid-background.webp") center 47% / cover no-repeat; box-shadow: 0 8px 18px #17476c14; }
 .admin-dashboard-hero h2 { margin: 0; font-size: clamp(38px, 2.9vw, 50px); font-weight: 800; line-height: 1.03; letter-spacing: -.8px; }
 .admin-dashboard-hero p { margin: 16px 0 20px; color: #c2dfb8; font-size: 16px; line-height: 1.5; }
 .admin-hero-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
@@ -107,6 +107,7 @@
   .admin-category-dot { left: 18px; }
 }
 @media (max-width: 1023px) {
+  .admin-shell { --admin-finance-hero-min-height: 330px; --admin-finance-hero-compact-min-height: 204px; }
   .admin-workspace { margin-left: 0; }
   .admin-topbar { position: sticky; z-index: 20; top: 0; padding: 10px 20px; }
   .admin-topbar h1 { font-size: 16px; }
@@ -118,7 +119,7 @@
   .admin-sidebar-backdrop { display: block; position: fixed; z-index: 24; inset: 65px 0 0; border: 0; background: #10273766; }
   .admin-content { padding: 24px 24px 40px; }
   .admin-table-hint { display: block; margin: 0; padding: 0 20px 12px; color: #61768e; font-size: 13px; line-height: 1.5; }
-  .admin-dashboard-hero { min-height: 330px; padding: 32px; }
+  .admin-dashboard-hero { min-height: var(--admin-finance-hero-min-height); padding: 32px; }
   .admin-statistics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-statistic > p { font-size: 28px; }
   .admin-transparency { padding: 24px; }
@@ -127,13 +128,14 @@
   .admin-topbar-actions button, .admin-recent-heading button, .admin-transparency button, .admin-hero-actions button { min-height: 44px; }
 }
 @media (max-width: 767px) {
+  .admin-shell { --admin-finance-hero-min-height: 154px; --admin-finance-hero-compact-min-height: 154px; }
   .admin-topbar { min-height: 56px; gap: 10px; padding: 6px 12px; }
   .admin-topbar h1 { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .admin-sidebar { top: 57px; }
   .admin-sidebar-backdrop { inset: 57px 0 0; }
   .admin-content { padding: 14px 12px calc(88px + env(safe-area-inset-bottom)); }
   .admin-dashboard { gap: 14px; }
-  .admin-dashboard-hero { min-height: auto; padding: 18px 16px; border-radius: 18px; background-position: center, 65% center; }
+  .admin-dashboard-hero { min-height: var(--admin-finance-hero-min-height); padding: 18px 16px; border-radius: 18px; background-position: center, 65% center; }
   .admin-dashboard-hero > div { width: 100%; }
   .admin-dashboard-hero h2 { font-size: 24px; line-height: 1.15; letter-spacing: -.4px; margin-bottom: 12px; }
   .admin-dashboard-hero p { display: none; }
@@ -159,20 +161,20 @@
   .admin-balance-table, .admin-recent-table { min-width: 0; width: 100%; display: block; }
   .admin-balance-table thead, .admin-recent-table thead { display: none; }
   .admin-balance-table tbody, .admin-balance-table tfoot, .admin-recent-table tbody { display: grid; }
-  .admin-balance-table tr { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px 6px; padding: 12px 14px; border-top: 1px solid #edf2f7; }
-  .admin-balance-table tbody th[scope="row"], .admin-balance-table tfoot th[scope="row"] { grid-column: 1 / 8; grid-row: 1; display: flex; align-items: center; gap: 8px; width: auto; min-width: 0; padding: 0; border: 0; text-align: left; font-size: 13.5px; font-weight: 700; line-height: 1.35; color: #253247; }
+  .admin-balance-table tr { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px 0; padding: 12px 14px; border-top: 1px solid #edf2f7; }
+  .admin-balance-table tbody th[scope="row"], .admin-balance-table tfoot th[scope="row"] { grid-column: 1 / 8; grid-row: 1; display: flex; align-items: center; gap: 8px; width: auto; min-width: 0; padding: 0 8px 0 0; border: 0; text-align: left; font-size: 13.5px; font-weight: 700; line-height: 1.35; color: #253247; }
   .admin-balance-table .admin-category-dot { position: static; flex-shrink: 0; width: 9px; height: 9px; }
   .admin-balance-table .admin-category-name { max-width: none; overflow-wrap: anywhere; }
   .admin-balance-table td:last-child { grid-column: 8 / 13; grid-row: 1; align-self: center; justify-self: end; padding: 0; border: 0; text-align: right; font-size: 14px; font-weight: 800; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; color: #129342; }
   .admin-balance-table td:last-child::before { content: "Rp "; }
-  .admin-balance-table td[data-label] { grid-row: 2; min-width: 0; padding: 6px 7px; border: 0; border-radius: 10px; background: #f6f9fc; text-align: left; font-size: 12px; font-weight: 700; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .admin-balance-table td:nth-of-type(1) { grid-column: 1 / 5; color: #43546b; }
-  .admin-balance-table td:nth-of-type(2) { grid-column: 5 / 9; }
-  .admin-balance-table td:nth-of-type(3) { grid-column: 9 / 13; }
-  .admin-balance-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; color: #758aa5; font-size: 10px; font-weight: 650; line-height: 1.2; }
+  .admin-balance-table td[data-label] { grid-row: 2; min-width: 0; padding: 2px 8px; border: 0; border-radius: 0; background: transparent; text-align: left; font-size: clamp(11px, 3vw, 12px); font-weight: 700; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .admin-balance-table td:nth-of-type(1) { grid-column: 1 / 5; padding-left: 0; color: #43546b; }
+  .admin-balance-table td:nth-of-type(2) { grid-column: 5 / 9; border-left: 1px solid #e6edf5; }
+  .admin-balance-table td:nth-of-type(3) { grid-column: 9 / 13; padding-right: 0; border-left: 1px solid #e6edf5; }
+  .admin-balance-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; color: #758aa5; font-size: 10px; font-weight: 600; line-height: 1.2; }
   .admin-balance-table .admin-num-val[data-prefix]::before { content: attr(data-prefix); }
   .admin-balance-table tfoot tr { border-top: 1.5px solid #c7e6d1; background: #eef9f2; }
-  .admin-balance-table tfoot td[data-label] { background: #ffffffcc; }
+  .admin-balance-table tfoot td[data-label] { background: transparent; border-left-color: #cde6d6; }
   .admin-recent-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 4px 8px; padding: 12px 14px; border-top: 1px solid #edf2f7; }
   .admin-recent-table tbody td { padding: 0; border: 0; min-width: 0; text-align: left; font-size: 13px; color: #43546b; }
   .admin-recent-table tbody td:nth-child(4) { grid-column: 1 / 3; grid-row: 1; min-width: 0; color: #253247; font-size: 13.5px; font-weight: 650; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

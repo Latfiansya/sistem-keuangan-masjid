@@ -53,9 +53,13 @@
 .custom-date-footer button:hover { background: #e6f6ec; }
 .custom-date-footer .custom-date-clear { border-color: #f3c2c7; color: #b81c30; background: #fff5f6; }
 
-.custom-hours-picker { display: grid; gap: 8px; }
-.custom-hours-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-.custom-hours-unit { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border: 1px solid #dce6ef; border-radius: 12px; color: #43546b; background: #f0f6fa; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.custom-hours-picker { display: grid; gap: 8px; min-width: 0; }
+.custom-hours-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; min-width: 0; }
+.custom-hours-days { min-width: 0; }
+.custom-hours-days .custom-control-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.custom-hours-time .custom-control-trigger { min-width: 96px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.custom-hours-time .custom-control-value { flex: 0 0 auto; overflow: visible; text-overflow: clip; white-space: nowrap; }
+.custom-hours-sep { color: #61748e; font-size: 14px; font-weight: 600; text-align: center; user-select: none; }
 .custom-hours-days-menu { width: min(264px, calc(100vw - 24px)); padding: 10px; }
 .custom-hours-days-actions { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #edf2f8; }
 .custom-hours-days-actions button { min-height: 26px; padding: 4px 10px; border: 1px solid #dce5ef; border-radius: 8px; color: #087815; background: #f4fbf6; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
@@ -70,8 +74,10 @@
   .custom-control-trigger { min-height: 44px; font-size: 15px; }
   .custom-control-trigger--compact { min-height: 42px; font-size: 13px; }
 }
-@media (max-width: 639px) {
-  .custom-hours-grid { grid-template-columns: 1fr 1fr; }
-  .custom-hours-grid > .custom-control:first-child { grid-column: 1 / -1; }
-  .custom-hours-unit { grid-column: 1 / -1; justify-self: start; min-height: 34px; padding: 4px 12px; }
+@media (max-width: 767px) {
+  .custom-hours-grid { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 5px; }
+  .custom-hours-grid .custom-control-trigger { min-height: 38px; padding: 7px 8px; gap: 4px; border-radius: 10px; font-size: 13px; }
+  .custom-hours-time .custom-control-trigger { min-width: 76px; padding: 7px 7px; }
+  .custom-hours-grid .custom-control-chevron { width: 14px; height: 14px; }
+  .custom-hours-sep { font-size: 12px; }
 }

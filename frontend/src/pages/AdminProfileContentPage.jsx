@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, Check, History, ListChecks, Pencil, Plus, Trash2, TriangleAlert, Users, X } from 'lucide-react'
+import { BookOpen, Check, ChevronDown, History, ListChecks, Pencil, Plus, Trash2, TriangleAlert, Users, X } from 'lucide-react'
 import {
   createAdminProfileContent,
   deleteAdminProfileContent,
@@ -131,6 +131,90 @@ function ProfileContentDialog({ mode, section, item, onStage, onClose, returnFoc
   )
 }
 
+// Accordion vertikal penuh untuk 4 bagian Konten Profil (Desktop & Mobile).
+export function ProfileContentAccordion({
+  sections = profileContentSections,
+  content,
+  openSections = {},
+  onToggle,
+  onOpenDialog,
+  disableAdd = false,
+  saving = false,
+}) {
+  return (
+    <div className="admin-content-accordion">
+      {sections.map((section) => {
+        const Icon = sectionIcons[section.id]
+        const items = content?.[section.id] || []
+        const isOpen = Boolean(openSections[section.id])
+        const triggerId = `admin-content-trigger-${section.id}`
+        const panelId = `admin-content-panel-${section.id}`
+        return (
+          <section key={section.id} className={`admin-panel admin-content-section${isOpen ? ' is-open' : ''}`}>
+            <h3 className="admin-content-accordion-heading">
+              <button
+                type="button"
+                id={triggerId}
+                className="admin-content-accordion-trigger"
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                onClick={() => onToggle(section.id)}
+              >
+                <span className="admin-content-icon"><Icon size={18} aria-hidden="true" /></span>
+                <span className="admin-content-accordion-meta">
+                  <span className="admin-content-accordion-title">
+                    {section.title} <span className="admin-content-count">({items.length})</span>
+                  </span>
+                  <span className="admin-content-accordion-desc">{section.description}</span>
+                </span>
+                <ChevronDown size={18} className={`admin-content-chevron${isOpen ? ' is-open' : ''}`} aria-hidden="true" />
+              </button>
+            </h3>
+            {isOpen && (
+              <div id={panelId} role="region" aria-labelledby={triggerId} className="admin-content-accordion-body">
+                <div className="admin-content-accordion-toolbar">
+                  <button
+                    className="admin-content-add"
+                    type="button"
+                    disabled={disableAdd || saving}
+                    onClick={(event) => onOpenDialog('add', section, null, event)}
+                  >
+                    <Plus size={16} aria-hidden="true" />Tambah {section.singular}
+                  </button>
+                </div>
+                {items.length ? (
+                  <ul className="admin-content-list">
+                    {items.map((item) => {
+                      const { title, details } = describeItem(section.id, item)
+                      return (
+                        <li key={item.id} className="admin-content-item">
+                          <div className="admin-content-copy">
+                            <h4>
+                              {title}
+                              {item.active === false && <span className="admin-content-hidden">Disembunyikan</span>}
+                              {item._draftState === 'new' && <span className="admin-draft-badge admin-draft-badge--new">Draf baru</span>}
+                              {item._draftState === 'edited' && <span className="admin-draft-badge">Diubah</span>}
+                            </h4>
+                            {details.length > 0 && <p>{details.join(' · ')}</p>}
+                          </div>
+                          <div className="admin-content-actions">
+                            <button type="button" disabled={saving} aria-label={`Ubah ${section.singular.toLowerCase()} ${title}`} title={`Ubah ${section.singular.toLowerCase()}`} onClick={(event) => onOpenDialog('edit', section, item, event)}><Pencil size={16} aria-hidden="true" /></button>
+                            <button type="button" disabled={saving} aria-label={`Hapus ${section.singular.toLowerCase()} ${title}`} title={`Hapus ${section.singular.toLowerCase()}`} onClick={(event) => onOpenDialog('delete', section, item, event)}><Trash2 size={16} aria-hidden="true" /></button>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                ) : <p className="admin-content-empty">Belum ada data {section.singular.toLowerCase()}.</p>}
+              </div>
+            )}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function AdminProfileContentPage() {
   const mock = dataSource === 'mock'
   const [savedContent, setSavedContent] = useState(null)
@@ -141,7 +225,7 @@ export default function AdminProfileContentPage() {
   const [feedbackError, setFeedbackError] = useState(false)
   const [saving, setSaving] = useState(false)
   const [dialog, setDialog] = useState(null)
-  const [activeSectionId, setActiveSectionId] = useState(() => profileContentSections[0].id)
+  const [openSections, setOpenSections] = useState(() => ({}))
   const tempIdRef = useRef(1)
   const returnFocusRef = useRef(null)
   const feedbackRef = useRef(null)
@@ -177,6 +261,10 @@ export default function AdminProfileContentPage() {
     )
     return deletedItems.length + stagedItems
   }, [draftContent, deletedItems])
+
+  function toggleSection(sectionId) {
+    setOpenSections((previous) => ({ ...previous, [sectionId]: !previous[sectionId] }))
+  }
 
   function openDialog(mode, section, item, event) {
     if (saving) return
@@ -284,66 +372,15 @@ export default function AdminProfileContentPage() {
       </header>
       {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !draftContent ? <p className="admin-dashboard-state" role="status">Memuat konten profil…</p> : (
         <>
-          <div className="admin-content-mobile-tabs" role="tablist" aria-label="Pilih bagian konten profil">
-            {profileContentSections.map((section) => {
-              const count = (draftContent[section.id] || []).length
-              const selected = activeSectionId === section.id
-              return (
-                <button
-                  key={section.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  className={selected ? 'is-active' : undefined}
-                  onClick={() => setActiveSectionId(section.id)}
-                >
-                  <span>{section.title}</span>
-                  <span className="admin-content-tab-count">{count}</span>
-                </button>
-              )
-            })}
-          </div>
-          {profileContentSections.map((section) => {
-            const Icon = sectionIcons[section.id]
-            const items = draftContent[section.id]
-            const isActiveMobile = activeSectionId === section.id
-            return (
-              <section key={section.id} className={`admin-panel admin-content-section${isActiveMobile ? ' is-mobile-active' : ''}`} aria-labelledby={`admin-content-${section.id}`}>
-                <header className="admin-content-section-heading">
-                  <span className="admin-content-icon"><Icon size={20} aria-hidden="true" /></span>
-                  <div>
-                    <h3 id={`admin-content-${section.id}`}>{section.title} <span className="admin-content-count">{items.length}</span></h3>
-                    <p>{section.description}</p>
-                  </div>
-                  <button className="admin-content-add" type="button" disabled={Boolean(dialog) || saving} onClick={(event) => openDialog('add', section, null, event)}><Plus size={16} aria-hidden="true" />Tambah {section.singular}</button>
-                </header>
-                {items.length ? (
-                  <ul className="admin-content-list">
-                    {items.map((item) => {
-                      const { title, details } = describeItem(section.id, item)
-                      return (
-                        <li key={item.id} className="admin-content-item">
-                          <div className="admin-content-copy">
-                            <h4>
-                              {title}
-                              {item.active === false && <span className="admin-content-hidden">Disembunyikan</span>}
-                              {item._draftState === 'new' && <span className="admin-draft-badge admin-draft-badge--new">Draf baru</span>}
-                              {item._draftState === 'edited' && <span className="admin-draft-badge">Diubah</span>}
-                            </h4>
-                            {details.length > 0 && <p>{details.join(' · ')}</p>}
-                          </div>
-                          <div className="admin-content-actions">
-                            <button type="button" disabled={saving} aria-label={`Ubah ${section.singular.toLowerCase()} ${title}`} title={`Ubah ${section.singular.toLowerCase()}`} onClick={(event) => openDialog('edit', section, item, event)}><Pencil size={16} aria-hidden="true" /></button>
-                            <button type="button" disabled={saving} aria-label={`Hapus ${section.singular.toLowerCase()} ${title}`} title={`Hapus ${section.singular.toLowerCase()}`} onClick={(event) => openDialog('delete', section, item, event)}><Trash2 size={16} aria-hidden="true" /></button>
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                ) : <p className="admin-content-empty">Belum ada data {section.singular.toLowerCase()}.</p>}
-              </section>
-            )
-          })}
+          <ProfileContentAccordion
+            sections={profileContentSections}
+            content={draftContent}
+            openSections={openSections}
+            onToggle={toggleSection}
+            onOpenDialog={openDialog}
+            disableAdd={Boolean(dialog)}
+            saving={saving}
+          />
           <p className="admin-content-note">{mock ? 'Mode simulasi: perubahan hanya berlaku selama halaman admin terbuka dan hilang saat dimuat ulang. Halaman publik tidak berubah.' : 'Visi diatur pada menu Profil Masjid.'}</p>
           <footer className="admin-content-footer">
             <div>

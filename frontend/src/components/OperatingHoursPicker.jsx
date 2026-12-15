@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CalendarDays, ChevronDown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import CustomTimePicker from './CustomTimePicker.jsx'
 import {
   formatOperatingDays,
@@ -102,7 +102,7 @@ export default function OperatingHoursPicker({
   return (
     <div className="custom-hours-picker">
       <div className="custom-hours-grid">
-        <div className="custom-control">
+        <div className="custom-control custom-hours-days">
           <button
             ref={triggerRef}
             id={baseId}
@@ -117,7 +117,6 @@ export default function OperatingHoursPicker({
             disabled={disabled}
             onClick={() => setDaysOpen((previous) => !previous)}
           >
-            <span className="custom-control-leading" aria-hidden="true"><CalendarDays size={15} /></span>
             <span className={`custom-control-value${daySummary ? '' : ' is-placeholder'}`}>
               {daySummary || 'Pilih hari'}
             </span>
@@ -128,25 +127,27 @@ export default function OperatingHoursPicker({
 
         <CustomTimePicker
           id={`${baseId}-open`}
+          className="custom-hours-time"
           value={state.openTime}
-          placeholder="Jam buka"
+          placeholder="Buka"
           ariaLabel="Jam buka operasional"
           ariaInvalid={invalid}
           disabled={disabled}
           onChange={(openTime) => emitChange({ ...state, openTime })}
         />
 
+        <span className="custom-hours-sep" aria-hidden="true">–</span>
+
         <CustomTimePicker
           id={`${baseId}-close`}
+          className="custom-hours-time"
           value={state.closeTime}
-          placeholder="Jam tutup"
+          placeholder="Tutup"
           ariaLabel="Jam tutup operasional"
           ariaInvalid={invalid}
           disabled={disabled}
           onChange={(closeTime) => emitChange({ ...state, closeTime })}
         />
-
-        <span className="custom-hours-unit" aria-label="Zona waktu WIB">WIB</span>
       </div>
 
       {previewString && !error && (

@@ -114,3 +114,34 @@ test('route Konten Profil memakai layout admin, menu aktif, dan status memuat', 
     assert.equal((html.match(/<main\b/g) || []).length, 1)
   }
 })
+
+test('ProfileContentAccordion merender 4 baris vertikal penuh sesuai urutan tanpa tab grid 2x2', async () => {
+  const { ProfileContentAccordion } = await server.ssrLoadModule('/src/pages/AdminProfileContentPage.jsx')
+  service.resetMockProfileContent()
+  const content = await service.getAdminProfileContent()
+  const collapsedHtml = renderToStaticMarkup(h(ProfileContentAccordion, {
+    content,
+    openSections: {},
+    onToggle: () => {},
+    onOpenDialog: () => {},
+  }))
+  assert.doesNotMatch(collapsedHtml, /admin-content-mobile-tabs|role="tablist"/)
+  assert.equal((collapsedHtml.match(/aria-expanded="false"/g) || []).length, 4)
+  assert.ok(collapsedHtml.indexOf('Misi') < collapsedHtml.indexOf('Program Kemakmuran'))
+  assert.ok(collapsedHtml.indexOf('Program Kemakmuran') < collapsedHtml.indexOf('Sejarah'))
+  assert.ok(collapsedHtml.indexOf('Sejarah') < collapsedHtml.indexOf('Pengurus'))
+  assert.match(collapsedHtml, new RegExp(`\\(${content.missions.length}\\)`))
+  assert.match(collapsedHtml, new RegExp(`\\(${content.programs.length}\\)`))
+  assert.doesNotMatch(collapsedHtml, /Tambah Misi/)
+
+  const expandedHtml = renderToStaticMarkup(h(ProfileContentAccordion, {
+    content,
+    openSections: { missions: true },
+    onToggle: () => {},
+    onOpenDialog: () => {},
+  }))
+  assert.match(expandedHtml, /id="admin-content-trigger-missions"[^>]*aria-expanded="true"/)
+  assert.match(expandedHtml, /id="admin-content-panel-missions"[^>]*role="region"/)
+  assert.match(expandedHtml, /Tambah Misi/)
+  assert.doesNotMatch(expandedHtml, /Tambah Program/)
+})

@@ -84,7 +84,7 @@ test('mode API memanggil /api/admin/transfers dengan payload sesuai kontrak', as
   } finally { globalThis.fetch = originalFetch; await api.close() }
 })
 
-test('dialog Transfer Dana memakai radio button kategori, toggle keterangan opsional, tanpa select native dan boilerplate DB', async () => {
+test('dialog Transfer Dana memakai CustomSelect kategori, urutan Nominal sebelum Tanggal, toggle keterangan opsional, tanpa select native dan boilerplate DB', async () => {
   const { AdminTransferDialog } = await server.ssrLoadModule('/src/components/AdminTransfer.jsx')
   const html = renderToStaticMarkup(h(AdminTransferDialog, {
     mode: 'add',
@@ -94,9 +94,11 @@ test('dialog Transfer Dana memakai radio button kategori, toggle keterangan opsi
     onClose: () => {},
     returnFocusRef: { current: null },
   }))
-  assert.equal((html.match(/role="radiogroup"/g) || []).length, 2)
-  assert.match(html, /name="fromCategoryId"[^>]*value="mosque"/)
-  assert.match(html, /name="toCategoryId"[^>]*value="friday"/)
+  assert.equal((html.match(/role="combobox"/g) || []).length, 2)
+  assert.equal((html.match(/role="radiogroup"/g) || []).length, 0)
+  assert.match(html, /name="fromCategoryId"/)
+  assert.match(html, /name="toCategoryId"/)
+  assert.ok(html.indexOf('id="admin-transfer-amount"') < html.indexOf('id="admin-transfer-date"'))
   assert.match(html, /Tambah keterangan \(opsional\)/)
   assert.doesNotMatch(html, /<select\b|type="date"|Transfer langsung tersimpan ke database|id="admin-transfer-note"/)
 })

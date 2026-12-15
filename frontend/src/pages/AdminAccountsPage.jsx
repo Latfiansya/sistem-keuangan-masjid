@@ -217,7 +217,7 @@ export default function AdminAccountsPage() {
         <div className="admin-accounts-restriction"><Shield size={18} aria-hidden="true" /><span>Super Admin Only</span></div>
         <header className="admin-accounts-heading">
           <div><h2>Kelola Akun</h2><p>Kelola akun pengurus masjid</p></div>
-          <button ref={addButtonRef} className="admin-accounts-add" type="button" disabled={!apiEnabled || Boolean(error)} title={apiEnabled ? 'Tambah akun pengurus baru' : 'Fitur tambah akun belum tersedia'} onClick={(event) => openDialog('add', null, event)}><Plus size={16} aria-hidden="true" />Tambah Akun Admin</button>
+          <button ref={addButtonRef} className="admin-accounts-add" type="button" disabled={!apiEnabled || Boolean(error)} title={apiEnabled ? 'Tambah akun pengurus baru' : 'Fitur tambah akun belum tersedia'} onClick={(event) => openDialog('add', null, event)}><Plus size={16} aria-hidden="true" />Tambah Akun</button>
         </header>
       </div>
       <form className="admin-panel admin-accounts-search" role="search" aria-label={apiEnabled ? 'Pencarian akun pengurus' : 'Pencarian akun contoh'} onSubmit={(event) => { event.preventDefault(); setSearchTerm(query.trim()) }}>

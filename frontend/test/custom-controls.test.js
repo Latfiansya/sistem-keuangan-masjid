@@ -65,7 +65,7 @@ test('CustomTimePicker dan OperatingHoursPicker merender UI kustom tanpa input t
     onChange: () => {},
   }))
   assert.match(timeHtml, />18\.30</)
-  assert.doesNotMatch(timeHtml, /type="time"|<select\b/)
+  assert.doesNotMatch(timeHtml, /type="time"|<select\b|lucide-clock|custom-control-leading/)
 
   const hoursHtml = renderToStaticMarkup(h(OperatingHoursPicker, {
     id: 'office-hours',
@@ -74,7 +74,8 @@ test('CustomTimePicker dan OperatingHoursPicker merender UI kustom tanpa input t
   }))
   assert.match(hoursHtml, />Setiap hari</)
   assert.match(hoursHtml, />08\.00</)
+  assert.match(hoursHtml, /class="custom-hours-sep"[^>]*>–</)
   assert.match(hoursHtml, />17\.00</)
   assert.match(hoursHtml, /Setiap hari \| 08\.00 – 17\.00 WIB/)
-  assert.doesNotMatch(hoursHtml, /type="time"|<select\b/)
+  assert.doesNotMatch(hoursHtml, /type="time"|<select\b|custom-hours-unit|lucide-clock|lucide-calendar-days/)
 })

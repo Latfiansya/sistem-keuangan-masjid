@@ -1,11 +1,16 @@
 import { buildAdminMonthlyRecap, dayBefore, filterAdminFinanceTransactions, filterTransfersInRange, sumCategoryTransfers, summarizeAdminFinanceTransactions } from './adminFinanceReportService.js'
-import { createReportSheetsExport } from './reportExportService.js'
+import { createReportSheetsExport, validateExportSheets } from './reportExportService.js'
 import { getAdminHistoricalTransactions } from './adminTransactionData.js'
 import { getMonthRange, validateReportRange } from '../utils/reportCalculations.js'
 import { formatReportMonth } from '../utils/reportFormatters.js'
+import { REPORT_SHEET_LAYOUT } from '../utils/reportPagination.js'
 import { dataSource } from '../utils/env.js'
 
 export const ADMIN_REPORT_PAGE = Object.freeze({ width: 794, height: 1123 })
+export const adminReportOrientations = [
+  { id: 'portrait', label: 'Potret', description: 'Ringkas / per bagian (A4 210 × 297 mm)' },
+  { id: 'landscape', label: 'Lanskap', description: 'Pemasukan & pengeluaran berdampingan (A4 297 × 210 mm)' },
+]
 export const adminReportTypes = [
   { id: 'income', label: 'Kas Masuk', description: 'Seluruh transaksi pemasukan dalam periode' },
   { id: 'expense', label: 'Kas Keluar', description: 'Seluruh transaksi pengeluaran dalam periode' },
@@ -13,13 +18,30 @@ export const adminReportTypes = [
 ]
 
 export function getAdminDownloadDefaults(report) {
-  return { range: getAdminDownloadDefaultRange(report), periodMode: 'months', preset: 'week', types: ['monthly'], format: 'pdf' }
+  return {
+    range: getAdminDownloadDefaultRange(report),
+    periodMode: 'months',
+    preset: 'week',
+    types: ['monthly'],
+    categoryId: '',
+    orientation: 'portrait',
+    format: 'pdf',
+  }
 }
 
 export function validateAdminDownloadSettings(settings) {
   if (!settings || !['preset', 'months', 'dates'].includes(settings.periodMode)) throw new Error('Pilih mode periode laporan.')
   validateReportRange(settings.range)
-  if (!Array.isArray(settings.types) || !settings.types.length || settings.types.some((id) => !adminReportTypes.some((type) => type.id === id))) throw new Error('Pilih minimal satu jenis laporan yang tersedia.')
+  const orientation = settings.orientation ?? 'portrait'
+  if (!['portrait', 'landscape'].includes(orientation)) throw new Error('Pilih orientasi potret atau lanskap.')
+  if (settings.categoryId !== undefined && typeof settings.categoryId !== 'string') throw new Error('Kategori dana tidak valid.')
+  if (orientation === 'portrait') {
+    if (!Array.isArray(settings.types) || !settings.types.length || settings.types.some((id) => !adminReportTypes.some((type) => type.id === id))) {
+      throw new Error('Pilih minimal satu jenis laporan yang tersedia.')
+    }
+  } else if (settings.types !== undefined && (!Array.isArray(settings.types) || settings.types.some((id) => !adminReportTypes.some((type) => type.id === id)))) {
+    throw new Error('Jenis laporan tidak tersedia.')
+  }
   if (!['pdf', 'png'].includes(settings.format)) throw new Error('Pilih format PDF atau PNG.')
 }
 
@@ -38,12 +60,28 @@ function sumBalances(categories) {
   return categories.reduce((total, item) => Object.fromEntries(Object.keys(total).map((key) => [key, total[key] + item[key]])), { openingBalance: 0, income: 0, expense: 0, closingBalance: 0 })
 }
 
-export function buildAdminDownloadDocument(report, range, types) {
+function slugifyCategory(label = '') {
+  return String(label)
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+}
+
+export function buildAdminDownloadDocument(report, range, types = [], { categoryId = '', orientation = 'portrait' } = {}) {
   validateReportRange(range)
+  if (!['portrait', 'landscape'].includes(orientation)) throw new Error('Pilih orientasi potret atau lanskap.')
   const selected = adminReportTypes.filter((type) => types.includes(type.id))
-  if (!selected.length) throw new Error('Pilih minimal satu jenis laporan.')
-  const transactions = filterAdminFinanceTransactions(report, { range, sortOrder: 'asc' })
-  const categories = report.categories.map((category) => {
+  if (orientation === 'portrait' && !selected.length) throw new Error('Pilih minimal satu jenis laporan.')
+  const selectedCategory = categoryId
+    ? report.categories.find((category) => category.id === categoryId)
+    : null
+  if (categoryId && !selectedCategory) throw new Error('Kategori dana yang dipilih tidak ditemukan.')
+  const targetCategories = selectedCategory ? [selectedCategory] : report.categories
+  const transactions = filterAdminFinanceTransactions(report, { range, categoryId: selectedCategory?.id || '', sortOrder: 'asc' })
+  const categories = targetCategories.map((category) => {
     const source = report.transactions.filter((item) => item.categoryId === category.id)
     const prior = summarizeAdminFinanceTransactions(source.filter((item) => item.date < range.startDate))
     const current = summarizeAdminFinanceTransactions(transactions.filter((item) => item.categoryId === category.id))
@@ -60,23 +98,59 @@ export function buildAdminDownloadDocument(report, range, types) {
     for (const category of categories) { category.openingBalance = null; category.closingBalance = null }
     totals.openingBalance = null; totals.closingBalance = null
   }
-  const sections = selected.map((type) => {
-    let rows
-    if (['income', 'expense'].includes(type.id)) rows = transactions.filter((item) => item.type === type.id).map((item) => ({ ...item, key: item.id, kind: 'transaction' }))
-    else rows = buildAdminMonthlyRecap(report, range).flatMap(({ month, categories, totals }) => [
-      ...categories.map((category) => ({ ...category, ...(month < balanceStart.slice(0, 7) ? { openingBalance: null, closingBalance: null } : {}), key: `${month}-${category.id}`, month, kind: 'monthly' })),
-      { ...totals, ...(month < balanceStart.slice(0, 7) ? { openingBalance: null, closingBalance: null } : {}), key: `${month}-total`, month, label: 'TOTAL', kind: 'monthly', total: true },
-    ])
-    return { ...type, rows }
-  })
+  const sections = orientation === 'landscape'
+    ? []
+    : selected.map((type) => {
+      let rows
+      if (['income', 'expense'].includes(type.id)) {
+        rows = transactions.filter((item) => item.type === type.id).map((item) => ({ ...item, key: item.id, kind: 'transaction' }))
+      } else {
+        rows = buildAdminMonthlyRecap(report, range, 'asc', { categoryId: selectedCategory?.id || '' }).flatMap(({ month, categories: monthCategories, totals: monthTotals }) => {
+          const categoryRows = monthCategories.map((category) => ({ ...category, ...(month < balanceStart.slice(0, 7) ? { openingBalance: null, closingBalance: null } : {}), key: `${month}-${category.id}`, month, kind: 'monthly' }))
+          if (selectedCategory) return categoryRows
+          return [
+            ...categoryRows,
+            { ...monthTotals, ...(month < balanceStart.slice(0, 7) ? { openingBalance: null, closingBalance: null } : {}), key: `${month}-total`, month, label: 'TOTAL', kind: 'monthly', total: true },
+          ]
+        })
+      }
+      return { ...type, rows }
+    })
+  const rangeTransfers = filterTransfersInRange(report.transfers, range)
+  const transfers = selectedCategory
+    ? rangeTransfers.filter((item) => item.fromCategoryId === selectedCategory.id || item.toCategoryId === selectedCategory.id)
+    : rangeTransfers
   return {
-    range: { ...range }, categories, transactions, totals, sections,
-    transfers: filterTransfersInRange(report.transfers, range),
+    name: report.name || 'Masjid Al-Hidayah',
+    range: { ...range },
+    categoryId: selectedCategory?.id || '',
+    categoryLabel: selectedCategory?.label || '',
+    categories,
+    transactions,
+    totals,
+    sections,
+    transfers,
     sessionChangeCount: report.sessionChangeCount,
     coverage: { ...report.coverage },
     note: beforeCoverage
       ? 'Awal periode mendahului data tercatat; saldo awal/akhir tidak tersedia. Nominal hanya mencakup transaksi yang tersedia.'
       : 'Saldo dihitung dari saldo awal historis dan transaksi aktif.',
+  }
+}
+
+// Memetakan dokumen unduhan admin ke kontrak ReportSheet agar berbagi template A4 lanskap dengan laporan publik.
+export function buildAdminLandscapeReport(doc) {
+  return {
+    status: 'ready',
+    name: doc.name || 'Masjid Al-Hidayah',
+    range: { ...doc.range },
+    categoryLabel: doc.categoryLabel || '',
+    transactions: doc.transactions,
+    summary: {
+      rows: doc.categories,
+      totals: { ...doc.totals },
+      transfers: doc.transfers || [],
+    },
   }
 }
 
@@ -114,16 +188,39 @@ export function validateAdminDownloadSheets(document, pages, sheets) {
   }
 }
 
-export function getAdminDownloadFilename(document, format, count) {
+export function getAdminDownloadFilename(document, format, count, { orientation = 'portrait' } = {}) {
   if (!['pdf', 'png'].includes(format)) throw new Error('Format unduhan tidak valid.')
-  const types = document.sections.map((section) => section.id).join('-')
+  const scope = orientation === 'landscape' ? 'lanskap' : document.sections.map((section) => section.id).join('-')
+  const slug = document.categoryLabel ? slugifyCategory(document.categoryLabel) : ''
+  const categoryPart = slug ? `-${slug}` : ''
   const prefix = dataSource === 'mock' ? 'laporan-admin-mock' : 'laporan-keuangan'
-  return `${prefix}-${types}-${document.range.startDate}--${document.range.endDate}.${format === 'png' && count > 1 ? 'zip' : format}`
+  return `${prefix}-${scope}${categoryPart}-${document.range.startDate}--${document.range.endDate}.${format === 'png' && count > 1 ? 'zip' : format}`
 }
 
-export async function createAdminReportDownload({ document, pages, sheets, format, signal, onProgress }) {
+export async function createAdminReportDownload({ document, pages, sheets, format, orientation = 'portrait', signal, onProgress }) {
+  if (orientation === 'landscape') {
+    const landscapeReport = buildAdminLandscapeReport(document)
+    validateExportSheets(landscapeReport, pages, sheets)
+    return createReportSheetsExport({
+      sheets,
+      format,
+      signal,
+      onProgress,
+      layout: REPORT_SHEET_LAYOUT,
+      orientation: 'landscape',
+      filename: getAdminDownloadFilename(document, format, pages.length, { orientation: 'landscape' }),
+    })
+  }
   validateAdminDownloadSheets(document, pages, sheets)
-  return createReportSheetsExport({ sheets, format, signal, onProgress, layout: ADMIN_REPORT_PAGE, orientation: 'portrait', filename: getAdminDownloadFilename(document, format, pages.length) })
+  return createReportSheetsExport({
+    sheets,
+    format,
+    signal,
+    onProgress,
+    layout: ADMIN_REPORT_PAGE,
+    orientation: 'portrait',
+    filename: getAdminDownloadFilename(document, format, pages.length),
+  })
 }
 
 export const adminDownloadMonthNames = Array.from({ length: 12 }, (_, index) => formatReportMonth(`2026-${String(index + 1).padStart(2, '0')}`).split(' ')[0])

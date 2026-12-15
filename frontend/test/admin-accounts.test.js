@@ -89,6 +89,8 @@ test('route akun langsung/trailing slash memakai menu aktif dan label visual tan
     assert.match(html, /Super Admin Only/)
     assert.match(html, /Memuat daftar akun pengurus/)
     assert.match(html, /role="search"/)
+    assert.match(html, /class="admin-accounts-add"[^>]*>.*Tambah Akun<\/button>/)
+    assert.doesNotMatch(html, /Tambah Akun Admin/)
     assert.doesNotMatch(html, /public-layout|public-footer|admin-login-form|type="password"|<dialog/)
   }
 })

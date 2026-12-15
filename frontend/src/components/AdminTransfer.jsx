@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowRightLeft, Plus, Trash2, TriangleAlert, X } from 'lucide-react'
 import AdminRupiahInput from './AdminRupiahInput.jsx'
 import CustomDatePicker from './CustomDatePicker.jsx'
+import CustomSelect from './CustomSelect.jsx'
 import { getLocalTransactionDate } from '../services/adminTransactionService.js'
 import { createAdminTransfer, deleteAdminTransfer, getCategoryBalance, validateAdminTransfer } from '../services/adminTransferService.js'
-import { adminCategoryColorStyle } from '../utils/adminCategoryColors.js'
 import { formatReportDate, formatRupiah } from '../utils/reportFormatters.js'
 import { dataSource } from '../utils/env.js'
 import './AdminModalDialog.css'
@@ -102,6 +102,11 @@ export function AdminTransferDialog({ mode, transfer, categories, onDone, onClos
           <>
             <div className="admin-transfer-row">
               <div className="admin-crud-field">
+                <label htmlFor="admin-transfer-amount">Nominal<span aria-hidden="true">*</span></label>
+                <AdminRupiahInput {...field('amount')} />
+                {error('amount')}
+              </div>
+              <div className="admin-crud-field">
                 <label htmlFor="admin-transfer-date">Tanggal<span aria-hidden="true">*</span></label>
                 <CustomDatePicker
                   id="admin-transfer-date"
@@ -117,96 +122,52 @@ export function AdminTransferDialog({ mode, transfer, categories, onDone, onClos
                 />
                 {error('date')}
               </div>
-              <div className="admin-crud-field">
-                <label htmlFor="admin-transfer-amount">Nominal<span aria-hidden="true">*</span></label>
-                <AdminRupiahInput {...field('amount')} />
-                {error('amount')}
-              </div>
             </div>
-            <div className="admin-crud-field admin-transfer-radio-field">
-              <div className="admin-transfer-radio-head">
-                <span id="admin-transfer-fromCategoryId-label" className="admin-transfer-field-label">
-                  Dari Kategori<span aria-hidden="true">*</span>
-                </span>
+            <div className="admin-crud-field">
+              <div className="admin-transfer-field-head">
+                <label htmlFor="admin-transfer-fromCategoryId">Dari Kategori<span aria-hidden="true">*</span></label>
                 {fromCategory && (
                   <span className="admin-transfer-balance-pill">
                     Saldo: <strong>{formatRupiah(getCategoryBalance(fromCategory))}</strong>
                   </span>
                 )}
               </div>
-              <div
+              <CustomSelect
                 id="admin-transfer-fromCategoryId"
-                className="admin-transfer-radios"
-                role="radiogroup"
-                aria-labelledby="admin-transfer-fromCategoryId-label"
-                aria-required="true"
-                aria-invalid={Boolean(errors.fromCategoryId)}
-                aria-describedby={errors.fromCategoryId ? 'admin-transfer-fromCategoryId-error' : undefined}
-              >
-                {categories.map((category, index) => {
-                  const selected = values.fromCategoryId === category.id
-                  const color = category.color || 'green'
-                  return (
-                    <label
-                      key={category.id}
-                      style={adminCategoryColorStyle(color)}
-                      className={`admin-transfer-radio${selected ? ' is-selected' : ''}`}
-                    >
-                      <input
-                        type="radio"
-                        name="fromCategoryId"
-                        value={category.id}
-                        data-field-focus={index === 0 ? 'fromCategoryId' : undefined}
-                        checked={selected}
-                        disabled={submitting}
-                        onChange={() => change('fromCategoryId', category.id)}
-                      />
-                      <span className="admin-transfer-radio-dot" aria-hidden="true" />
-                      <span className="admin-transfer-radio-text">{category.label}</span>
-                    </label>
-                  )
-                })}
-              </div>
+                name="fromCategoryId"
+                required
+                compact
+                disabled={submitting}
+                value={values.fromCategoryId}
+                placeholder="Pilih kategori asal"
+                ariaLabel="Dari Kategori"
+                ariaInvalid={Boolean(errors.fromCategoryId)}
+                ariaDescribedBy={errors.fromCategoryId ? 'admin-transfer-fromCategoryId-error' : undefined}
+                options={categories.map((category) => ({ value: category.id, label: category.label }))}
+                onChange={(nextCategory) => change('fromCategoryId', nextCategory)}
+              />
               {error('fromCategoryId')}
             </div>
-            <div className="admin-crud-field admin-transfer-radio-field">
-              <span id="admin-transfer-toCategoryId-label" className="admin-transfer-field-label">
-                Ke Kategori<span aria-hidden="true">*</span>
-              </span>
-              <div
+            <div className="admin-crud-field admin-transfer-category-field">
+              <label htmlFor="admin-transfer-toCategoryId">Ke Kategori<span aria-hidden="true">*</span></label>
+              <CustomSelect
                 id="admin-transfer-toCategoryId"
-                className="admin-transfer-radios"
-                role="radiogroup"
-                aria-labelledby="admin-transfer-toCategoryId-label"
-                aria-required="true"
-                aria-invalid={Boolean(errors.toCategoryId)}
-                aria-describedby={errors.toCategoryId ? 'admin-transfer-toCategoryId-error' : undefined}
-              >
-                {categories.map((category, index) => {
-                  const selected = values.toCategoryId === category.id
-                  const sameAsFrom = Boolean(values.fromCategoryId) && values.fromCategoryId === category.id
-                  const color = category.color || 'green'
-                  return (
-                    <label
-                      key={category.id}
-                      style={adminCategoryColorStyle(color)}
-                      className={`admin-transfer-radio${selected ? ' is-selected' : ''}${sameAsFrom ? ' is-disabled' : ''}`}
-                    >
-                      <input
-                        type="radio"
-                        name="toCategoryId"
-                        value={category.id}
-                        data-field-focus={index === 0 ? 'toCategoryId' : undefined}
-                        checked={selected}
-                        disabled={submitting || sameAsFrom}
-                        onChange={() => change('toCategoryId', category.id)}
-                      />
-                      <span className="admin-transfer-radio-dot" aria-hidden="true" />
-                      <span className="admin-transfer-radio-text">{category.label}</span>
-                    </label>
-                  )
-                })}
-              </div>
+                name="toCategoryId"
+                required
+                compact
+                disabled={submitting}
+                value={values.toCategoryId}
+                placeholder="Pilih kategori tujuan"
+                ariaLabel="Ke Kategori"
+                ariaInvalid={Boolean(errors.toCategoryId)}
+                ariaDescribedBy={errors.toCategoryId ? 'admin-transfer-toCategoryId-error' : undefined}
+                options={categories.map((category) => ({
+                  value: category.id,
+                  label: category.label,
+                  disabled: Boolean(values.fromCategoryId) && values.fromCategoryId === category.id,
+                }))}
+                onChange={(nextCategory) => change('toCategoryId', nextCategory)}
+              />
               {error('toCategoryId')}
             </div>
             <div className="admin-crud-field">
