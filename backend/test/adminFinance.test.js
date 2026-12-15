@@ -542,5 +542,162 @@ describe('Endpoint keuangan, kategori, dan transaksi pengurus (/api/admin)', () 
     assert.deepEqual(executed[unlinkIdx].params, [1, 389])
     assert.deepEqual(executed[deleteIdx].params, [389])
   })
+
+  it('createAdminFinanceRepository menyimpan & membaca m_kategori_dana.warna, mempertahankan warna saat PUT tanpa color, dan fallback aman pada skema lama', async () => {
+    const queries = []
+    let storedColor = null
+    let legacySchema = false
+    const makeBadWarnaError = () => Object.assign(new Error("Unknown column 'kd.warna' in 'field list'"), {
+      errno: 1054,
+      code: 'ER_BAD_FIELD_ERROR',
+      sqlMessage: "Unknown column 'kd.warna' in 'field list'",
+    })
+
+    const runQuery = async (sql, params = []) => {
+      queries.push({ sql, params })
+      if (legacySchema && sql.includes('warna')) {
+        throw makeBadWarnaError()
+      }
+      if (sql.includes('FROM m_pengguna')) {
+        return [[{ id: 1, nama: 'Super Admin', email: 'superadmin@masjid.id' }], []]
+      }
+      if (sql.startsWith('INSERT INTO m_kategori_dana')) {
+        if (sql.includes('warna')) storedColor = params[1]
+        return [{ insertId: 9, affectedRows: 1 }, []]
+      }
+      if (sql.startsWith('UPDATE m_kategori_dana')) {
+        if (sql.includes('warna = ?')) storedColor = params[1]
+        return [{ affectedRows: 1 }, []]
+      }
+      if (sql.includes('FROM m_kategori_dana') && sql.includes('WHERE id = ?')) {
+        return [[{ id: 9, nama_kategori: 'Dana Wakaf', warna: storedColor, saldo_awal: '0.00', saldo_terkini: '0.00' }], []]
+      }
+      if (sql.includes('FROM v_saldo_kategori_dana')) {
+        return [[
+          {
+            kategori_dana_id: 1,
+            nama_kategori: 'Kas Masjid',
+            aktif: 1,
+            saldo_awal: '100000.00',
+            total_masuk: '0.00',
+            total_keluar: '0.00',
+            transfer_masuk: '0.00',
+            transfer_keluar: '0.00',
+            saldo_terkini: '100000.00',
+            warna: legacySchema ? undefined : 'purple',
+          },
+          {
+            kategori_dana_id: 9,
+            nama_kategori: 'Dana Wakaf',
+            aktif: 1,
+            saldo_awal: '0.00',
+            total_masuk: '0.00',
+            total_keluar: '0.00',
+            transfer_masuk: '0.00',
+            transfer_keluar: '0.00',
+            saldo_terkini: '0.00',
+            warna: legacySchema ? undefined : storedColor,
+          },
+        ], []]
+      }
+      if (sql.includes('FROM v_rekap_bulanan_per_dana')) {
+        return [[{
+          month_key: '2026-10',
+          kategori_dana_id: 1,
+          nama_kategori: 'Kas Masjid',
+          saldo_awal_bulan: '100000.00',
+          total_masuk: '0.00',
+          total_keluar: '0.00',
+          saldo_akhir_bulan: '100000.00',
+          warna: legacySchema ? undefined : 'purple',
+        }], []]
+      }
+      if (sql.includes('MIN(tanggal)')) {
+        return [[{ min_date: '2026-10-01', max_date: '2026-10-20', total_count: 0 }], []]
+      }
+      if (sql.includes('SUM(CASE WHEN jenis')) {
+        return [[{ count: 0, total_income: 0, total_expense: 0 }], []]
+      }
+      return [[], []]
+    }
+
+    const mockConn = {
+      async beginTransaction() {},
+      async commit() {},
+      async rollback() {},
+      query: runQuery,
+      release() {},
+    }
+    const repo = createAdminFinanceRepository({
+      async getConnection() { return mockConn },
+      query: runQuery,
+    })
+
+    // 1. Insert dengan warna menyertakan kolom warna
+    const created = await repo.insertCategory({ label: 'Dana Wakaf', color: 'teal' }, 1)
+    assert.equal(storedColor, 'teal')
+    assert.equal(created.color, 'teal')
+
+    // 2. Dashboard, list kategori, dan report (termasuk monthlyRecap) memakai warna dari DB
+    const dashboard = await repo.getDashboardData()
+    assert.equal(dashboard.categories[0].color, 'purple')
+    const listed = await repo.findCategories()
+    assert.equal(listed[0].color, 'purple')
+    assert.equal(listed[1].color, 'teal')
+    const report = await repo.queryFinanceReport({ startDate: '2026-10-01', endDate: '2026-10-20' })
+    assert.equal(report.categories[0].color, 'purple')
+    assert.equal(report.monthlyRecap[0].categories[0].color, 'purple')
+
+    // 3. Update tanpa color tidak menimpa warna tersimpan di DB
+    await repo.updateCategoryById('9', { label: 'Dana Wakaf Tunai', color: undefined }, 1)
+    assert.equal(storedColor, 'teal')
+    const lastUpdateNoColor = queries.filter((q) => q.sql.startsWith('UPDATE m_kategori_dana')).at(-1)
+    assert.equal(lastUpdateNoColor.sql.includes('warna = ?'), false)
+
+    // 4. Update dengan color memperbarui kolom warna
+    await repo.updateCategoryById('9', { label: 'Dana Wakaf Tunai', color: 'gold' }, 1)
+    assert.equal(storedColor, 'gold')
+
+    // 5. Fallback aman saat warna NULL
+    storedColor = null
+    const listedNull = await repo.findCategories()
+    assert.ok(repo.getAllowedColors().includes(listedNull[1].color))
+
+    // 6. Fallback aman saat bertemu skema lama tanpa kolom warna (ER_BAD_FIELD_ERROR / 1054)
+    legacySchema = true
+    const legacyList = await repo.findCategories()
+    assert.equal(legacyList[0].color, 'green')
+    const legacyCreated = await repo.insertCategory({ label: 'Legacy', color: 'red' }, 1)
+    assert.ok(repo.getAllowedColors().includes(legacyCreated.color))
+    const legacyReport = await repo.queryFinanceReport({ startDate: '2026-10-01', endDate: '2026-10-20' })
+    assert.equal(legacyReport.monthlyRecap[0].categories[0].color, 'green')
+  })
+
+  it('POST/PUT /api/admin/categories menormalisasi warna valid dan menolak null/kosong', async () => {
+    const nullRes = await fetch(`${baseUrl}/categories`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Warna Null', color: null }),
+    })
+    assert.equal(nullRes.status, 400)
+
+    const emptyRes = await fetch(`${baseUrl}/categories`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Warna Kosong', color: '' }),
+    })
+    assert.equal(emptyRes.status, 400)
+
+    const upperRes = await fetch(`${baseUrl}/categories`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Warna Kapital', color: '  GOLD ' }),
+    })
+    assert.equal(upperRes.status, 201)
+    const created = (await upperRes.json()).data
+    assert.equal(created.color, 'gold')
+
+    await fetch(`${baseUrl}/categories/${created.id}`, { method: 'DELETE' })
+  })
 })
 

@@ -286,4 +286,16 @@ test('menu dan halaman /admin/konfirmasi-infaq tersedia untuk Admin dan Super Ad
     supportsShare: false,
   })))
   assert.equal(emptyOverflowHtml, '')
+
+  const { default: AdminInfaqConfirmationPage } = await server.ssrLoadModule('/src/pages/AdminInfaqConfirmationPage.jsx')
+  const pageHtml = renderToStaticMarkup(h(
+    MemoryRouter,
+    { initialEntries: ['/admin/konfirmasi-infaq'] },
+    h(Routes, null, h(Route, {
+      element: h(Outlet, { context: { dashboard: { categories: [] }, reloadWorkspace() {}, setPendingInfaqCount() {} } }),
+    }, h(Route, { path: '*', element: h(AdminInfaqConfirmationPage) })))
+  ))
+  assert.match(pageHtml, /<h2>Konfirmasi Infaq<\/h2>/)
+  assert.doesNotMatch(pageHtml, /Muat Ulang/)
+  assert.doesNotMatch(pageHtml, /<select\b|type="(date|time|month)"|<datalist\b/)
 })

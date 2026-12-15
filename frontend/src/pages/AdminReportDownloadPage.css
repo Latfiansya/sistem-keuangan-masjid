@@ -5,9 +5,10 @@
 .admin-download-flow button { cursor: pointer; }
 .admin-download-flow button:disabled { cursor: wait; opacity: .65; }
 .admin-download-back { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 16px; color: #006b00; text-decoration: none; font-size: 13px; font-weight: 650; }
-.admin-download-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
-.admin-download-heading h2 { margin: 0; padding-left: 15px; border-left: 4px solid #ec6e00; font-size: 27px; font-weight: 750; letter-spacing: -.7px; }
-.admin-download-heading p { margin: 9px 0 0; padding-left: 19px; color: #7b8fa9; font-size: 13px; line-height: 1.7; }
+.admin-download-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 64px; margin-bottom: 24px; }
+.admin-download-heading > div:first-child { min-width: 0; padding-left: 12px; border-left: 4px solid #f49a00; }
+.admin-download-heading h2 { margin: 0; font-size: 32px; font-weight: 750; line-height: 1.2; letter-spacing: -.7px; }
+.admin-download-heading p { margin: 4px 0 0; color: #758aa5; font-size: 14px; line-height: 1.5; }
 .admin-download-heading-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .admin-download-heading-actions a, .admin-download-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px; border: 1px solid #dce7df; border-radius: 13px; background: white; color: #006b00; font-size: 13px; font-weight: 650; text-decoration: none; }
 .admin-download-heading-actions .admin-download-primary { border-color: #006b00; background: #006b00; color: white; }

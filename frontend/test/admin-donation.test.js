@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { mockPublicContent } from '../src/mocks/publicContent.js'
 
 let server, service, App
@@ -213,4 +213,61 @@ test('mode API memanggil /api/admin/donation-settings tanpa fallback mock; route
     assert.equal(localReadiness.bank.reason, '1 rekening aktif dan siap ditampilkan pada halaman Kontak.')
     assert.doesNotMatch(localReadiness.qris.reason + localReadiness.bank.reason, /simulasi|mock/i)
   } finally { globalThis.fetch = originalFetch; await api.close() }
+})
+
+test('halaman Pengaturan Infaq menampilkan badge narasi baru tanpa kata Lengkap dan 0 kontrol native', async () => {
+  const { default: AdminDonationPage } = await server.ssrLoadModule('/src/pages/AdminDonationPage.jsx')
+  const renderWithDraft = (draft) => renderToStaticMarkup(h(
+    MemoryRouter,
+    { initialEntries: ['/admin/donasi'] },
+    h(Routes, null, h(Route, { element: h(Outlet, { context: { donationDraft: draft, setDonationDraft() {} } }) }, h(Route, { path: '*', element: h(AdminDonationPage) })))
+  ))
+
+  const emptyDraft = await service.getAdminDonationSettings()
+  const emptyHtml = renderWithDraft(emptyDraft)
+  assert.match(emptyHtml, /Belum Ada Metode Infaq Aktif/)
+  assert.match(emptyHtml, /QRIS Belum Diunggah/)
+  assert.match(emptyHtml, /Belum Ada Rekening/)
+  assert.match(emptyHtml, /admin-donation-badge--inactive">Nonaktif</)
+  const emptyBadges = emptyHtml.match(/<span class="admin-donation-badge[^"]*">[^<]*<\/span>/g) || []
+  assert.ok(emptyBadges.length >= 4)
+  for (const badge of emptyBadges) assert.doesNotMatch(badge, /lengkap/i)
+  assert.doesNotMatch(emptyHtml, /<select\b|type="(date|time|month)"|<datalist\b/)
+
+  const inactiveDraft = service.normalizeAdminDonationSettings({
+    ...emptyDraft,
+    qrisFile: '/api/public/files/qris/abc',
+    qrisEnabled: false,
+    bankAccounts: [
+      { id: '1', bankName: 'BSI', accountNumber: '7001234567', accountName: 'Masjid Al-Hidayah' },
+      { id: '2', bankName: 'BPD DIY', accountNumber: '065221001019', accountName: 'Masjid Al-Hidayah' },
+    ],
+    bankName: 'BSI',
+    accountNumber: '7001234567',
+    accountName: 'Masjid Al-Hidayah',
+    bankName2: 'BPD DIY',
+    accountNumber2: '065221001019',
+    accountName2: 'Masjid Al-Hidayah',
+    bankEnabled: false,
+    whatsappEnabled: false,
+  }, { includeWhatsappValidation: false })
+  const inactiveHtml = renderWithDraft(inactiveDraft)
+  assert.match(inactiveHtml, /QRIS Nonaktif/)
+  assert.match(inactiveHtml, /2 Rekening Nonaktif/)
+
+  const activeDraft = service.normalizeAdminDonationSettings({
+    ...inactiveDraft,
+    qrisEnabled: true,
+    bankEnabled: true,
+    contactPhone: '081234567890',
+    messageTemplate: 'Halo [Nama pemberi infaq]',
+    whatsappEnabled: true,
+  }, { includeWhatsappValidation: false })
+  const activeHtml = renderWithDraft(activeDraft)
+  assert.match(activeHtml, /2 Metode Infaq Aktif/)
+  assert.match(activeHtml, /QRIS Aktif/)
+  assert.match(activeHtml, /2 Rekening Aktif/)
+  assert.match(activeHtml, /admin-donation-badge--ready">Aktif</)
+  const activeBadges = activeHtml.match(/<span class="admin-donation-badge[^"]*">[^<]*<\/span>/g) || []
+  for (const badge of activeBadges) assert.doesNotMatch(badge, /lengkap/i)
 })

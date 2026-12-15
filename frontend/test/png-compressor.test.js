@@ -120,3 +120,33 @@ test('optimizeReceiptCanvasToPng memilih kandidat di bawah 100 KB secara adaptif
   assert.equal(result.pixelRatio, 1.25)
   assert.equal(result.quantizedLevels, 32)
 })
+
+test('optimizeReceiptCanvasToPng melewati clipCanvasRoundedRect saat radius <= 0', async () => {
+  let extraCanvasCount = 0
+  let cornerAlpha = 0
+  const result = await optimizeReceiptCanvasToPng(
+    async () => {
+      const c = createFakeCanvas(40, 20)
+      c._data.fill(255)
+      return c
+    },
+    {
+      radius: 0,
+      maxBytes: DEFAULT_MAX_RECEIPT_PNG_BYTES,
+      createCanvas: (w, h) => {
+        extraCanvasCount += 1
+        return createFakeCanvas(w, h)
+      },
+      scales: [1.0],
+      quantizeLevels: [null],
+      canvasToBlob: async (canvas) => {
+        cornerAlpha = canvas._data[3]
+        return { size: 12_000, type: 'image/png' }
+      },
+    }
+  )
+  assert.equal(extraCanvasCount, 0)
+  assert.equal(cornerAlpha, 255)
+  assert.equal(result.width, 40)
+  assert.equal(result.height, 20)
+})

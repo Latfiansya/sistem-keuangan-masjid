@@ -178,7 +178,7 @@ describe('Cakupan Lanjutan Database Helper, financeMapping, dan Repository Maria
       }
       if (sql.includes('SELECT DISTINCT DATE_FORMAT')) return [[{ month_key: '2026-10' }], []]
       if (sql.includes('FROM m_kategori_dana')) {
-        return [[{ id: 1, nama_kategori: 'Kas Masjid', saldo_awal: '1000000.00' }], []]
+        return [[{ id: 1, nama_kategori: 'Kas Masjid', warna: 'purple', saldo_awal: '1000000.00' }], []]
       }
       if (sql.includes('total_masuk')) {
         return [[{ kategori_dana_id: 1, total_masuk: '500000.00', total_keluar: '200000.00' }], []]
@@ -212,10 +212,27 @@ describe('Cakupan Lanjutan Database Helper, financeMapping, dan Repository Maria
     const report = await repo.findFinanceReportForRange({ startDate: '2026-10-01', endDate: '2026-10-31' })
     // Mutasi sebelumnya: (500000 - 200000) + 100000 - 50000 = 350000
     assert.equal(report.priorMutationsByCategory.get(1)?.net, 350000)
+    assert.equal(report.categories[0].color, 'purple')
     assert.equal(report.transactions.length, 1)
     assert.equal(report.transactions[0].amount, 250000)
     assert.equal(await repo.findReportAccessPasswordHash(), 'scrypt$salt$abcdef')
     assert.equal(events.some((e) => PG_FORBIDDEN_PATTERN.test(e.sql)), false)
+
+    // Fallback aman bila skema lama belum memiliki kolom warna pada m_kategori_dana
+    const { pool: legacyPool } = createMockPool((sql) => {
+      if (sql.includes('FROM m_profil_masjid')) return [[{ nama_masjid: 'Masjid Al-Hidayah' }], []]
+      if (sql.includes('LAST_DAY(MAX(tanggal))')) return [[{ coverage_start: null, coverage_end: null, latest_month: null }], []]
+      if (sql.includes('SELECT DISTINCT DATE_FORMAT')) return [[], []]
+      if (sql.includes('FROM m_kategori_dana') && sql.includes('warna')) {
+        throw Object.assign(new Error("Unknown column 'warna'"), { errno: 1054, code: 'ER_BAD_FIELD_ERROR' })
+      }
+      if (sql.includes('FROM m_kategori_dana')) {
+        return [[{ id: 1, nama_kategori: 'Kas Masjid', saldo_awal: '0.00' }], []]
+      }
+      return [[], []]
+    })
+    const legacyMeta = await createFinanceReportRepository(legacyPool).findFinanceReportMetadata()
+    assert.equal(legacyMeta.categories[0].color, 'green')
   })
 
   it('infaqConfirmationRepository menjalankan verifyConfirmationById (atomik & 409) dan markUnverifiedById', async () => {

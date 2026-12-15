@@ -1,11 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Ban, CheckCircle2, CircleAlert, Download, Eye, LoaderCircle, Pencil, Receipt, Search, TriangleAlert, X } from 'lucide-react'
+import {
+  Ban,
+  CheckCircle2,
+  CircleAlert,
+  Download,
+  Eye,
+  LoaderCircle,
+  Maximize2,
+  Minimize2,
+  Pencil,
+  Plus,
+  Search,
+  Share2,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
 import AdminReceiptForm from '../components/AdminReceiptForm.jsx'
 import ReceiptDocument from '../components/ReceiptDocument.jsx'
-import { resolveUploadedImage } from '../services/adminFileService.js'
-import { getAdminProfile } from '../services/adminProfileService.js'
-import { createReceiptPng, DEFAULT_RECEIPT_LOGO_SRC } from '../services/adminReceiptExportService.js'
+import {
+  canShareReceiptFile,
+  createReceiptPng,
+  shareReceiptPngFile,
+} from '../services/adminReceiptExportService.js'
 import { cancelAdminReceipt, createAdminReceipt, getAdminReceipts, updateAdminReceipt } from '../services/adminReceiptService.js'
 import { downloadReportFile } from '../services/reportExportService.js'
 import { dataSource } from '../utils/env.js'
@@ -14,8 +31,212 @@ import { formatRupiah } from '../utils/reportFormatters.js'
 import '../components/AdminModalDialog.css'
 import './AdminReceiptPage.css'
 
-// Riwayat kwitansi tersimpan (mode API), termasuk yang dibatalkan; memilih baris menampilkan kwitansi di pratinjau.
-function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCancel }) {
+const RECEIPT_BASE_WIDTH = 1200
+const RECEIPT_BASE_HEIGHT = 410
+const RECEIPT_MOBILE_READABLE_WIDTH = 760
+
+// Modal pratinjau kwitansi 1200 x 410 px dengan skala responsif, scroll/zoom halus di HP, serta aksi Unduh & Bagikan.
+export function ReceiptPreviewDialog({
+  receipt,
+  supportsShare = false,
+  exportingAction = '',
+  statusToast = null,
+  onDownload,
+  onShare,
+  onClose,
+  returnFocusRef,
+  fallbackFocusRef,
+}) {
+  const dialogRef = useRef(null)
+  const viewportRef = useRef(null)
+  const [viewportWidth, setViewportWidth] = useState(960)
+  const [zoomed, setZoomed] = useState(false)
+  const [isNarrow, setIsNarrow] = useState(false)
+  const exporting = Boolean(exportingAction)
+  const cancelled = receipt?.status === 'Dibatalkan'
+  const issued = Boolean(receipt?.number)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    const trigger = returnFocusRef?.current
+    const fallback = fallbackFocusRef?.current
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    if (typeof dialog?.showModal === 'function') dialog.showModal()
+    dialog?.querySelector('.admin-receipt-preview-close')?.focus({ preventScroll: true })
+    return () => {
+      if (typeof dialog?.close === 'function' && dialog.open) dialog.close()
+      document.body.style.overflow = overflow
+      const target = trigger?.isConnected ? trigger : fallback
+      if (target?.isConnected) target.focus({ preventScroll: true })
+    }
+  }, [returnFocusRef, fallbackFocusRef])
+
+  useEffect(() => {
+    const node = viewportRef.current
+    if (!node) return undefined
+    const measure = () => {
+      const style = window.getComputedStyle(node)
+      const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
+      const innerWidth = Math.max(240, node.clientWidth - padX)
+      setViewportWidth(innerWidth)
+      setIsNarrow(window.innerWidth <= 767)
+    }
+    measure()
+    if (typeof ResizeObserver !== 'function') {
+      window.addEventListener('resize', measure)
+      return () => window.removeEventListener('resize', measure)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  const fitScale = Math.min(1, viewportWidth / RECEIPT_BASE_WIDTH)
+  const readableScale = Math.min(1, Math.max(fitScale, RECEIPT_MOBILE_READABLE_WIDTH / RECEIPT_BASE_WIDTH))
+  const scale = isNarrow ? (zoomed ? fitScale : readableScale) : (zoomed ? 1 : fitScale)
+  const scaledWidth = Math.round(RECEIPT_BASE_WIDTH * scale)
+  const scaledHeight = Math.round(RECEIPT_BASE_HEIGHT * scale)
+  const canToggleZoom = isNarrow ? readableScale - fitScale > 0.03 : fitScale < 0.98
+  const isScrollable = scaledWidth > viewportWidth + 2
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="admin-receipt-preview-dialog"
+      aria-labelledby="admin-receipt-preview-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      onClick={(event) => {
+        if (event.target === dialogRef.current) onClose()
+      }}
+    >
+      <header className="admin-receipt-preview-header">
+        <div className="admin-receipt-preview-heading">
+          <h2 id="admin-receipt-preview-title">
+            {issued ? `Kwitansi No. ${receipt.number}` : 'Pratinjau Draf Kwitansi'}
+          </h2>
+          <p>
+            {receipt.type === 'pengeluaran' ? 'Pengeluaran' : 'Pemasukan'} · {receipt.payer} · {formatRupiah(Number(receipt.amount))}
+          </p>
+        </div>
+        <div className="admin-receipt-preview-header-actions">
+          {canToggleZoom && (
+            <button
+              type="button"
+              className="admin-receipt-preview-zoom"
+              onClick={() => setZoomed((previous) => !previous)}
+              aria-pressed={zoomed}
+            >
+              {isNarrow
+                ? (zoomed ? <><Maximize2 size={14} aria-hidden="true" />Perbesar</> : <><Minimize2 size={14} aria-hidden="true" />Pas layar</>)
+                : (zoomed ? <><Minimize2 size={14} aria-hidden="true" />Pas layar</> : <><Maximize2 size={14} aria-hidden="true" />100%</>)}
+            </button>
+          )}
+          <button
+            type="button"
+            className="admin-receipt-preview-close"
+            aria-label="Tutup pratinjau kwitansi"
+            onClick={onClose}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      <div className="admin-receipt-preview-body">
+        {cancelled && (
+          <p className="admin-receipt-preview-alert admin-receipt-preview-alert--cancelled" role="status">
+            <Ban size={16} aria-hidden="true" />
+            Kwitansi ini sudah dibatalkan sehingga tidak berlaku dan tidak dapat diunduh.
+          </p>
+        )}
+        {!issued && !cancelled && (
+          <p className="admin-receipt-preview-alert admin-receipt-preview-alert--draft" role="status">
+            <CircleAlert size={16} aria-hidden="true" />
+            Mode simulasi lokal — draf belum tersimpan ke server dan belum memiliki nomor resmi.
+          </p>
+        )}
+        <div
+          ref={viewportRef}
+          className={`admin-receipt-preview-viewport${isScrollable ? ' is-scrollable' : ''}`}
+          tabIndex={isScrollable ? 0 : undefined}
+          aria-label="Area pratinjau kartu kwitansi"
+        >
+          <div
+            className="admin-receipt-preview-frame"
+            style={{ width: `${scaledWidth}px`, height: `${scaledHeight}px` }}
+          >
+            <div
+              className="admin-receipt-preview-scaler"
+              style={{ transform: `scale(${scale})` }}
+            >
+              <ReceiptDocument receipt={receipt} />
+            </div>
+          </div>
+        </div>
+        {isScrollable && (
+          <p className="admin-receipt-preview-hint">
+            Geser ke kanan/kiri untuk melihat seluruh isi kwitansi, atau pilih Pas layar.
+          </p>
+        )}
+        {statusToast && (
+          <p
+            className={`admin-receipt-preview-toast admin-receipt-preview-toast--${statusToast.type}`}
+            role="status"
+            aria-live="polite"
+          >
+            {statusToast.type === 'success'
+              ? <CheckCircle2 size={16} aria-hidden="true" />
+              : <CircleAlert size={16} aria-hidden="true" />}
+            <span>{statusToast.message}</span>
+          </p>
+        )}
+      </div>
+
+      <footer className="admin-receipt-preview-footer">
+        <button
+          type="button"
+          className="admin-receipt-preview-cancel"
+          onClick={onClose}
+        >
+          Tutup
+        </button>
+        <div className="admin-receipt-preview-cta">
+          {supportsShare && (
+            <button
+              type="button"
+              className="admin-receipt-preview-share"
+              onClick={onShare}
+              disabled={cancelled || exporting}
+            >
+              {exportingAction === 'share'
+                ? <LoaderCircle size={16} className="admin-receipt-spinner" aria-hidden="true" />
+                : <Share2 size={16} aria-hidden="true" />}
+              {exportingAction === 'share' ? 'Menyiapkan…' : 'Bagikan'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="admin-receipt-preview-download"
+            onClick={onDownload}
+            disabled={cancelled || exporting}
+          >
+            {exportingAction === 'download'
+              ? <LoaderCircle size={16} className="admin-receipt-spinner" aria-hidden="true" />
+              : <Download size={16} aria-hidden="true" />}
+            {exportingAction === 'download' ? 'Membuat PNG…' : 'Unduh PNG'}
+          </button>
+        </div>
+      </footer>
+    </dialog>
+  )
+}
+
+// Daftar riwayat kwitansi (API atau sesi lokal mock) dengan pencarian cepat.
+function ReceiptHistory({ receipts, error, apiMode, selectedId, onPreview, onEdit, onCancel }) {
   const [searchInput, setSearchInput] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
 
@@ -40,7 +261,11 @@ function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCance
       <div className="admin-receipt-history-heading">
         <div>
           <h2 id="admin-receipt-history-title">Riwayat Kwitansi</h2>
-          <p>Daftar kwitansi pemasukan dan pengeluaran yang telah diterbitkan. Klik ikon mata untuk menampilkan pada pratinjau atau mengunduh PNG.</p>
+          <p>
+            {apiMode
+              ? 'Daftar kwitansi pemasukan dan pengeluaran yang telah diterbitkan. Klik ikon mata untuk melihat pratinjau atau mengunduh PNG.'
+              : 'Mode simulasi lokal — kwitansi yang dibuat tersimpan sementara pada sesi ini. Klik ikon mata untuk melihat pratinjau.'}
+          </p>
         </div>
         {receipts && receipts.length > 0 && (
           <div className="admin-receipt-history-search-wrap">
@@ -83,7 +308,9 @@ function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCance
       ) : !receipts ? (
         <p className="admin-receipt-history-state" role="status">Memuat riwayat kwitansi…</p>
       ) : !receipts.length ? (
-        <p className="admin-receipt-history-state">Belum ada kwitansi yang diterbitkan.</p>
+        <p className="admin-receipt-history-state">
+          Belum ada kwitansi yang diterbitkan. Klik <strong>Buat Kwitansi</strong> untuk membuat kwitansi baru.
+        </p>
       ) : !visibleReceipts.length ? (
         <p className="admin-receipt-history-state" role="status">
           Tidak ada kwitansi yang cocok dengan pencarian &ldquo;{debouncedQuery.trim()}&rdquo;. Coba kata kunci lain seperti nomor, nama, keperluan, bulan, atau nominal.
@@ -99,12 +326,15 @@ function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCance
               isCancelled && 'is-cancelled',
             ].filter(Boolean).join(' ') || undefined
             const detailText = [item.date, item.purpose, item.categoryLabel].filter(Boolean).join(' · ')
+            const labelRef = item.number ? `kwitansi ${item.number}` : `draf kwitansi ${item.payer}`
 
             return (
               <li key={item.id} className={rowClasses}>
                 <div className="admin-receipt-history-main">
                   <div className="admin-receipt-history-badges">
-                    <strong className="admin-receipt-history-number">No. {item.number}</strong>
+                    <strong className="admin-receipt-history-number">
+                      {item.number ? `No. ${item.number}` : 'Draf Lokal'}
+                    </strong>
                     <span className={`admin-receipt-history-type admin-receipt-history-type--${isExpense ? 'expense' : 'income'}`}>
                       {isExpense ? 'Pengeluaran' : 'Pemasukan'}
                     </span>
@@ -123,14 +353,13 @@ function ReceiptHistory({ receipts, error, selectedId, onSelect, onEdit, onCance
                   <button
                     type="button"
                     className={`admin-receipt-history-icon admin-receipt-history-show${isSelected ? ' is-active' : ''}`}
-                    aria-label={isSelected ? `Batal tampilkan kwitansi ${item.number}` : `Tampilkan kwitansi ${item.number}`}
-                    aria-pressed={isSelected}
-                    title={isSelected ? 'Sedang ditampilkan — klik lagi untuk kembali ke draf kosong' : 'Tampilkan pada pratinjau'}
-                    onClick={() => onSelect(item)}
+                    aria-label={`Tampilkan ${labelRef}`}
+                    title="Lihat pratinjau kwitansi"
+                    onClick={(event) => onPreview(item, event)}
                   >
                     <Eye size={16} aria-hidden="true" />
                   </button>
-                  {item.status === 'Aktif' && (
+                  {apiMode && item.status === 'Aktif' && (
                     <>
                       <button
                         type="button"
@@ -233,31 +462,27 @@ export default function AdminReceiptPage() {
   const apiMode = dataSource !== 'mock'
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedReceiptId = searchParams.get('receipt') || ''
-  const [receipt, setReceipt] = useState(null)
   const [receipts, setReceipts] = useState(apiMode ? null : [])
-  const [logoSrc, setLogoSrc] = useState(DEFAULT_RECEIPT_LOGO_SRC)
+  const [previewing, setPreviewing] = useState(null)
   const [historyError, setHistoryError] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [cancelling, setCancelling] = useState(null)
   const [historyMessage, setHistoryMessage] = useState('')
-  const [previewNotice, setPreviewNotice] = useState('')
-  const [exporting, setExporting] = useState(false)
-  const [toast, setToast] = useState(null)
-  const [saved, setSaved] = useState(false)
+  const [exportingAction, setExportingAction] = useState('')
+  const [previewToast, setPreviewToast] = useState(null)
   const trigger = useRef(null)
   const rowTrigger = useRef(null)
-  const previewRef = useRef(null)
+  const previewTrigger = useRef(null)
   const exportSheet = useRef(null)
-  const downloadButton = useRef(null)
   const exportController = useRef(null)
-
   const requestedReceiptIdRef = useRef(requestedReceiptId)
+  const supportsShare = useMemo(() => canShareReceiptFile(), [])
 
   useEffect(() => () => exportController.current?.abort(), [])
 
   useEffect(() => {
-    if (!apiMode) return
+    if (!apiMode) return undefined
     const controller = new AbortController()
     getAdminReceipts({ signal: controller.signal })
       .then((data) => {
@@ -268,125 +493,137 @@ export default function AdminReceiptPage() {
           requestedReceiptIdRef.current = ''
           const match = data.find((item) => item.id === targetId)
           if (match) {
-            setReceipt(match)
-            setSaved(false)
-            setPreviewNotice(`Kwitansi No. ${match.number} sedang ditampilkan pada pratinjau di bagian atas.`)
-            requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+            previewTrigger.current = trigger.current
+            setPreviewing(match)
           } else {
             setSearchParams({}, { replace: true })
           }
         }
       })
       .catch((cause) => { if (!controller.signal.aborted) setHistoryError(cause.message) })
-    getAdminProfile({ signal: controller.signal })
-      .then((profile) => {
-        if (controller.signal.aborted || !profile) return
-        const uploadedLogo = resolveUploadedImage(profile.logoPath)
-        if (uploadedLogo) setLogoSrc(uploadedLogo)
-      })
-      .catch(() => {})
     return () => controller.abort()
   }, [apiMode, setSearchParams])
 
   useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => setToast(null), 3000)
+    if (!previewToast) return undefined
+    const timer = setTimeout(() => setPreviewToast(null), 3500)
     return () => clearTimeout(timer)
-  }, [toast])
+  }, [previewToast])
 
-  function handleLogoError() {
-    if (logoSrc !== DEFAULT_RECEIPT_LOGO_SRC) setLogoSrc(DEFAULT_RECEIPT_LOGO_SRC)
+  function openPreview(item, event) {
+    previewTrigger.current = event?.currentTarget || trigger.current
+    setPreviewToast(null)
+    setPreviewing(item)
+    if (apiMode && item?.id) {
+      setSearchParams({ receipt: item.id }, { replace: true })
+    }
   }
 
-  function handleSelectReceipt(item) {
-    if (receipt?.id === item.id) {
-      setReceipt(null)
-      setSaved(false)
-      setToast(null)
-      setHistoryMessage('')
-      setPreviewNotice('')
-      if (searchParams.has('receipt')) {
-        setSearchParams({}, { replace: true })
-      }
-      return
+  function closePreview() {
+    exportController.current?.abort()
+    exportController.current = null
+    setExportingAction('')
+    setPreviewToast(null)
+    setPreviewing(null)
+    if (searchParams.has('receipt')) {
+      setSearchParams({}, { replace: true })
     }
-    setReceipt(item)
-    setSaved(false)
-    setToast(null)
-    setHistoryMessage('')
-    setPreviewNotice(`Kwitansi No. ${item.number} sedang ditampilkan pada pratinjau di bagian atas.`)
-    setSearchParams({ receipt: item.id }, { replace: true })
-    previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   async function handleSave(values) {
     if (!apiMode) {
-      setReceipt(values)
-      setSaved(true)
-      setPreviewNotice('')
+      const localId = typeof crypto?.randomUUID === 'function' ? `mock-${crypto.randomUUID()}` : `mock-${Date.now()}`
+      const localReceipt = {
+        ...values,
+        id: localId,
+        number: '',
+        status: 'Aktif',
+        cancelledAt: null,
+        transactionId: null,
+        categoryId: null,
+        categoryLabel: '',
+      }
+      setReceipts((previous) => [localReceipt, ...(previous || [])])
       setModalOpen(false)
+      setHistoryMessage('Draf kwitansi lokal dibuat (belum tersimpan ke server).')
+      previewTrigger.current = trigger.current
+      setPreviewToast(null)
+      setPreviewing(localReceipt)
       return
     }
     const created = await createAdminReceipt(values)
-    setReceipt(created)
     setReceipts((previous) => [created, ...(previous || [])])
-    setSaved(true)
-    setPreviewNotice('')
     setModalOpen(false)
-    setHistoryMessage('')
+    setHistoryMessage(`Kwitansi No. ${created.number} berhasil diterbitkan sebagai dokumen mandiri (saldo kas tidak berubah).`)
+    previewTrigger.current = trigger.current
+    setPreviewToast(null)
+    setPreviewing(created)
+    setSearchParams({ receipt: created.id }, { replace: true })
   }
 
   async function handleEditSave(values) {
     const updated = await updateAdminReceipt(editing.id, values)
     setReceipts((previous) => (previous || []).map((item) => (item.id === updated.id ? updated : item)))
-    if (receipt?.id === updated.id) setReceipt(updated)
+    if (previewing?.id === updated.id) setPreviewing(updated)
     setEditing(null)
-    setSaved(false)
     setHistoryMessage(`Kwitansi No. ${updated.number} berhasil diperbarui tanpa mengubah saldo kas.`)
   }
 
   async function handleCancel() {
     const result = await cancelAdminReceipt(cancelling.id)
     setReceipts((previous) => (previous || []).map((item) => (item.id === result.receipt.id ? result.receipt : item)))
-    if (receipt?.id === result.receipt.id) setReceipt(result.receipt)
+    if (previewing?.id === result.receipt.id) setPreviewing(result.receipt)
     setCancelling(null)
-    setSaved(false)
     const linkedNote = result.receipt.transactionId ? ' Transaksi keuangan terkait tetap tercatat.' : ''
     setHistoryMessage(`Kwitansi No. ${result.receipt.number} dibatalkan.${linkedNote}`)
   }
 
   function openRowDialog(setter, item, event) {
     rowTrigger.current = event.currentTarget
-    setToast(null)
     setHistoryMessage('')
     setter(item)
   }
 
-  async function handleDownload() {
-    if (!receipt || exportController.current) return
+  async function handleExport(mode = 'download') {
+    if (!previewing || previewing.status === 'Dibatalkan' || exportController.current) return
     const controller = new AbortController()
     exportController.current = controller
-    setExporting(true)
-    setToast(null)
-    if (window.innerWidth < 480) downloadButton.current?.scrollIntoView({ block: 'center' })
+    setExportingAction(mode)
+    setPreviewToast(null)
     try {
-      const file = await createReceiptPng({ sheet: exportSheet.current.firstElementChild, date: receipt.date, number: receipt.number, signal: controller.signal })
+      const sheet = exportSheet.current?.firstElementChild
+      const file = await createReceiptPng({
+        sheet,
+        date: previewing.date,
+        number: previewing.number,
+        signal: controller.signal,
+      })
       controller.signal.throwIfAborted()
+      if (mode === 'share') {
+        const shareResult = await shareReceiptPngFile({
+          blob: file.blob,
+          filename: file.filename,
+          receipt: previewing,
+        })
+        if (shareResult.status === 'shared') {
+          setPreviewToast({ type: 'success', message: 'Kwitansi siap dibagikan.' })
+        } else if (shareResult.status === 'fallback') {
+          downloadReportFile(file)
+          setPreviewToast({ type: 'success', message: 'Berbagi langsung tidak didukung; kwitansi berhasil diunduh sebagai PNG.' })
+        }
+        return
+      }
       downloadReportFile(file)
-      setToast({ type: 'success', message: 'Kwitansi berhasil diunduh' })
+      setPreviewToast({ type: 'success', message: 'Kwitansi berhasil diunduh.' })
     } catch (cause) {
-      if (!controller.signal.aborted) setToast({ type: 'error', message: `Kwitansi gagal diunduh. ${cause.message}` })
+      if (!controller.signal.aborted) {
+        setPreviewToast({ type: 'error', message: `Kwitansi gagal diproses. ${cause.message}` })
+      }
     } finally {
       exportController.current = null
-      if (!controller.signal.aborted) setExporting(false)
+      if (!controller.signal.aborted) setExportingAction('')
     }
   }
-
-  const cancelled = receipt?.status === 'Dibatalkan'
-  const note = !receipt
-    ? 'Isi field melalui Buat Kwitansi atau pilih dari Riwayat Kwitansi sebelum mengunduh PNG.'
-    : cancelled ? `Kwitansi ${receipt.number} sudah dibatalkan sehingga tidak dapat diunduh.`
-    : receipt.number ? `Kwitansi No. ${receipt.number} tersimpan di database.` : 'PNG menyertakan penanda draft. Nomor resmi dan penyimpanan server hanya tersedia pada mode API.'
 
   return (
     <div className="admin-receipt">
@@ -395,69 +632,61 @@ export default function AdminReceiptPage() {
           <h2>Kwitansi</h2>
           <p>Buat, kelola, dan unduh kwitansi infaq &amp; pengeluaran (PNG)</p>
         </div>
-        <button ref={trigger} type="button" className="admin-receipt-create" disabled={exporting} onClick={() => { setToast(null); setModalOpen(true) }}>
-          <Receipt size={20} aria-hidden="true" />
+        <button
+          ref={trigger}
+          type="button"
+          className="admin-receipt-create"
+          disabled={Boolean(exportingAction)}
+          onClick={() => { setHistoryMessage(''); setModalOpen(true) }}
+        >
+          <Plus size={16} aria-hidden="true" />
           Buat Kwitansi
         </button>
       </header>
-      <div ref={previewRef} className="admin-receipt-preview-anchor">
-        {previewNotice && (
-          <p className="admin-receipt-preview-notice" role="status">
-            <CheckCircle2 size={18} aria-hidden="true" />
-            <span>{previewNotice}</span>
-          </p>
-        )}
-        <ReceiptDocument receipt={receipt} logoSrc={logoSrc} onLogoError={handleLogoError} />
-      </div>
-      <button
-        ref={downloadButton}
-        type="button"
-        className="admin-receipt-download"
-        onClick={handleDownload}
-        disabled={!receipt || cancelled || exporting}
-        aria-describedby="admin-receipt-download-note"
-      >
-        {exporting ? <LoaderCircle size={20} className="admin-receipt-spinner" aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
-        {exporting ? 'Membuat PNG…' : 'Unduh PNG'}
-      </button>
-      <p id="admin-receipt-download-note" className="admin-receipt-note">{note}</p>
-      {saved && (
-        <p className="admin-receipt-note" role="status">
-          {receipt?.number
-            ? `Kwitansi No. ${receipt.number} berhasil diterbitkan sebagai dokumen mandiri (saldo kas tidak berubah).`
-            : 'Pratinjau lokal diperbarui. Draft belum tersimpan ke server.'}
-        </p>
-      )}
+
       {historyMessage && <p className="admin-crud-feedback" role="status">{historyMessage}</p>}
-      {apiMode && (
-        <ReceiptHistory
-          receipts={receipts}
-          error={historyError}
-          selectedId={receipt?.id}
-          onSelect={handleSelectReceipt}
-          onEdit={(item, event) => openRowDialog(setEditing, item, event)}
-          onCancel={(item, event) => openRowDialog(setCancelling, item, event)}
-        />
+
+      <ReceiptHistory
+        receipts={receipts}
+        error={historyError}
+        apiMode={apiMode}
+        selectedId={previewing?.id}
+        onPreview={openPreview}
+        onEdit={(item, event) => openRowDialog(setEditing, item, event)}
+        onCancel={(item, event) => openRowDialog(setCancelling, item, event)}
+      />
+
+      {exportingAction && <p className="sr-only" role="status">Sedang membuat berkas PNG kwitansi.</p>}
+
+      {previewing && (
+        <>
+          <div ref={exportSheet} className="admin-receipt-export" aria-hidden="true">
+            <ReceiptDocument receipt={previewing} />
+          </div>
+          <ReceiptPreviewDialog
+            receipt={previewing}
+            supportsShare={supportsShare}
+            exportingAction={exportingAction}
+            statusToast={previewToast}
+            onDownload={() => handleExport('download')}
+            onShare={() => handleExport('share')}
+            onClose={closePreview}
+            returnFocusRef={previewTrigger}
+            fallbackFocusRef={trigger}
+          />
+        </>
       )}
-      {exporting && <p className="sr-only" role="status">Sedang membuat berkas PNG kwitansi.</p>}
-      <div ref={exportSheet} className="admin-receipt-export" aria-hidden="true">
-        <ReceiptDocument receipt={receipt} logoSrc={logoSrc} onLogoError={handleLogoError} />
-      </div>
-      {toast && (
-        <div className={`admin-receipt-toast admin-receipt-toast--${toast.type}`} role="status" aria-live="polite">
-          {toast.type === 'success' ? <Download size={22} aria-hidden="true" /> : <CircleAlert size={22} aria-hidden="true" />}
-          <span>{toast.message}</span>
-        </div>
-      )}
+
       {modalOpen && (
         <AdminReceiptForm
-          receipt={receipt}
+          receipt={null}
           apiMode={apiMode}
           returnFocusRef={trigger}
           onClose={() => setModalOpen(false)}
           onSave={handleSave}
         />
       )}
+
       {editing && (
         <AdminReceiptForm
           mode="edit"
@@ -468,6 +697,7 @@ export default function AdminReceiptPage() {
           onSave={handleEditSave}
         />
       )}
+
       {cancelling && (
         <ReceiptCancelDialog
           receipt={cancelling}

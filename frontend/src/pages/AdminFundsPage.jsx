@@ -74,16 +74,16 @@ export default function AdminFundsPage() {
         : `${type === 'income' ? 'Pemasukan' : 'Pengeluaran'} berhasil disimpan ke database dan saldo diperbarui.`)
   }
   if (error) return <p className="admin-dashboard-state" role="alert">{error}</p>
-  if (!dashboard) return <p className="admin-dashboard-state" role="status">Memuat data kelola dana…</p>
+  if (!dashboard) return <p className="admin-dashboard-state" role="status">Memuat data transaksi…</p>
 
   return (
     <div className="admin-funds">
       <section className="admin-funds-hero" aria-labelledby="admin-funds-title">
-        <h2 id="admin-funds-title">Kelola Dana Keuangan</h2>
+        <h2 id="admin-funds-title">Kelola Transaksi</h2>
         <p>{dataSource === 'mock' ? <>Catat transaksi dana masjid dalam sesi mock.<br />Tambahan sesi belum mengubah laporan snapshot.</> : <>Catat pemasukan, pengeluaran, dan transfer antar kategori dana masjid.</>}</p>
       </section>
       <section className="admin-panel admin-funds-controls" aria-labelledby="admin-funds-controls-title">
-        <div className="admin-funds-controls-heading"><h2 id="admin-funds-controls-title">Kelola Transaksi</h2><p>{dataSource === 'mock' ? 'Catat pemasukan, pengeluaran, atau transfer antar kategori dalam sesi mock' : 'Catat pemasukan, pengeluaran, atau transfer dana antar kategori'}</p></div>
+        <div className="admin-funds-controls-heading"><h2 id="admin-funds-controls-title">Catat Transaksi</h2><p>{dataSource === 'mock' ? 'Catat pemasukan, pengeluaran, atau transfer antar kategori dalam sesi mock' : 'Catat pemasukan, pengeluaran, atau transfer dana antar kategori'}</p></div>
         <div className="admin-funds-controls-body">
           <div className="admin-funds-buttons">
             <button ref={incomeButton} type="button" onClick={() => openForm('income')}><ArrowDownCircle size={18} aria-hidden="true" />Pemasukan</button>

@@ -32,25 +32,25 @@ const renderPage = (Page, context) => renderToStaticMarkup(h(MemoryRouter, null,
   h(Route, { element: h(Outlet, { context }) }, h(Route, { index: true, element: h(Page) })),
 )))
 
-test('route Kelola Dana menggunakan judul dan menu aktif yang sesuai tanpa layout publik atau login', () => {
+test('route Kelola Transaksi menggunakan judul dan menu aktif yang sesuai tanpa layout publik atau login', () => {
   for (const route of ['/admin/kelola-dana', '/admin/kelola-dana/']) {
     const html = renderToStaticMarkup(h(MemoryRouter, { initialEntries: [route] }, h(App)))
     assert.equal((html.match(/<h1\b/g) || []).length, 1)
-    assert.match(html, /<h1>Kelola Dana Keuangan<\/h1>/)
+    assert.match(html, /<h1>Kelola Transaksi<\/h1>/)
     assert.match(html, /aria-current="page"[^>]*href="\/admin\/kelola-dana"/)
     assert.match(html, /href="\/admin\/dashboard"/)
-    assert.match(html, /Memuat data kelola dana/)
-    assert.doesNotMatch(html, /public-layout|public-footer|admin-login-form/)
+    assert.match(html, /Memuat data transaksi/)
+    assert.doesNotMatch(html, /Kelola Dana Keuangan|public-layout|public-footer|admin-login-form/)
   }
 })
 
-test('Kelola Dana menangani loading/error dan menampilkan pemicu Pemasukan, Pengeluaran, Transfer Dana, dan Lihat Semua aktif', async () => {
-  assert.match(renderPage(FundsPage, { dashboard: null, error: '' }), /role="status".*Memuat data kelola dana/)
+test('Kelola Transaksi menangani loading/error dan menampilkan pemicu Pemasukan, Pengeluaran, Transfer Dana, dan Lihat Semua aktif', async () => {
+  assert.match(renderPage(FundsPage, { dashboard: null, error: '' }), /role="status".*Memuat data transaksi/)
   assert.match(renderPage(FundsPage, { dashboard: null, error: 'Gagal memuat.' }), /role="alert".*Gagal memuat/)
   const html = renderPage(FundsPage, { dashboard: await getAdminDashboard(), error: '' })
-  assert.doesNotMatch(html, /MANAJEMEN TRANSAKSI/)
-  assert.match(html, /Kelola Dana Keuangan/)
-  assert.match(html, /Kelola Transaksi/)
+  assert.doesNotMatch(html, /MANAJEMEN TRANSAKSI|Kelola Dana Keuangan/)
+  assert.match(html, /<h2 id="admin-funds-title">Kelola Transaksi<\/h2>/)
+  assert.match(html, /<h2 id="admin-funds-controls-title">Catat Transaksi<\/h2>/)
   assert.match(html, /Simulasi sesi admin/)
   assert.equal((html.match(/<button\b/g) || []).length, 4)
   assert.match(html, /class="admin-funds-transfer"[^>]*>.*?Transfer Dana/)

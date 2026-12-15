@@ -92,7 +92,7 @@ function createFakeCanvas(width, height) {
   }
 }
 
-function createMockSheet({ logoSrc, sheetWidth = 960, sheetHeight = 440, logoRect = { left: 320, top: 19, width: 127, height: 38 } }) {
+function createMockSheet({ logoSrc, sheetWidth = 1200, sheetHeight = 410, logoRect = { left: 36, top: 28, width: 54, height: 77 } }) {
   let currentSrc = logoSrc
   const img = {
     get src() { return currentSrc },
@@ -131,8 +131,9 @@ test('computeContainRect menghitung rasio object-fit: contain akurat untuk lansk
   assert.deepEqual(computeContainRect(0, 100, 100, 50), { x: 0, y: 0, width: 0, height: 0 })
 })
 
-test('createReceiptPng melukis logo API ke Canvas 2D dengan skala aktual, menjaga 4 sudut alpha=0 dan <100 KB, lalu memulihkan DOM', async () => {
-  const apiLogo = '/api/public/files/logo/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+test('createReceiptPng melukis emblem hijau ke Canvas 2D (1200x410), menjaga 4 sudut persegi tajam alpha=255 dan <100 KB, lalu memulihkan DOM', async () => {
+  assert.match(DEFAULT_RECEIPT_LOGO_SRC, /assets\/masjid-emblem-green\.png$/)
+  const apiLogo = '/assets/masjid-emblem-green.png'
   const { sheet, img } = createMockSheet({ logoSrc: apiLogo })
   const seenUrls = []
   let visibilityDuringToCanvas = null
@@ -147,17 +148,17 @@ test('createReceiptPng melukis logo API ke Canvas 2D dengan skala aktual, menjag
       getFontEmbedCSS: async () => '@font-face { src: url(data:font/woff2;base64,AA==); }',
       loadImage: async (url) => {
         seenUrls.push(url)
-        return { naturalWidth: 640, naturalHeight: 191, _data: new Uint8ClampedArray(16), _pixel: [250, 210, 40] }
+        return { naturalWidth: 180, naturalHeight: 258, _data: new Uint8ClampedArray(16), _pixel: [0, 107, 0] }
       },
       createCanvas: createFakeCanvas,
       toCanvas: async (_node, { width, height, pixelRatio }) => {
         visibilityDuringToCanvas = img.style.visibility
         const c = createFakeCanvas(Math.round(width * pixelRatio), Math.round(height * pixelRatio))
-        // Isi latar hijau banner merata (alpha 255)
+        // Isi latar putih kartu merata (alpha 255)
         for (let i = 0; i < c._data.length; i += 4) {
-          c._data[i] = 6
-          c._data[i + 1] = 102
-          c._data[i + 2] = 23
+          c._data[i] = 255
+          c._data[i + 1] = 255
+          c._data[i + 2] = 255
           c._data[i + 3] = 255
         }
         return c
@@ -175,21 +176,27 @@ test('createReceiptPng melukis logo API ke Canvas 2D dengan skala aktual, menjag
   assert.equal(img.src, apiLogo)
   assert.equal(img.style.visibility, '')
   assert.equal(result.filename, 'kwitansi-masjid-al-hidayah-42.png')
+  assert.equal(result.width, 1200)
+  assert.equal(result.height, 410)
   assert.ok(result.blob.size < 100 * 1024)
 
-  // Sudut luar (0, 0) harus alpha = 0 (transparan)
-  assert.equal(finalBlobCanvas.data[3], 0)
-  // Area piksel kotak logo di banner kiri atas harus terisi piksel logo (bukan warna hijau latar 6,102,23)
-  const scaleX = finalBlobCanvas.width / 960
-  const scaleY = finalBlobCanvas.height / 440
-  const sampleX = Math.round((320 + 60) * scaleX)
-  const sampleY = Math.round((19 + 19) * scaleY)
-  const idx = (sampleY * finalBlobCanvas.width + sampleX) * 4
+  // Keempat sudut luar harus persegi tajam opaque (alpha = 255, tanpa kliping melengkung)
+  const w = finalBlobCanvas.width
+  const h = finalBlobCanvas.height
+  for (const [cx, cy] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]]) {
+    assert.equal(finalBlobCanvas.data[(cy * w + cx) * 4 + 3], 255)
+  }
+  // Area piksel kotak logo di kiri atas harus terisi piksel emblem hasil rasterisasi (bukan latar putih 255,255,255)
+  const scaleX = w / 1200
+  const scaleY = h / 410
+  const sampleX = Math.round((36 + 27) * scaleX)
+  const sampleY = Math.round((28 + 38) * scaleY)
+  const idx = (sampleY * w + sampleX) * 4
   assert.equal(finalBlobCanvas.data[idx + 3], 255)
-  assert.notEqual(finalBlobCanvas.data[idx], 6)
+  assert.notEqual(finalBlobCanvas.data[idx + 2], 255)
 })
 
-test('createReceiptPng otomatis fallback ke aset masjid-logo.webp bila logo API gagal dimuat', async () => {
+test('createReceiptPng otomatis fallback ke aset masjid-emblem-green.png bila logo kustom gagal dimuat', async () => {
   const brokenApiLogo = '/api/public/files/logo/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
   const { sheet, img } = createMockSheet({ logoSrc: brokenApiLogo })
   const attempts = []

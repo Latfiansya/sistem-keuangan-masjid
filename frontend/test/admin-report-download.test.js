@@ -174,11 +174,13 @@ test('mode API menghasilkan nama file dan lembar cetak bersih tanpa kata mock/si
     ))
 
     const dashHtml = renderOutlet(ApiDashboardPage)
-    assert.match(dashHtml, /Terakhir Update:/)
+    assert.doesNotMatch(dashHtml, /Terakhir Update:/)
     assert.doesNotMatch(dashHtml, /Data contoh|simulasi|mock|PostgreSQL/i)
 
     const reportHtml = renderOutlet(ApiFinanceReportPage)
     assert.match(reportHtml, /Detail Laporan/)
+    assert.match(reportHtml, /Snapshot /)
+    assert.doesNotMatch(reportHtml, /Terakhir Update:/)
     assert.doesNotMatch(reportHtml, /mock|simulasi|bukan data resmi|bukan riwayat resmi|PostgreSQL|APPEND-ONLY/i)
 
     const { default: ApiDownloadPage } = await api.ssrLoadModule('/src/pages/AdminReportDownloadPage.jsx')

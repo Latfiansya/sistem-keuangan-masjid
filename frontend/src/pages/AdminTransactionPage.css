@@ -2,7 +2,8 @@
 .admin-transaction-page--expense { --transaction-accent: #ca003a; --transaction-soft: #fff0f3; }
 .admin-transaction-back { display: inline-flex; align-items: center; gap: 8px; justify-self: start; color: var(--transaction-accent); font-size: 14px; font-weight: 650; text-decoration: none; }
 .admin-transaction-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
-.admin-transaction-heading h2 { margin: 0; font-size: 32px; font-weight: 750; line-height: 1.25; letter-spacing: -.5px; }
+.admin-transaction-heading > div:first-child { min-width: 0; padding-left: 12px; border-left: 4px solid #f49a00; }
+.admin-transaction-heading h2 { margin: 0; font-size: 32px; font-weight: 750; line-height: 1.2; letter-spacing: -.7px; }
 .admin-transaction-heading p { margin: 10px 0 0; color: #758296; font-size: 16px; line-height: 1.5; }
 .admin-transaction-heading > div:last-child:not(:first-child) { display: flex; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
 .admin-transaction-heading button, .admin-transaction-primary, .admin-transaction-edit-form footer a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 12px 18px; border: 1px solid transparent; border-radius: 14px; font: inherit; font-size: 14px; font-weight: 650; text-decoration: none; cursor: pointer; }

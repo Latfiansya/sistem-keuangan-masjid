@@ -18,6 +18,46 @@ function buildInitials(name = '') {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }
 
+function isUnknownWarnaColumnError(error) {
+  if (!error) return false
+  const isBadField = error.errno === 1054 || error.code === 'ER_BAD_FIELD_ERROR'
+  if (!isBadField) return false
+  const message = `${error.sqlMessage || ''} ${error.message || ''}`.toLowerCase()
+  return message.includes('warna')
+}
+
+async function querySaldoCategories(executor, { onlyActive = true, dbId = null } = {}) {
+  const whereClause = dbId !== null ? 'WHERE v.kategori_dana_id = ?' : (onlyActive ? 'WHERE v.aktif = 1' : '')
+  const limitClause = dbId !== null ? 'LIMIT 1' : 'ORDER BY v.kategori_dana_id ASC'
+  const params = dbId !== null ? [dbId] : []
+  try {
+    const [rows] = await executor.query(
+      `SELECT v.kategori_dana_id, v.nama_kategori, v.aktif, v.saldo_awal,
+              v.total_masuk, v.total_keluar, v.transfer_masuk, v.transfer_keluar,
+              v.saldo_terkini, kd.warna
+       FROM v_saldo_kategori_dana v
+       LEFT JOIN m_kategori_dana kd ON kd.id = v.kategori_dana_id
+       ${whereClause}
+       ${limitClause}`,
+      params
+    )
+    return rows
+  } catch (error) {
+    if (!isUnknownWarnaColumnError(error)) throw error
+    const legacyWhere = dbId !== null ? 'WHERE kategori_dana_id = ?' : (onlyActive ? 'WHERE aktif = 1' : '')
+    const legacyTail = dbId !== null ? 'LIMIT 1' : 'ORDER BY kategori_dana_id ASC'
+    const [rows] = await executor.query(
+      `SELECT kategori_dana_id, nama_kategori, aktif, saldo_awal,
+              total_masuk, total_keluar, transfer_masuk, transfer_keluar, saldo_terkini
+       FROM v_saldo_kategori_dana
+       ${legacyWhere}
+       ${legacyTail}`,
+      params
+    )
+    return rows
+  }
+}
+
 function mapCategoryRow(row) {
   const dbId = Number(row.kategori_dana_id ?? row.id)
   const opening =
@@ -35,7 +75,7 @@ function mapCategoryRow(row) {
     dbId,
     id: mapCategoryApiId(dbId),
     label: row.nama_kategori,
-    color: resolveCategoryColor(dbId, row.nama_kategori),
+    color: resolveCategoryColor(dbId, row.nama_kategori, row.warna),
     openingBalance: opening,
     income,
     expense,
@@ -81,13 +121,7 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
            ORDER BY id ASC
            LIMIT 1`
         )
-        const [saldoResult] = await conn.query(
-          `SELECT kategori_dana_id, nama_kategori, aktif, saldo_awal,
-                  total_masuk, total_keluar, transfer_masuk, transfer_keluar, saldo_terkini
-           FROM v_saldo_kategori_dana
-           WHERE aktif = 1
-           ORDER BY kategori_dana_id ASC`
-        )
+        const saldoResult = await querySaldoCategories(conn, { onlyActive: true })
         const [recentResult] = await conn.query(
           `SELECT id, DATE_FORMAT(tanggal, '%Y-%m-%d') AS tanggal, jenis,
                   kategori_dana_id, uraian, nominal, keterangan
@@ -159,13 +193,7 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
     },
 
     async findCategories() {
-      const [rows] = await db.query(
-        `SELECT kategori_dana_id, nama_kategori, aktif, saldo_awal,
-                total_masuk, total_keluar, transfer_masuk, transfer_keluar, saldo_terkini
-         FROM v_saldo_kategori_dana
-         WHERE aktif = 1
-         ORDER BY kategori_dana_id ASC`
-      )
+      const rows = await querySaldoCategories(db, { onlyActive: true })
       return rows.map(mapCategoryRow)
     },
 
@@ -173,33 +201,43 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
       const dbId = resolveCategoryDbId(apiId)
       if (!dbId) return null
 
-      const [rows] = await db.query(
-        `SELECT kategori_dana_id, nama_kategori, aktif, saldo_awal,
-                total_masuk, total_keluar, transfer_masuk, transfer_keluar, saldo_terkini
-         FROM v_saldo_kategori_dana
-         WHERE kategori_dana_id = ?
-         LIMIT 1`,
-        [dbId]
-      )
+      const rows = await querySaldoCategories(db, { onlyActive: false, dbId })
       return rows[0] ? mapCategoryRow(rows[0]) : null
     },
 
-    async insertCategory({ label }, auditUserId = null) {
+    async insertCategory({ label, color }, auditUserId = null) {
       try {
         const userId = await resolveUserId(db, auditUserId)
         return await withDatabaseTransaction(
           db,
           async (conn) => {
-            const [insertResult] = await conn.query(
-              `INSERT INTO m_kategori_dana (nama_kategori, saldo_awal, created_by)
-               VALUES (?, 0, ?)`,
-              [label, userId]
-            )
+            let insertResult
+            let supportsWarna = true
+            try {
+              ;[insertResult] = await conn.query(
+                `INSERT INTO m_kategori_dana (nama_kategori, warna, saldo_awal, created_by)
+                 VALUES (?, ?, 0, ?)`,
+                [label, color ?? null, userId]
+              )
+            } catch (error) {
+              if (!isUnknownWarnaColumnError(error)) throw error
+              supportsWarna = false
+              ;[insertResult] = await conn.query(
+                `INSERT INTO m_kategori_dana (nama_kategori, saldo_awal, created_by)
+                 VALUES (?, 0, ?)`,
+                [label, userId]
+              )
+            }
             const [rows] = await conn.query(
-              `SELECT id, nama_kategori, saldo_awal, saldo_terkini
-               FROM m_kategori_dana
-               WHERE id = ?
-               LIMIT 1`,
+              supportsWarna
+                ? `SELECT id, nama_kategori, warna, saldo_awal, saldo_terkini
+                   FROM m_kategori_dana
+                   WHERE id = ?
+                   LIMIT 1`
+                : `SELECT id, nama_kategori, saldo_awal, saldo_terkini
+                   FROM m_kategori_dana
+                   WHERE id = ?
+                   LIMIT 1`,
               [insertResult.insertId]
             )
             return mapCategoryRow(rows[0])
@@ -211,7 +249,7 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
       }
     },
 
-    async updateCategoryById(apiId, { label }, auditUserId = null) {
+    async updateCategoryById(apiId, { label, color }, auditUserId = null) {
       const dbId = resolveCategoryDbId(apiId)
       if (!dbId) return null
 
@@ -220,24 +258,42 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
         return await withDatabaseTransaction(
           db,
           async (conn) => {
-            const [updateResult] = await conn.query(
-              `UPDATE m_kategori_dana
-               SET nama_kategori = ?,
-                   updated_at = CURRENT_TIMESTAMP,
-                   updated_by = ?
-               WHERE id = ?`,
-              [label, userId, dbId]
-            )
+            let updateResult
+            if (color !== undefined) {
+              try {
+                ;[updateResult] = await conn.query(
+                  `UPDATE m_kategori_dana
+                   SET nama_kategori = ?,
+                       warna = ?,
+                       updated_at = CURRENT_TIMESTAMP,
+                       updated_by = ?
+                   WHERE id = ?`,
+                  [label, color, userId, dbId]
+                )
+              } catch (error) {
+                if (!isUnknownWarnaColumnError(error)) throw error
+                ;[updateResult] = await conn.query(
+                  `UPDATE m_kategori_dana
+                   SET nama_kategori = ?,
+                       updated_at = CURRENT_TIMESTAMP,
+                       updated_by = ?
+                   WHERE id = ?`,
+                  [label, userId, dbId]
+                )
+              }
+            } else {
+              ;[updateResult] = await conn.query(
+                `UPDATE m_kategori_dana
+                 SET nama_kategori = ?,
+                     updated_at = CURRENT_TIMESTAMP,
+                     updated_by = ?
+                 WHERE id = ?`,
+                [label, userId, dbId]
+              )
+            }
             if (updateResult.affectedRows === 0) return null
 
-            const [viewRows] = await conn.query(
-              `SELECT kategori_dana_id, nama_kategori, aktif, saldo_awal,
-                      total_masuk, total_keluar, transfer_masuk, transfer_keluar, saldo_terkini
-               FROM v_saldo_kategori_dana
-               WHERE kategori_dana_id = ?
-               LIMIT 1`,
-              [dbId]
-            )
+            const viewRows = await querySaldoCategories(conn, { onlyActive: false, dbId })
             return viewRows[0] ? mapCategoryRow(viewRows[0]) : null
           },
           userId
@@ -292,13 +348,7 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
            ORDER BY id ASC
            LIMIT 1`
         )
-        const [catResult] = await conn.query(
-          `SELECT kategori_dana_id, nama_kategori, aktif, saldo_awal,
-                  total_masuk, total_keluar, transfer_masuk, transfer_keluar, saldo_terkini
-           FROM v_saldo_kategori_dana
-           WHERE aktif = 1
-           ORDER BY kategori_dana_id ASC`
-        )
+        const catResult = await querySaldoCategories(conn, { onlyActive: true })
         const [coverageResult] = await conn.query(
           `SELECT DATE_FORMAT(MIN(tanggal), '%Y-%m-%d') AS min_date,
                   DATE_FORMAT(MAX(tanggal), '%Y-%m-%d') AS max_date,
@@ -410,20 +460,41 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
 
       const startMonth = `${startDate.slice(0, 7)}-01`
       const endMonth = `${endDate.slice(0, 7)}-01`
-      const [recapRows] = await db.query(
-        `SELECT DATE_FORMAT(bulan, '%Y-%m') AS month_key,
-                kategori_dana_id,
-                nama_kategori,
-                saldo_awal_bulan,
-                total_masuk,
-                total_keluar,
-                saldo_akhir_bulan
-         FROM v_rekap_bulanan_per_dana
-         WHERE bulan >= ? AND bulan <= ?
-         ORDER BY bulan ASC, kategori_dana_id ASC`,
-        [startMonth, endMonth]
-      )
+      let recapRows
+      try {
+        ;[recapRows] = await db.query(
+          `SELECT DATE_FORMAT(r.bulan, '%Y-%m') AS month_key,
+                  r.kategori_dana_id,
+                  r.nama_kategori,
+                  r.saldo_awal_bulan,
+                  r.total_masuk,
+                  r.total_keluar,
+                  r.saldo_akhir_bulan,
+                  kd.warna
+           FROM v_rekap_bulanan_per_dana r
+           LEFT JOIN m_kategori_dana kd ON kd.id = r.kategori_dana_id
+           WHERE r.bulan >= ? AND r.bulan <= ?
+           ORDER BY r.bulan ASC, r.kategori_dana_id ASC`,
+          [startMonth, endMonth]
+        )
+      } catch (error) {
+        if (!isUnknownWarnaColumnError(error)) throw error
+        ;[recapRows] = await db.query(
+          `SELECT DATE_FORMAT(bulan, '%Y-%m') AS month_key,
+                  kategori_dana_id,
+                  nama_kategori,
+                  saldo_awal_bulan,
+                  total_masuk,
+                  total_keluar,
+                  saldo_akhir_bulan
+           FROM v_rekap_bulanan_per_dana
+           WHERE bulan >= ? AND bulan <= ?
+           ORDER BY bulan ASC, kategori_dana_id ASC`,
+          [startMonth, endMonth]
+        )
+      }
 
+      const categoryColorByDbId = new Map(metadata.categories.map((cat) => [cat.dbId, cat.color]))
       const recapByMonth = new Map()
       for (const row of recapRows) {
         if (!recapByMonth.has(row.month_key)) {
@@ -432,7 +503,11 @@ export function createAdminFinanceRepository(db = getDefaultDatabasePool()) {
         recapByMonth.get(row.month_key).push({
           id: mapCategoryApiId(row.kategori_dana_id),
           label: row.nama_kategori,
-          color: resolveCategoryColor(row.kategori_dana_id, row.nama_kategori),
+          color: resolveCategoryColor(
+            row.kategori_dana_id,
+            row.nama_kategori,
+            row.warna ?? categoryColorByDbId.get(Number(row.kategori_dana_id))
+          ),
           openingBalance: toRupiahInteger(row.saldo_awal_bulan, 'Saldo awal bulan'),
           income: toRupiahInteger(row.total_masuk, 'Pemasukan bulan'),
           expense: toRupiahInteger(row.total_keluar, 'Pengeluaran bulan'),

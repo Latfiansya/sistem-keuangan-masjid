@@ -234,11 +234,19 @@ export function createAdminFinanceService(repository = defaultAdminFinanceReposi
       }
 
       const allowedColors = repository.getAllowedColors()
-      if (payload.color !== undefined && (typeof payload.color !== 'string' || !allowedColors.includes(payload.color))) {
-        throw createHttpError(400, 'BAD_REQUEST', 'Pilih salah satu warna kategori.')
+      let color
+      if (payload.color !== undefined) {
+        if (typeof payload.color !== 'string') {
+          throw createHttpError(400, 'BAD_REQUEST', 'Pilih salah satu warna kategori.')
+        }
+        const normalizedColor = payload.color.trim().toLowerCase()
+        if (!allowedColors.includes(normalizedColor)) {
+          throw createHttpError(400, 'BAD_REQUEST', 'Pilih salah satu warna kategori.')
+        }
+        color = normalizedColor
       }
 
-      const created = await repository.insertCategory({ label, color: payload.color }, auditUserId)
+      const created = await repository.insertCategory({ label, color }, auditUserId)
       const { dbId: _dbId, ...rest } = created
       return rest
     },
@@ -282,11 +290,19 @@ export function createAdminFinanceService(repository = defaultAdminFinanceReposi
       }
 
       const allowedColors = repository.getAllowedColors()
-      if (payload.color !== undefined && (typeof payload.color !== 'string' || !allowedColors.includes(payload.color))) {
-        throw createHttpError(400, 'BAD_REQUEST', 'Pilih salah satu warna kategori.')
+      let color
+      if (payload.color !== undefined) {
+        if (typeof payload.color !== 'string') {
+          throw createHttpError(400, 'BAD_REQUEST', 'Pilih salah satu warna kategori.')
+        }
+        const normalizedColor = payload.color.trim().toLowerCase()
+        if (!allowedColors.includes(normalizedColor)) {
+          throw createHttpError(400, 'BAD_REQUEST', 'Pilih salah satu warna kategori.')
+        }
+        color = normalizedColor
       }
 
-      const updated = await repository.updateCategoryById(id, { label, color: payload.color }, auditUserId)
+      const updated = await repository.updateCategoryById(id, { label, color }, auditUserId)
       if (!updated) {
         throw createHttpError(404, 'NOT_FOUND', 'Kategori tidak ditemukan.')
       }

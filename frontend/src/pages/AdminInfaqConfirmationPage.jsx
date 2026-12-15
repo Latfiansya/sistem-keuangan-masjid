@@ -16,7 +16,6 @@ import {
   MoreHorizontal,
   Plus,
   Receipt,
-  RefreshCw,
   Search,
   Share2,
   X,
@@ -24,8 +23,6 @@ import {
 } from 'lucide-react'
 import AdminRupiahInput from '../components/AdminRupiahInput.jsx'
 import CustomSelect from '../components/CustomSelect.jsx'
-import { resolveUploadedImage } from '../services/adminFileService.js'
-import { getAdminProfile } from '../services/adminProfileService.js'
 import {
   canShareReceiptFile,
   DEFAULT_RECEIPT_LOGO_SRC,
@@ -875,36 +872,12 @@ export default function AdminInfaqConfirmationPage() {
   const [receiptToast, setReceiptToast] = useState(null)
   const detailReturnFocusRef = useRef(null)
   const bannerRef = useRef(null)
-  const logoSrcRef = useRef(DEFAULT_RECEIPT_LOGO_SRC)
-  const logoPromiseRef = useRef(null)
   const receiptCacheRef = useRef(new Map())
   const receiptsLoadedRef = useRef(false)
   const exportControllerRef = useRef(null)
   const supportsShare = useMemo(() => canShareReceiptFile(), [])
 
   useEffect(() => () => exportControllerRef.current?.abort(), [])
-
-  useEffect(() => {
-    if (dataSource === 'mock') {
-      logoSrcRef.current = DEFAULT_RECEIPT_LOGO_SRC
-      logoPromiseRef.current = Promise.resolve(DEFAULT_RECEIPT_LOGO_SRC)
-      return undefined
-    }
-    const controller = new AbortController()
-    const promise = getAdminProfile({ signal: controller.signal })
-      .then((profile) => {
-        const uploadedLogo = resolveUploadedImage(profile?.logoPath)
-        const resolved = uploadedLogo || DEFAULT_RECEIPT_LOGO_SRC
-        logoSrcRef.current = resolved
-        return resolved
-      })
-      .catch(() => {
-        logoSrcRef.current = DEFAULT_RECEIPT_LOGO_SRC
-        return DEFAULT_RECEIPT_LOGO_SRC
-      })
-    logoPromiseRef.current = promise
-    return () => controller.abort()
-  }, [])
 
   useEffect(() => {
     if (!receiptToast) return undefined
@@ -929,8 +902,6 @@ export default function AdminInfaqConfirmationPage() {
     const timer = setTimeout(() => setDebouncedSearch(searchInput.trim()), 180)
     return () => clearTimeout(timer)
   }, [searchInput])
-
-  const [reloadTick, setReloadTick] = useState(0)
 
   const refreshConfirmations = useCallback(async ({ signal } = {}) => {
     const data = await listAdminInfaqConfirmations(
@@ -968,7 +939,7 @@ export default function AdminInfaqConfirmationPage() {
       active = false
       controller.abort()
     }
-  }, [statusFilter, debouncedSearch, reloadTick, setPendingInfaqCount])
+  }, [statusFilter, debouncedSearch, setPendingInfaqCount])
 
   const loadConfirmations = useCallback(async () => {
     setLoading(true)
@@ -1032,10 +1003,12 @@ export default function AdminInfaqConfirmationPage() {
     setExportingKey(key)
     setReceiptToast(null)
     try {
-      const [receiptData, resolvedLogo] = await Promise.all([
-        resolveReceiptForExport({ receiptId, directReceipt, item, signal: controller.signal }),
-        logoPromiseRef.current ? logoPromiseRef.current : Promise.resolve(logoSrcRef.current),
-      ])
+      const receiptData = await resolveReceiptForExport({
+        receiptId,
+        directReceipt,
+        item,
+        signal: controller.signal,
+      })
       controller.signal.throwIfAborted()
       if (!receiptData) {
         throw new Error('Data kwitansi tidak ditemukan.')
@@ -1046,7 +1019,7 @@ export default function AdminInfaqConfirmationPage() {
 
       const file = await exportReceiptDocumentToPng({
         receipt: receiptData,
-        logoSrc: resolvedLogo || DEFAULT_RECEIPT_LOGO_SRC,
+        logoSrc: DEFAULT_RECEIPT_LOGO_SRC,
         signal: controller.signal,
       })
       controller.signal.throwIfAborted()
@@ -1122,20 +1095,6 @@ export default function AdminInfaqConfirmationPage() {
             Kelola konfirmasi infaq masuk dari jamaah, verifikasi mutasi untuk pencatatan kas &amp; kwitansi, serta kirim balasan WhatsApp.
           </p>
         </div>
-        <button
-          type="button"
-          className="admin-infaq-btn"
-          disabled={loading}
-          onClick={() => {
-            receiptsLoadedRef.current = false
-            receiptCacheRef.current.clear()
-            setLoading(true)
-            setReloadTick((tick) => tick + 1)
-          }}
-        >
-          <RefreshCw size={15} aria-hidden="true" />
-          Muat Ulang
-        </button>
       </header>
 
       <section className="admin-infaq-stats" aria-label="Ringkasan status konfirmasi infaq">

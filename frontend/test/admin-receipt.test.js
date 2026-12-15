@@ -47,7 +47,7 @@ test('tanggal hari ini memakai kalender lokal pada kedua sisi pergantian tanggal
   }
 })
 
-test('route/menu kwitansi dan pratinjau awal eksplisit draft, logo masjid, judul 1 baris, dan label dinamis', async () => {
+test('route/menu kwitansi langsung menampilkan Riwayat Kwitansi tanpa pratinjau draf permanen, serta desain kartu 1200x410 & modal pratinjau', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { middlewareMode: true, ws: false, hmr: false }, appType: 'custom' })
   try {
     const { default: App } = await server.ssrLoadModule('/src/App.jsx')
@@ -55,17 +55,71 @@ test('route/menu kwitansi dan pratinjau awal eksplisit draft, logo masjid, judul
       const html = renderToStaticMarkup(h(MemoryRouter, { initialEntries: [path] }, h(App)))
       assert.match(html, /<h1>Kwitansi<\/h1>/)
       assert.match(html, /aria-current="page"[^>]*href="\/admin\/kwitansi"/)
-      assert.match(html, /Pratinjau Draf · Belum Diterbitkan/)
-      assert.match(html, /<h3>KWITANSI<\/h3>/)
-      assert.doesNotMatch(html, /MASJID AL-HIDAYAH SOROLATEN/)
-      assert.match(html, /masjid-logo\.webp/)
-      assert.match(html, /<dt>Telah terima dari<\/dt><span class="admin-receipt-colon" aria-hidden="true">:<\/span>/)
-      assert.match(html, /Diterbitkan secara digital oleh Masjid Al-Hidayah/)
+      assert.match(html, /Buat Kwitansi/)
+      assert.match(html, /Riwayat Kwitansi/)
       assert.match(html, /Buat, kelola, dan unduh kwitansi infaq &amp; pengeluaran \(PNG\)/)
-      assert.match(html, /Belum diterbitkan/)
-      assert.match(html, /disabled=""[^>]*aria-describedby="admin-receipt-download-note"/)
-      assert.doesNotMatch(html, /generated dengan web|public-layout|public-footer|admin-login-form|<dialog|<select\b|type="date"/)
+      // Pratinjau draf kosong permanen tidak lagi tampil di atas halaman
+      assert.doesNotMatch(html, /admin-receipt-document|admin-receipt-download-note|Pratinjau Draf · Belum Diterbitkan|Belum diterbitkan/)
+      assert.doesNotMatch(html, /generated dengan web|public-layout|public-footer|admin-login-form|<dialog|<select\b|type="(date|time|month)"|<datalist\b/)
     }
+
+    const { default: ReceiptDocument } = await server.ssrLoadModule('/src/components/ReceiptDocument.jsx')
+    const incomeHtml = renderToStaticMarkup(h(ReceiptDocument, {
+      receipt: { ...valid, id: '1', number: '42', status: 'Aktif' },
+    }))
+    assert.match(incomeHtml, /masjid-emblem-green\.png/)
+    assert.match(incomeHtml, /<span>MASJID<\/span><span>AL-HIDAYAH<\/span>/)
+    assert.match(incomeHtml, /UANG SEJUMLAH/)
+    assert.match(incomeHtml, /KWITANSI PEMASUKAN/)
+    assert.match(incomeHtml, /TELAH TERIMA DARI/)
+    assert.match(incomeHtml, /UNTUK PEMBAYARAN/)
+    assert.match(incomeHtml, /METODE PEMBAYARAN/)
+    assert.match(incomeHtml, /Terbilang:/)
+    assert.match(incomeHtml, /Yogyakarta,/)
+    assert.match(incomeHtml, /Diterbitkan secara digital oleh/)
+    assert.match(incomeHtml, /masjidalhidayahsorolaten\.my\.id/)
+    assert.match(incomeHtml, /<h3 class="admin-receipt-strip-text">KWITANSI<\/h3>/)
+    assert.match(incomeHtml, /admin-receipt-backdrop/)
+
+    const expenseHtml = renderToStaticMarkup(h(ReceiptDocument, {
+      receipt: {
+        ...valid,
+        id: '2',
+        number: '43',
+        type: 'pengeluaran',
+        payer: 'Panitia Renovasi Serambi Utama dan Tempat Wudhu Masjid Al-Hidayah',
+        purpose: 'Pembelian bahan bangunan',
+        status: 'Dibatalkan',
+      },
+    }))
+    assert.match(expenseHtml, /KWITANSI PENGELUARAN/)
+    assert.match(expenseHtml, /TELAH DISERAHKAN KEPADA/)
+    assert.match(expenseHtml, /UNTUK KEPERLUAN/)
+    assert.match(expenseHtml, /DIBATALKAN/)
+    assert.match(expenseHtml, /admin-receipt-party-name--sm/)
+
+    const { ReceiptPreviewDialog } = await server.ssrLoadModule('/src/pages/AdminReceiptPage.jsx')
+    const previewShareHtml = renderToStaticMarkup(h(ReceiptPreviewDialog, {
+      receipt: { ...valid, id: '1', number: '42', status: 'Aktif' },
+      supportsShare: true,
+      onDownload: () => {},
+      onShare: () => {},
+      onClose: () => {},
+    }))
+    assert.match(previewShareHtml, /Kwitansi No\. 42/)
+    assert.match(previewShareHtml, /Unduh PNG/)
+    assert.match(previewShareHtml, /Bagikan/)
+    assert.match(previewShareHtml, /Tutup/)
+
+    const previewNoShareCancelledHtml = renderToStaticMarkup(h(ReceiptPreviewDialog, {
+      receipt: { ...valid, id: '2', number: '43', status: 'Dibatalkan' },
+      supportsShare: false,
+      onDownload: () => {},
+      onClose: () => {},
+    }))
+    assert.doesNotMatch(previewNoShareCancelledHtml, />Bagikan</)
+    assert.match(previewNoShareCancelledHtml, /disabled=""[^>]*>.*Unduh PNG|class="admin-receipt-preview-download"[^>]*disabled=""/)
+
     const { default: AdminReceiptForm } = await server.ssrLoadModule('/src/components/AdminReceiptForm.jsx')
     const expenseFormHtml = renderToStaticMarkup(h(AdminReceiptForm, {
       mode: 'create',
@@ -78,7 +132,7 @@ test('route/menu kwitansi dan pratinjau awal eksplisit draft, logo masjid, judul
     assert.match(expenseFormHtml, /Jenis Kwitansi/)
     assert.match(expenseFormHtml, /Telah diserahkan kepada/)
     assert.match(expenseFormHtml, /Untuk Keperluan/)
-    assert.doesNotMatch(expenseFormHtml, /Masuk ke Kategori Dana|<select\b|type="date"/)
+    assert.doesNotMatch(expenseFormHtml, /Masuk ke Kategori Dana|<select\b|type="(date|time|month)"|<datalist\b/)
 
     const { createReceiptPng } = await server.ssrLoadModule('/src/services/adminReceiptExportService.js')
     await assert.rejects(createReceiptPng({ sheet: null, date: valid.date }), /belum siap/)

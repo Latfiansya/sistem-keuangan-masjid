@@ -244,12 +244,13 @@ export default function AdminLayout() {
         </main>
       </div>
       <nav className="admin-bottom-nav" aria-label="Navigasi cepat admin">
-        {adminMobileBottomNav.map(({ label, icon: Icon, to, badgeKey, strokeWidth = 1.9 }) => {
+        {adminMobileBottomNav.map(({ label, ariaLabel, icon: Icon, to, badgeKey, strokeWidth = 1.9 }) => {
           const badgeCount = badgeKey === 'pendingInfaqCount' ? pendingInfaqCount : 0
           return (
             <NavLink
               key={to}
               to={to}
+              aria-label={ariaLabel}
               className="admin-bottom-nav-item"
               onClick={() => setMenuOpen(false)}
             >

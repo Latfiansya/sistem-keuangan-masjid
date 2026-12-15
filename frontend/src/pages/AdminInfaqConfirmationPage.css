@@ -6,24 +6,31 @@
 
 .admin-infaq-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
+  min-height: 64px;
+}
+
+.admin-infaq-header > div {
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 4px solid #f49a00;
 }
 
 .admin-infaq-header h2 {
   margin: 0;
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 750;
-  line-height: 1.25;
-  letter-spacing: -0.4px;
+  line-height: 1.2;
+  letter-spacing: -0.7px;
 }
 
 .admin-infaq-header p {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   color: #6b7c93;
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 .admin-infaq-stats {
@@ -795,6 +802,7 @@
   .admin-infaq-header {
     flex-direction: row;
     align-items: center;
+    min-height: auto;
     gap: 10px;
   }
   .admin-infaq-header h2 {

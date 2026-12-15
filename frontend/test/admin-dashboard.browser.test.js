@@ -215,7 +215,7 @@ test('Dashboard Keuangan responsive, navigasi dan mock tanpa autentikasi pada Ch
         await evaluate('window.adminFundsNavigation = true; window.scrollTo(0,500)')
         if (width < 1024) await click('.admin-menu-toggle')
         await click('.admin-nav-link[href="/admin/kelola-dana"]')
-        await waitFor('!!document.querySelector(".admin-funds") && document.querySelector(".admin-topbar h1").textContent === "Kelola Dana Keuangan"')
+        await waitFor('!!document.querySelector(".admin-funds") && document.querySelector(".admin-topbar h1").textContent === "Kelola Transaksi"')
         assert.equal(await evaluate('window.adminFundsNavigation'), true)
         assert.equal(await evaluate('window.scrollY'), 0)
         assert.equal(await evaluate('document.querySelector(".admin-nav-link[aria-current=page]").getAttribute("href")'), '/admin/kelola-dana')
@@ -250,7 +250,7 @@ test('Dashboard Keuangan responsive, navigasi dan mock tanpa autentikasi pada Ch
       assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'), false)
       await screenshot('kelola-dana-mobile-tabel', false, fundsOutput)
       await reload('document.querySelectorAll(".admin-recent-table tbody tr").length === 5')
-      assert.equal(await evaluate('document.querySelector(".admin-topbar h1").textContent'), 'Kelola Dana Keuangan')
+      assert.equal(await evaluate('document.querySelector(".admin-topbar h1").textContent'), 'Kelola Transaksi')
     })
 
     await t.test('Kategori Dana memakai saldo Dashboard yang sama dan navigasi tiga halaman berfungsi pada empat viewport', async () => {
@@ -277,7 +277,7 @@ test('Dashboard Keuangan responsive, navigasi dan mock tanpa autentikasi pada Ch
         if (width < 1024) await click('.admin-menu-toggle')
         await click('.admin-nav-link[href="/admin/kelola-dana"]')
         await waitFor('!!document.querySelector(".admin-funds")')
-        assert.equal(await evaluate('document.querySelector(".admin-topbar h1").textContent'), 'Kelola Dana Keuangan')
+        assert.equal(await evaluate('document.querySelector(".admin-topbar h1").textContent'), 'Kelola Transaksi')
         if (width < 1024) await click('.admin-menu-toggle')
         await click('.admin-nav-link[href="/admin/dashboard"]')
         await waitFor('!!document.querySelector(".admin-dashboard")')
