@@ -25,8 +25,20 @@ export default function AdminLayout() {
   const { pathname } = useLocation()
   const transactionPage = pathname.startsWith('/admin/laporan/transaksi/')
   const downloadPage = pathname.startsWith('/admin/laporan/unduh')
-  const currentPage = adminNavigation.flatMap((group) => group.items).find((item) => item.to === (transactionPage || downloadPage ? '/admin/laporan' : pathname.replace(/\/$/, '')))
-  const title = transactionPage ? 'Transaksi' : downloadPage ? (pathname.includes('/pratinjau') ? 'Pratinjau & Unduh Laporan' : 'Pengaturan Unduhan') : currentPage?.title || currentPage?.label || 'Dashboard Keuangan'
+  const transferPage = pathname.startsWith('/admin/kelola-dana/transfer/')
+  const matchedNavPath = transactionPage || downloadPage
+    ? '/admin/laporan'
+    : transferPage
+      ? '/admin/kelola-dana'
+      : pathname.replace(/\/$/, '')
+  const currentPage = adminNavigation.flatMap((group) => group.items).find((item) => item.to === matchedNavPath)
+  const title = transactionPage
+    ? 'Transaksi'
+    : transferPage
+      ? 'Detail Transfer Dana'
+      : downloadPage
+        ? (pathname.includes('/pratinjau') ? 'Pratinjau & Unduh Laporan' : 'Pengaturan Unduhan')
+        : currentPage?.title || currentPage?.label || 'Dashboard Keuangan'
   const [dashboard, setDashboard] = useState(null)
   const [error, setError] = useState('')
   const [reportView, setReportView] = useState(null)
@@ -178,7 +190,14 @@ export default function AdminLayout() {
   return (
     <div className="admin-shell">
       <a className="admin-skip-link" href="#admin-content">Lewati navigasi</a>
-      {menuOpen && <button type="button" className="admin-sidebar-backdrop" aria-label="Tutup menu admin" tabIndex={-1} onClick={() => setMenuOpen(false)} />}
+      <button
+        type="button"
+        className={`admin-sidebar-backdrop${menuOpen ? ' admin-sidebar-backdrop--open' : ''}`}
+        aria-label="Tutup menu admin"
+        aria-hidden={!menuOpen}
+        tabIndex={-1}
+        onClick={() => setMenuOpen(false)}
+      />
       <aside id="admin-navigation" ref={navigationPanel} className={`admin-sidebar${menuOpen ? ' admin-sidebar--open' : ''}`} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== menuButton.current) setMenuOpen(false) }}>
         <div className="admin-sidebar-brand"><img src={`${import.meta.env.BASE_URL}assets/masjid-logo.webp`} alt="Masjid Al-Hidayah" width="640" height="191" /></div>
         <nav className="admin-navigation" aria-label="Navigasi admin">

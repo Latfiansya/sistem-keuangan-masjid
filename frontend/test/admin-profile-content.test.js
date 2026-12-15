@@ -144,4 +144,11 @@ test('ProfileContentAccordion merender 4 baris vertikal penuh sesuai urutan tanp
   assert.match(expandedHtml, /id="admin-content-panel-missions"[^>]*role="region"/)
   assert.match(expandedHtml, /Tambah Misi/)
   assert.doesNotMatch(expandedHtml, /Tambah Program/)
+
+  assert.equal(service.resolveOfficerCardStyle({ cardStyle: 'lime' }, 0), 'lime')
+  assert.equal(service.resolveOfficerCardStyle({ cardStyle: 'white' }, 1), 'white')
+  assert.equal(service.resolveOfficerCardStyle({ cardStyle: null }, 0), 'white')
+  assert.equal(service.resolveOfficerCardStyle({ cardStyle: null }, 1), 'lime')
+  assert.match(service.validateProfileContent('officers', { name: 'Budi', role: 'KETUA', cardStyle: 'blue' }).cardStyle, /tidak valid/)
+  assert.match(service.validateProfileContent('officers', { name: 'Budi', role: 'KETUA', note: 'x'.repeat(131) }).note, /130/)
 })

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowRightLeft, Plus, Trash2, TriangleAlert, X } from 'lucide-react'
+import { Link } from 'react-router'
+import { ArrowRight, ArrowRightLeft, ChevronRight, Plus, TriangleAlert, X } from 'lucide-react'
 import AdminRupiahInput from './AdminRupiahInput.jsx'
 import CustomDatePicker from './CustomDatePicker.jsx'
 import CustomSelect from './CustomSelect.jsx'
@@ -207,7 +208,7 @@ export function AdminTransferDialog({ mode, transfer, categories, onDone, onClos
 }
 
 // Panel riwayat transfer dana antar kategori.
-export function AdminTransferHistory({ transfers, error, onDelete }) {
+export function AdminTransferHistory({ transfers, error }) {
   return (
     <section className="admin-panel admin-transfer-history" aria-labelledby="admin-transfer-history-title">
       <div className="admin-transfer-history-heading">
@@ -227,7 +228,14 @@ export function AdminTransferHistory({ transfers, error, onDelete }) {
                       <p className="admin-transfer-meta"><time dateTime={transfer.date}>{formatReportDate(transfer.date)}</time>{transfer.note && <> · {transfer.note}</>}</p>
                     </div>
                     <strong className="admin-transfer-amount">{formatRupiah(transfer.amount)}</strong>
-                    <button type="button" className="admin-transfer-delete" aria-label={`Hapus transfer ${formatRupiah(transfer.amount)} dari ${transfer.fromCategoryLabel} ke ${transfer.toCategoryLabel}`} title="Hapus transfer" onClick={(event) => onDelete(transfer, event)}><Trash2 size={16} aria-hidden="true" /></button>
+                    <Link
+                      className="admin-transfer-detail-link"
+                      to={`/admin/kelola-dana/transfer/${encodeURIComponent(transfer.id)}`}
+                      aria-label={`Lihat detail transfer ${formatRupiah(transfer.amount)} dari ${transfer.fromCategoryLabel} ke ${transfer.toCategoryLabel}`}
+                    >
+                      Lihat Detail
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </Link>
                   </li>
                 ))}
               </ul>

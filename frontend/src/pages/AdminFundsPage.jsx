@@ -16,7 +16,7 @@ export default function AdminFundsPage() {
   const requestedType = ['income', 'expense'].includes(state?.openTransaction) ? state.openTransaction : null
   const { dashboard, error, addTransaction, reloadWorkspace } = useOutletContext()
   const [transactionType, setTransactionType] = useState(requestedType)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(() => (typeof state?.message === 'string' ? state.message : ''))
   const incomeButton = useRef(null)
   const expenseButton = useRef(null)
   const transferButton = useRef(null)
@@ -50,9 +50,10 @@ export default function AdminFundsPage() {
   }
 
   useEffect(() => {
-    if (!requestedType) return
+    if (!requestedType && !state?.message) return
     const nextState = { ...state }
     delete nextState.openTransaction
+    delete nextState.message
     navigate({ pathname, search, hash }, { replace: true, state: Object.keys(nextState).length ? nextState : null })
   }, [requestedType, state, navigate, pathname, search, hash])
   const activeTransactions = useMemo(
@@ -94,7 +95,7 @@ export default function AdminFundsPage() {
         </div>
       </section>
       <AdminRecentTransactions hasSessionChanges={Boolean(Object.keys(dashboard.transactionChanges || {}).length || dashboard.deletedTransactionIds?.length)} onViewAll={() => navigate('/admin/laporan#kas-masuk')} transactions={getAdminRecentTransactions(dashboard)} categories={dashboard.categories} />
-      <AdminTransferHistory transfers={transfers} error={transferError} onDelete={(transfer, event) => openTransferDialog('delete', transfer, event)} />
+      <AdminTransferHistory transfers={transfers} error={transferError} />
       {transferDialog && <AdminTransferDialog {...transferDialog} categories={dashboard.categories} onDone={handleTransferDone} onClose={() => setTransferDialog(null)} returnFocusRef={transferReturnFocus} />}
       {transactionType && (
         <AdminTransactionForm

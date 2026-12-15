@@ -473,16 +473,19 @@
 .admin-infaq-detail-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  padding-top: 2px;
+  padding-top: 4px;
 }
 
 .admin-infaq-detail-actions .admin-infaq-btn {
-  min-height: 34px;
-  padding: 6px 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 10px;
   border-radius: 9px;
   font-size: 12.5px;
-  gap: 6px;
+  gap: 5px;
   white-space: nowrap;
 }
 
@@ -580,7 +583,7 @@
 }
 
 .admin-infaq-dialog {
-  width: min(540px, calc(100vw - 24px));
+  width: min(620px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   margin: auto;
   padding: 0;

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 
 const createTestServer = (mode) => createServer({
   root: fileURLToPath(new URL('../', import.meta.url)),
@@ -102,4 +103,48 @@ test('dialog Transfer Dana memakai CustomSelect kategori, urutan Nominal sebelum
   assert.ok(html.indexOf('id="admin-transfer-amount"') < html.indexOf('id="admin-transfer-date"'))
   assert.match(html, /Tambah keterangan \(opsional\)/)
   assert.doesNotMatch(html, /<select\b|type="date"|Transfer langsung tersimpan ke database|id="admin-transfer-note"/)
+})
+
+test('AdminTransferHistory menampilkan tautan Lihat Detail tanpa tombol Hapus langsung dan route Detail Transfer Dana merender loading dengan tautan kembali', async () => {
+  const { AdminTransferHistory } = await server.ssrLoadModule('/src/components/AdminTransfer.jsx')
+  const { default: AdminTransferDetailPage } = await server.ssrLoadModule('/src/pages/AdminTransferDetailPage.jsx')
+
+  const listHtml = renderToStaticMarkup(
+    h(MemoryRouter, null, h(AdminTransferHistory, {
+      transfers: [
+        {
+          id: 'trf-1',
+          fromCategoryId: 'mosque',
+          toCategoryId: 'friday',
+          fromCategoryLabel: 'Kas Masjid',
+          toCategoryLabel: "Kotak Jum'at Berkah",
+          amount: 250000,
+          date: '2026-10-20',
+          note: 'Dana Jumat',
+        },
+      ],
+      error: '',
+    }))
+  )
+  assert.match(listHtml, /href="\/admin\/kelola-dana\/transfer\/trf-1"/)
+  assert.match(listHtml, /Lihat Detail/)
+  assert.doesNotMatch(listHtml, /admin-transfer-delete|Hapus transfer/)
+
+  const detailLoadingHtml = renderToStaticMarkup(
+    h(
+      MemoryRouter,
+      { initialEntries: ['/admin/kelola-dana/transfer/trf-1'] },
+      h(
+        Routes,
+        null,
+        h(
+          Route,
+          { element: h(Outlet, { context: { dashboard: { categories }, error: '', reloadWorkspace: async () => {} } }) },
+          h(Route, { path: '/admin/kelola-dana/transfer/:id', element: h(AdminTransferDetailPage) })
+        )
+      )
+    )
+  )
+  assert.match(detailLoadingHtml, /Kembali ke Kelola Transaksi/)
+  assert.match(detailLoadingHtml, /Memuat detail transfer dana/)
 })

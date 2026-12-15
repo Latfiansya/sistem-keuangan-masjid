@@ -2,6 +2,16 @@ import { mockPublicContent } from '../mocks/publicContent.js'
 import { apiRequest } from '../utils/apiClient.js'
 import { dataSource } from '../utils/env.js'
 
+export const OFFICER_CARD_STYLE_OPTIONS = [
+  { value: 'white', label: 'Putih' },
+  { value: 'lime', label: 'Hijau Terang' },
+]
+
+export function resolveOfficerCardStyle(item, activeIndex = 0) {
+  if (item?.cardStyle === 'white' || item?.cardStyle === 'lime') return item.cardStyle
+  return activeIndex % 2 === 1 ? 'lime' : 'white'
+}
+
 const orderField = { key: 'order', label: 'Urutan Tampil', type: 'integer', min: 0, max: 32767, defaultValue: 1 }
 const activeField = { key: 'active', label: 'Tampilkan di website publik', type: 'boolean', defaultValue: true }
 
@@ -48,7 +58,8 @@ export const profileContentSections = [
     fields: [
       { key: 'name', label: 'Nama Pengurus', type: 'text', required: true, max: 150 },
       { key: 'role', label: 'Jabatan', type: 'text', required: true, max: 50, placeholder: 'Contoh: BENDAHARA' },
-      { key: 'note', label: 'Keterangan', type: 'text', max: 150, placeholder: 'Contoh: ( Kepala Dukuh )' },
+      { key: 'note', label: 'Keterangan', type: 'text', max: 130, placeholder: 'Contoh: ( Kepala Dukuh )' },
+      { key: 'cardStyle', label: 'Gaya / Warna Kartu', type: 'choice', options: OFFICER_CARD_STYLE_OPTIONS, defaultValue: 'white' },
       orderField,
       activeField,
     ],
@@ -85,6 +96,11 @@ export function validateProfileContent(sectionId, values = {}) {
       else if (text.trim().length > field.max || hasControlChars(text, field.type === 'textarea')) {
         errors[field.key] = `${field.label} tidak boleh mengandung karakter kontrol atau melebihi ${field.max} karakter.`
       }
+    } else if (field.type === 'choice') {
+      const allowed = (field.options || []).map((option) => option.value)
+      if (value !== null && value !== undefined && value !== '' && !allowed.includes(value)) {
+        errors[field.key] = `Pilihan ${field.label.toLowerCase()} tidak valid.`
+      }
     } else if (field.type === 'integer') {
       const empty = value === '' || value === null || value === undefined
       if (empty && field.required) errors[field.key] = `${field.label} wajib diisi.`
@@ -102,6 +118,10 @@ function toPayload(sectionId, values) {
     const value = values[field.key]
     if (field.type === 'integer') return [field.key, value === '' || value === null || value === undefined ? field.defaultValue ?? 0 : Number(value)]
     if (field.type === 'boolean') return [field.key, value !== false]
+    if (field.type === 'choice') {
+      const allowed = (field.options || []).map((option) => option.value)
+      return [field.key, allowed.includes(value) ? value : (field.defaultValue ?? null)]
+    }
     return [field.key, String(value ?? '').trim()]
   }))
 }
@@ -118,7 +138,15 @@ function getMockState() {
       missions: source.missions.map((text, index) => ({ id: nextId(), text, order: index + 1 })),
       programs: source.programs.map((item, index) => ({ id: nextId(), title: item.title, description: item.description, order: index + 1, active: true })),
       history: source.profile.timeline.map((item, index) => ({ id: nextId(), year: item.year, era: item.era || '', placeName: item.name || item.mosqueName || '', title: item.title, description: item.description || '', order: index + 1 })),
-      officers: source.profile.members.map((item, index) => ({ id: nextId(), name: item.name, role: item.role, note: item.note || '', order: index + 1, active: true })),
+      officers: source.profile.members.map((item, index) => ({
+        id: nextId(),
+        name: item.name,
+        role: item.role,
+        note: item.note || '',
+        cardStyle: item.cardStyle ?? null,
+        order: index + 1,
+        active: true,
+      })),
     }
   }
   return mockState

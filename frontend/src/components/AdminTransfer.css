@@ -12,8 +12,9 @@
 .admin-transfer-route svg { flex-shrink: 0; color: #8b9fbf; }
 .admin-transfer-meta { margin: 2px 0 0; color: #8091aa; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .admin-transfer-amount { flex-shrink: 0; color: #1f6fb2; font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.admin-transfer-delete { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; padding: 0; border: 1px solid #fbd0d6; border-radius: 9px; color: #c41d34; background: #fff5f6; cursor: pointer; }
-.admin-transfer-delete:hover { background: #ffe7ea; }
+.admin-transfer-detail-link { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; flex-shrink: 0; padding: 6px 2px; border: 0; background: transparent; color: #006b00; font-size: 12.5px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.admin-transfer-detail-link:hover { text-decoration: underline; }
+.admin-transfer-detail-link:focus-visible { outline: 3px solid #d58b00; outline-offset: 3px; border-radius: 6px; }
 .admin-transfer-help { margin: 0; color: #61748e; font-size: 12px; line-height: 1.5; }
 .admin-crud-dialog.admin-transfer-dialog { background: #eaf3fc; }
 .admin-crud-dialog.admin-transfer-dialog > form { border-color: #b7d2eb; }
@@ -32,11 +33,11 @@
   .admin-transfer-history-heading h2 { font-size: 16.5px; }
   .admin-transfer-history-heading p { font-size: 12px; }
   .admin-transfer-list { padding: 4px 8px 8px; }
-  .admin-transfer-item { display: grid; grid-template-columns: 32px minmax(0, 1fr) 34px; gap: 3px 10px; min-height: 0; padding: 10px 6px; }
-  .admin-transfer-icon { width: 32px; height: 32px; border-radius: 9px; }
+  .admin-transfer-item { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 3px 10px; min-height: 0; padding: 10px 6px; }
+  .admin-transfer-icon { width: 32px; height: 32px; border-radius: 9px; align-self: start; }
   .admin-transfer-route { font-size: 13px; }
   .admin-transfer-amount { grid-column: 2; grid-row: 2; font-size: 13.5px; }
-  .admin-transfer-delete { grid-column: 3; grid-row: 1 / span 2; width: 34px; height: 34px; }
+  .admin-transfer-detail-link { grid-column: 3; grid-row: 2; justify-self: end; min-height: 30px; padding: 4px 2px; font-size: 12px; }
   .admin-transfer-row { gap: 8px; }
   .admin-transfer-balance-pill { font-size: 11px; }
 }

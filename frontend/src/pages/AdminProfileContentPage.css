@@ -32,6 +32,17 @@
 .admin-content-actions button + button { color: #ff2138; }
 .admin-content-actions button:hover { background: #ffffffb3; }
 .admin-content-empty, .admin-content-note { margin: 0; color: #61748e; font-size: 12px; line-height: 1.6; }
+.admin-card-style-fieldset { margin: 0; padding: 0; border: 0; }
+.admin-card-style-fieldset legend { padding: 0; margin-bottom: 6px; color: #34465f; font-size: 13px; font-weight: 700; line-height: 1.35; }
+.admin-card-style-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.admin-card-style-option { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid #d5e0ec; border-radius: 11px; background: #f8fafc; color: #253247; font-size: 13px; font-weight: 650; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; }
+.admin-card-style-option input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.admin-card-style-option:hover { border-color: #9ec5a8; background: #f3faf5; }
+.admin-card-style-option:has(input:focus-visible) { outline: 3px solid #d58b00; outline-offset: 2px; }
+.admin-card-style-option.is-selected { border-color: #006b00; background: #edf8f0; color: #005c00; box-shadow: 0 2px 8px rgba(0, 107, 0, 0.12); }
+.admin-card-style-preview { position: relative; flex-shrink: 0; width: 28px; height: 22px; border-radius: 6px; background: #006b00; border-top: 3px solid #ecf9e8; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.admin-card-style-option--lime .admin-card-style-preview { border-top-color: #d2f83c; background: linear-gradient(180deg, #1b7d14 0%, #006b00 100%); }
+.admin-card-style-label { min-width: 0; line-height: 1.25; }
 @media (max-width: 1023px) {
   .admin-content-add { min-height: 40px; }
 }

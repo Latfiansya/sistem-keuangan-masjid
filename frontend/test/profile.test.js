@@ -31,26 +31,33 @@ function renderPage(Page, context) {
 
 test('Profil mengikuti periode final, tujuh pengurus dan linimasa sumber', async () => {
   const content = await getPublicContent()
-  assert.equal(content.profile.managementPeriod, '2023–2025')
+  assert.equal(content.profile.managementPeriod, '2023–2026')
   assert.deepEqual(content.profile.timeline.map((event) => event.year), [1980, 2000])
   assert.deepEqual(content.profile.members.map((member) => member.name), [
     'Jiyamta, S.Pd', 'Tri Warjunadi', 'Sugiharto, S.KM, MPH', 'Drs.Puji Suharjoko',
     'Wawan Dwi Nugroho', 'Aditya Pratama Istawar', 'Ardi Hartono',
   ])
   const html = renderPage(ProfilePage, { content, error: '' })
-  assert.equal((html.match(/class="profile-member"/g) || []).length, 7)
-  assert.doesNotMatch(html, /profile-member-avatar/)
+  assert.equal((html.match(/class="profile-member profile-member--(?:white|lime)"/g) || []).length, 7)
+  assert.match(html, /STRUKTUR PENGURUS/)
+  assert.match(html, /Takmir Masjid Al-Hidayah 2023–2026/)
+  assert.doesNotMatch(html, /STRUKTUR ORGANISASI|profile-member-avatar/)
   assert.match(html, /class="profile-management"[^>]*><div class="page-container">/)
   assert.equal((html.match(/class="profile-timeline-row"/g) || []).length, 2)
   assert.equal((html.match(/<h1\b/g) || []).length, 1)
   assert.ok(html.includes('href="/kontak"'))
 
-  // Mode API mengirim contactDescription kosong: pastikan kalimat fallback tampil di panel Hubungi Takmir.
+  // Mode API mengirim contactDescription kosong & campuran cardStyle eksplisit / legacy null.
   const apiLike = structuredClone(content)
   apiLike.profile.contactTitle = 'Hubungi Takmir'
   apiLike.profile.contactDescription = ''
+  apiLike.profile.members = [
+    { role: 'KETUA', name: 'A', cardStyle: 'lime' },
+    { role: 'BENDAHARA', name: 'B' },
+  ]
   const apiHtml = renderPage(ProfilePage, { content: apiLike, error: '' })
   assert.match(apiHtml, /Pengurus takmir siap membantu Anda\./)
+  assert.equal((apiHtml.match(/profile-member--lime/g) || []).length, 2)
 })
 
 test('statistik dan visi-misi Beranda/Profil konsisten serta salinan terisolasi', async () => {

@@ -162,7 +162,7 @@ export default function FinancialReportPage() {
       <div className="financial-report">
         <header className="financial-header">
           <Link to="/" className="financial-navigation"><ArrowLeft aria-hidden="true" />Beranda</Link>
-          <div className="financial-header-identity"><h1 ref={heading} tabIndex={-1}>Laporan Keuangan{year ? ` ${year}` : ''}</h1><p>{report?.name ?? mosqueName}</p><small>Laporan keuangan resmi · diperbarui berkala</small></div>
+          <div className="financial-header-identity"><h1 ref={heading} tabIndex={-1}>Laporan Keuangan{year ? ` ${year}` : ''}</h1><p>{report?.name ?? mosqueName}</p></div>
           <div className="financial-export"><button type="button" className="financial-navigation" disabled={!canPreview} onClick={() => { if (canPreview) setView('format') }} aria-describedby={!canPreview ? 'financial-export-status' : undefined}><Download aria-hidden="true" />Unduh</button>{!canPreview && <small id="financial-export-status">Pratinjau belum tersedia.</small>}</div>
         </header>
 

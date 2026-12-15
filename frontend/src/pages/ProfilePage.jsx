@@ -58,17 +58,22 @@ export default function ProfilePage() {
       <section className="profile-management" aria-labelledby="management-heading">
         <div className="page-container">
           <div data-reveal>
-            <p className="profile-eyebrow">STRUKTUR ORGANISASI</p>
-            <h2 id="management-heading">Pengurus Takmir {profile.managementPeriod}</h2>
+            <p className="profile-eyebrow">STRUKTUR PENGURUS</p>
+            <h2 id="management-heading">Takmir {content.name}{profile.managementPeriod ? ` ${profile.managementPeriod}` : ''}</h2>
           </div>
           {profile.members.length ? <div className="profile-members">
-            {profile.members.map((member, index) => (
-              <article key={member.role} className="profile-member" data-reveal style={{ '--reveal-delay': `${index * 60}ms` }}>
-                <p className="profile-member-role">{member.role}</p>
-                <h3>{member.name}</h3>
-                {member.note && <p className="profile-member-note">{member.note}</p>}
-              </article>
-            ))}
+            {profile.members.map((member, index) => {
+              const cardStyle = member.cardStyle === 'lime' || member.cardStyle === 'white'
+                ? member.cardStyle
+                : (index % 2 === 1 ? 'lime' : 'white')
+              return (
+                <article key={`${member.role}-${member.name}`} className={`profile-member profile-member--${cardStyle}`} data-reveal style={{ '--reveal-delay': `${index * 60}ms` }}>
+                  <p className="profile-member-role">{member.role}</p>
+                  <h3>{member.name}</h3>
+                  {member.note && <p className="profile-member-note">{member.note}</p>}
+                </article>
+              )
+            })}
           </div> : <p className="profile-empty">Informasi pengurus belum tersedia.</p>}
         </div>
       </section>

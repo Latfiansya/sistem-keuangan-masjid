@@ -111,7 +111,8 @@ test('PDF dan PNG memakai lembar identik dengan semua nominal dan total dari ser
   for (const markup of html) {
     assert.equal((markup.match(/data-transaction-id=/g) || []).length, 50)
     assert.equal((markup.match(/id="report-sheet-summary-heading"/g) || []).length, 1)
-    for (const value of ['18.590.700', '10.665.500', '8.771.500', '20.484.700', 'Laporan keuangan resmi · diperbarui berkala', 'MASJID AL-HIDAYAH', 'Laporan Keuangan · April 2026']) assert.ok(markup.includes(value))
+    for (const value of ['18.590.700', '10.665.500', '8.771.500', '20.484.700', 'MASJID AL-HIDAYAH', 'Laporan Keuangan · April 2026', 'A4 lanskap']) assert.ok(markup.includes(value))
+    assert.doesNotMatch(markup, /Laporan keuangan resmi · diperbarui berkala|Semua halaman ditampilkan|Lebar halaman|unduh langsung|Resume saldo periode/)
     const sheetJoined = sheets[0].join('\n')
     assert.doesNotMatch(sheetJoined, /A4 lanskap|total periode|\d+ transaksi|Halaman \d+ dari \d+|report-sheet-footer|Hal\. 1 \/ 1/i)
     assert.match(sheetJoined, /<th scope="col">Tanggal<\/th><th scope="col">Kategori<\/th><th scope="col">Uraian<\/th><th scope="col">Jumlah<\/th>/)
@@ -166,8 +167,9 @@ test('kartu memilih format yang diberikan dan informasi halaman selalu berasal d
     const input = html.match(new RegExp(`<input[^>]*value="${format}"[^>]*>`))?.[0]
     assert.ok(input?.includes('checked=""'))
     assert.ok(html.includes('1 lembar'))
-    assert.ok(html.includes('1 dokumen PDF · 1 halaman'))
-    assert.ok(html.includes('1 gambar PNG · unduh langsung'))
+    assert.ok(html.includes('1 Dokumen PDF · 1 Halaman'))
+    assert.ok(html.includes('1 Gambar PNG · 1 Halaman'))
+    assert.doesNotMatch(html, /unduh langsung|Laporan keuangan resmi · diperbarui berkala/)
   }
   assert.equal(formatReportRange(report.range), '30 April 2026')
   assert.equal(formatReportYear(report.range), '2026')
@@ -204,6 +206,7 @@ test('ReportSheet menampilkan kategori terpilih pada subjudul dan merender nilai
   assert.match(indexCss, /\.report-sheet-transactions tbody td \{[^}]*vertical-align:\s*top/)
   assert.match(indexCss, /border-right:\s*1px solid rgba\(0, 107, 0, 0\.14\)/)
   assert.match(indexCss, /border-right-color:\s*rgba\(201, 12, 69, 0\.14\)/)
+  assert.match(indexCss, /\.report-sheet-column--expense \.report-sheet-transactions tbody td\.report-sheet-cell-amount \{\s*color:\s*#c90c45;/)
   assert.match(downloadCss, /\.admin-download-sheet\[data-section="income"\].*nth-child\(even\)/)
   assert.match(downloadCss, /\.admin-download-sheet\[data-section="expense"\].*nth-child\(even\)/)
   assert.match(downloadCss, /\.admin-download-sheet\[data-section="monthly"\].*nth-child\(even\)/)
