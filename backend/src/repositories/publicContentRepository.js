@@ -9,7 +9,6 @@ import {
   isValidGoogleMapsUrl,
   resolveGoogleMapsEmbedUrl,
 } from '../utils/mapsLocation.js'
-import { parseOfficerNote } from '../utils/officerCardStyle.js'
 import { readDonationBankAccounts } from './donationBankRepository.js'
 
 const PROGRAM_ICONS = ['heart', 'health', 'economy']
@@ -251,16 +250,12 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
             description: row.deskripsi || '',
           })),
           managementPeriod: profil?.periode_pengurus || '',
-          members: pengurusRows.map((row) => {
-            const { note, cardStyle } = parseOfficerNote(row.keterangan)
-            return {
-              initials: buildInitials(row.nama),
-              role: row.jabatan,
-              name: row.nama,
-              ...(note ? { note } : {}),
-              ...(cardStyle ? { cardStyle } : {}),
-            }
-          }),
+          members: pengurusRows.map((row) => ({
+            initials: buildInitials(row.nama),
+            role: row.jabatan,
+            name: row.nama,
+            ...(row.keterangan ? { note: row.keterangan } : {}),
+          })),
           contactTitle: 'Hubungi Takmir',
           contactDescription: '',
         },

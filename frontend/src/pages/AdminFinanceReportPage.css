@@ -49,9 +49,9 @@
 .admin-report-filters-submit { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 8px 16px; border: 0; border-radius: 11px; color: #fff; background: #087815; font-size: 13px; font-weight: 650; line-height: 1.3; }
 .admin-report-filters-submit:hover { background: #066111; }
 .admin-report-filters > p { display: inline-flex; align-items: center; min-height: 38px; margin: 0 0 0 auto; color: #758aa5; font-size: 12px; font-weight: 550; white-space: nowrap; }
-.admin-report-notice { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px; border: 1px solid #cee8d4; border-radius: 14px; color: #277343; background: #f0faf3; }
+.admin-report-notice { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 8px 14px; border: 1px solid #cee8d4; border-radius: 12px; color: #277343; background: #f0faf3; font-size: 12px; font-weight: 500; line-height: 1.4; }
 .admin-report-notice svg { flex-shrink: 0; }
-.admin-report-notice p { margin: 0; font-size: 12px; line-height: 1.6; }
+.admin-report-notice p { margin: 0; font-size: inherit; font-weight: inherit; line-height: inherit; }
 .admin-report-error { margin: 0; color: #b81c30; font-size: 13px; line-height: 1.5; }
 .admin-report-transaction-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }
 .admin-report-transactions { --transaction-color: #00820b; --transaction-soft: #f4fcf6; overflow: hidden; border: 1px solid #80c88a; border-radius: 18px; background: var(--transaction-soft); }
@@ -131,7 +131,7 @@
 .admin-report-amount--income { color: #008b60; }
 .admin-report-amount--expense { color: #d0183e; }
 .admin-report-empty, .admin-report .admin-report-ledger-table td.admin-report-empty { margin: 0; padding: 24px 16px; color: #758aa5; font-size: 13px; line-height: 1.6; text-align: center; }
-.admin-report-toast { position: fixed; right: 24px; bottom: 24px; z-index: 60; display: flex; align-items: center; gap: 12px; max-width: min(440px, calc(100vw - 32px)); padding: 16px 24px; border-radius: 14px; color: #fff; background: #13823d; box-shadow: 0 8px 24px #14372330; font-size: 14px; font-weight: 600; line-height: 1.5; pointer-events: none; }
+.admin-report-toast { position: fixed; right: 24px; bottom: 24px; z-index: 60; display: flex; align-items: center; gap: 10px; max-width: min(440px, calc(100vw - 32px)); padding: 8px 14px; border-radius: 12px; color: #fff; background: #13823d; box-shadow: 0 8px 24px #14372330; font-size: 12px; font-weight: 500; line-height: 1.4; pointer-events: none; }
 .admin-report-toast svg { flex-shrink: 0; }
 .admin-report-toast span { min-width: 0; overflow-wrap: anywhere; }
 .admin-report-toast--error { background: #af2538; }
@@ -188,7 +188,7 @@
   .admin-report-filter-field { display: grid; gap: 4px; width: 100%; }
   .admin-report-filter-field .custom-control { width: 100%; }
   .admin-report-filters > p { margin: 0; min-height: 24px; }
-  .admin-report-notice { padding: 10px 12px; border-radius: 12px; }
+  .admin-report-notice { padding: 7px 12px; border-radius: 10px; font-size: 11.5px; }
   .admin-report-transaction-panels { gap: 12px; }
   .admin-report-transactions > header { padding: 12px 14px; }
   .admin-report-transactions header > strong { font-size: 18px; font-variant-numeric: tabular-nums; }
@@ -219,7 +219,7 @@
   .admin-report-search { grid-column: 1 / -1; grid-row: 2; width: 100%; flex: none; min-height: 36px; border-radius: 10px; }
   .admin-report-search input { min-height: 34px; font-size: 13.5px; }
   .admin-report-search-tip, .admin-report-ledger-hint { display: none; }
-  .admin-report-toast { right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); padding: 12px 16px; }
+  .admin-report-toast { right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); padding: 7px 12px; font-size: 11.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .admin-report-spinner { animation: none; } }
 

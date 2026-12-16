@@ -47,7 +47,7 @@
 .admin-categories-add:hover { background: #005b00; }
 .admin-category-actions button:hover { background: #e9f8ef; }
 .admin-category-actions button + button:hover { background: #fff1f3; }
-.admin-category-session-note { margin: -12px 0 0; color: #61748e; font-size: 12px; line-height: 1.5; }
+.admin-category-session-note { margin: -12px 0 0; padding: 8px 14px; border: 1px solid #d5e8dc; border-radius: 10px; background: #f2fbf5; color: #196b38; font-size: 12px; font-weight: 500; line-height: 1.4; }
 .admin-category-dialog { width: min(600px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 16px; overflow-y: auto; border: 0; border-radius: var(--radius-xl, 24px); color: #253247; background: #e5f0e5; box-shadow: 0 20px 64px #0b201a40; font-family: "Plus Jakarta Sans", Arial, sans-serif; }
 .admin-category-dialog::backdrop { background: #14281e80; }
 .admin-category-dialog *, .admin-category-dialog *::before, .admin-category-dialog *::after { box-sizing: border-box; }
@@ -85,6 +85,7 @@
 .admin-category-dialog footer .admin-category-delete-confirm { color: #e61d36; border-color: #ffc6cf; background: #fff3f5; }
 .admin-category-dialog button:disabled { opacity: .55; cursor: not-allowed; }
 @media (max-width: 767px) {
+  .admin-category-session-note { margin-top: 0; padding: 7px 12px; font-size: 11.5px; }
   .admin-category-dialog { width: calc(100% - 16px); max-height: calc(100dvh - 16px); padding: 12px; border-radius: var(--radius-lg, 18px); }
   .admin-category-dialog > header { margin-bottom: 10px; }
   .admin-category-dialog h2 { font-size: 18px; }

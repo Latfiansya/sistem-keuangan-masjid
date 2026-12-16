@@ -28,6 +28,9 @@
 .admin-transfer-field-head label > span, .admin-transfer-row label > span, .admin-transfer-category-field label > span { margin-left: 2px; color: #f02841; }
 .admin-transfer-balance-pill { color: #475d75; font-size: 11.5px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .admin-transfer-balance-pill strong { color: #0f7646; font-weight: 700; }
+.admin-transfer-delete-confirm small { color: #64748b; font-size: 11.5px; line-height: 1.4; }
+.admin-crud-dialog--delete footer .admin-crud-delete-confirm:not(:disabled) { color: #fff; border-color: #d61f38; background: #d61f38; }
+.admin-crud-dialog--delete footer .admin-crud-delete-confirm:not(:disabled):hover { border-color: #b5182e; background: #b5182e; }
 @media (max-width: 767px) {
   .admin-transfer-history-heading { padding: 12px 14px 10px; }
   .admin-transfer-history-heading h2 { font-size: 16.5px; }

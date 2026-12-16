@@ -148,59 +148,14 @@ describe('Endpoint konten profil masjid (/api/admin/profile-content)', () => {
     assert.equal(sqlTexts.some((s) => /keu_masjid\.|RETURNING|set_config|\$\d/.test(s)), false)
   })
 
-  it('menyimpan dan membaca cardStyle pengurus lewat m_pengurus.keterangan tanpa DDL baru serta kompatibel data lama', async () => {
-    const { encodeOfficerNote, parseOfficerNote } = await import('../src/utils/officerCardStyle.js')
-    assert.deepEqual(parseOfficerNote('( Kepala Dukuh )'), { note: '( Kepala Dukuh )', cardStyle: null })
-    assert.deepEqual(parseOfficerNote('[[card:lime]]( Kepala Dukuh )'), { note: '( Kepala Dukuh )', cardStyle: 'lime' })
-    assert.deepEqual(parseOfficerNote('[[card:white]]'), { note: '', cardStyle: 'white' })
-    assert.equal(encodeOfficerNote('  ( Kepala Dukuh )  ', 'lime'), '[[card:lime]]( Kepala Dukuh )')
-    assert.equal(encodeOfficerNote('', 'white'), '[[card:white]]')
-    assert.equal(encodeOfficerNote('', null), null)
-
-    const invalidStyle = await send('/officers', 'POST', { name: 'Budi', role: 'KETUA', cardStyle: 'blue' })
-    assert.equal(invalidStyle.status, 400)
-    const tooLongNote = await send('/officers', 'POST', { name: 'Budi', role: 'KETUA', note: 'a'.repeat(131), cardStyle: 'lime' })
+  it('memvalidasi batas panjang keterangan pengurus maksimal 150 karakter tanpa encoding cardStyle', async () => {
+    const tooLongNote = await send('/officers', 'POST', { name: 'Budi', role: 'KETUA', note: 'a'.repeat(151) })
     assert.equal(tooLongNote.status, 400)
 
-    const capturedParams = []
-    const mockPool = {
-      async query(sql) {
-        if (sql.includes('FROM m_pengurus')) {
-          return [[
-            { id: 1, nama: 'Jiyamta', jabatan: 'KETUA', keterangan: '[[card:lime]]( Ketua Takmir )', urutan: 1, aktif: 1 },
-            { id: 2, nama: 'Tri Warjunadi', jabatan: 'PELINDUNG', keterangan: '( Kepala Dukuh )', urutan: 2, aktif: 1 },
-          ], []]
-        }
-        return [[], []]
-      },
-      async getConnection() {
-        return {
-          async beginTransaction() {},
-          async query(sql, params) {
-            capturedParams.push({ sql, params })
-            if (sql.startsWith('INSERT INTO m_pengurus')) return [{ insertId: 11, affectedRows: 1 }, []]
-            if (sql.includes('FROM m_pengurus') && sql.includes('WHERE id = ?')) {
-              return [[{ id: 11, nama: 'Ardi', jabatan: 'BENDAHARA', keterangan: '[[card:white]]Kas Umum', urutan: 3, aktif: 1 }], []]
-            }
-            return [[], []]
-          },
-          async commit() {},
-          async rollback() {},
-          release() {},
-        }
-      },
-    }
-    const repo = createProfileContentRepository(mockPool)
-    const all = await repo.findAll()
-    assert.equal(all.officers[0].note, '( Ketua Takmir )')
-    assert.equal(all.officers[0].cardStyle, 'lime')
-    assert.equal(all.officers[1].note, '( Kepala Dukuh )')
-    assert.equal(all.officers[1].cardStyle, null)
-
-    const created = await repo.insert('officers', { name: 'Ardi', role: 'BENDAHARA', note: 'Kas Umum', cardStyle: 'white', order: 3, active: true }, 1)
-    const insertCall = capturedParams.find((entry) => entry.sql.startsWith('INSERT INTO m_pengurus'))
-    assert.equal(insertCall.params[2], '[[card:white]]Kas Umum')
-    assert.equal(created.note, 'Kas Umum')
-    assert.equal(created.cardStyle, 'white')
+    const validNote = await send('/officers', 'POST', { name: 'Budi', role: 'KETUA', note: 'a'.repeat(150) })
+    assert.equal(validNote.status, 201)
+    const created = (await validNote.json()).data
+    assert.equal(created.note.length, 150)
+    assert.equal('cardStyle' in created, false)
   })
 })

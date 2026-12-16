@@ -148,3 +148,28 @@ test('AdminTransferHistory menampilkan tautan Lihat Detail tanpa tombol Hapus la
   assert.match(detailLoadingHtml, /Kembali ke Kelola Transaksi/)
   assert.match(detailLoadingHtml, /Memuat detail transfer dana/)
 })
+
+test('dialog hapus Transfer Dana mewajibkan ketik HAPUS dan menonaktifkan tombol Hapus Transfer sebelum konfirmasi cocok', async () => {
+  const { AdminTransferDialog } = await server.ssrLoadModule('/src/components/AdminTransfer.jsx')
+  const deleteHtml = renderToStaticMarkup(h(AdminTransferDialog, {
+    mode: 'delete',
+    transfer: {
+      id: 'trf-1',
+      fromCategoryId: 'mosque',
+      toCategoryId: 'friday',
+      fromCategoryLabel: 'Kas Masjid',
+      toCategoryLabel: "Kotak Jum'at Berkah",
+      amount: 250000,
+      date: '2026-10-20',
+      note: 'Dana Jumat',
+    },
+    categories,
+    onDone: () => {},
+    onClose: () => {},
+    returnFocusRef: { current: null },
+  }))
+  assert.match(deleteHtml, /Ketik HAPUS untuk konfirmasi/)
+  assert.match(deleteHtml, /id="admin-transfer-delete-confirmation"[^>]*autoComplete="off"|id="admin-transfer-delete-confirmation"[^>]*autocomplete="off"/)
+  assert.match(deleteHtml, /placeholder="HAPUS"/)
+  assert.match(deleteHtml, /<button type="submit" class="admin-crud-delete-confirm" disabled="">Hapus Transfer<\/button>/)
+})

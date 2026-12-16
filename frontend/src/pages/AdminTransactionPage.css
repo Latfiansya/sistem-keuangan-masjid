@@ -16,7 +16,7 @@
 .admin-transaction-danger { color: white; background: #e52229; }
 .admin-transaction-page--expense .admin-transaction-danger { border: 1.5px solid #dc2626; color: #dc2626; background: #fff5f5; }
 .admin-transaction-page--expense .admin-transaction-danger:hover { border-color: #dc2626; color: #ffffff; background: #dc2626; filter: none; }
-.admin-transaction-session-note { margin: -4px 0 0; color: #687a90; font-size: 12px; line-height: 1.5; }
+.admin-transaction-session-note { margin: -4px 0 0; padding: 8px 14px; border: 1px solid #d5e8dc; border-radius: 10px; background: #f2fbf5; color: #196b38; font-size: 12px; font-weight: 500; line-height: 1.4; }
 .admin-transaction-columns { display: grid; grid-template-columns: minmax(0, 2.45fr) minmax(240px, 1fr); align-items: start; gap: 18px; }
 .admin-transaction-columns > *, .admin-transaction-information { min-width: 0; }
 .admin-transaction-information { overflow: hidden; border: 1px solid #e1e9f4; border-radius: 14px; }
@@ -105,6 +105,7 @@
   .admin-transaction-heading .admin-transaction-primary svg { width: 14px; height: 14px; flex-shrink: 0; }
   .admin-transaction-action-ext { display: none; }
   .admin-transaction-columns { grid-template-columns: 1fr; gap: 12px; }
+  .admin-transaction-session-note { padding: 7px 12px; font-size: 11.5px; }
   .admin-transaction-information { border-radius: 16px; }
   .admin-transaction-information > header { padding: 11px 14px; }
   .admin-transaction-information h3 { font-size: 15px; }

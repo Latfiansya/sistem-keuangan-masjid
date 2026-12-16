@@ -1,10 +1,5 @@
 import { defaultProfileContentRepository, PROFILE_CONTENT_SECTIONS } from '../repositories/profileContentRepository.js'
 import { createHttpError } from '../utils/httpError.js'
-import {
-  isValidOfficerCardStyleInput,
-  MAX_OFFICER_NOTE_LENGTH,
-  normalizeOfficerCardStyle,
-} from '../utils/officerCardStyle.js'
 import { hasControlChars } from '../utils/textValidation.js'
 
 const ORDER_RULE = { key: 'order', label: 'Urutan tampil', type: 'integer', min: 0, max: 32767, defaultValue: 0 }
@@ -41,8 +36,7 @@ const SECTION_RULES = {
     fields: [
       { key: 'name', label: 'Nama pengurus', type: 'text', required: true, max: 150 },
       { key: 'role', label: 'Jabatan', type: 'text', required: true, max: 50 },
-      { key: 'note', label: 'Keterangan', type: 'text', max: MAX_OFFICER_NOTE_LENGTH },
-      { key: 'cardStyle', label: 'Gaya kartu', type: 'officerCardStyle' },
+      { key: 'note', label: 'Keterangan', type: 'text', max: 150 },
       ORDER_RULE,
       ACTIVE_RULE,
     ],
@@ -73,25 +67,11 @@ function validateField(rule, rawValue) {
   }
 
   if (rule.type === 'integer') {
-    if (rule.type === 'officerCardStyle') {
-    if (!isValidOfficerCardStyleInput(rawValue)) {
-      throw badRequest(`${rule.label} harus bernilai white atau lime.`)
-    }
-    return normalizeOfficerCardStyle(rawValue)
-  }
-
-  const value = rawValue ?? rule.defaultValue
+    const value = rawValue ?? rule.defaultValue
     if (!Number.isInteger(value) || value < rule.min || value > rule.max) {
       throw badRequest(`${rule.label} harus berupa bilangan bulat ${rule.min}–${rule.max}.`)
     }
     return value
-  }
-
-  if (rule.type === 'officerCardStyle') {
-    if (!isValidOfficerCardStyleInput(rawValue)) {
-      throw badRequest(`${rule.label} harus bernilai white atau lime.`)
-    }
-    return normalizeOfficerCardStyle(rawValue)
   }
 
   const value = rawValue ?? rule.defaultValue

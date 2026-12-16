@@ -1,7 +1,6 @@
 import { getDefaultDatabasePool, toBool, withDatabaseTransaction } from '../config/database.js'
 import { mapDbErrorToHttpError } from '../utils/financeMapping.js'
 import { createHttpError } from '../utils/httpError.js'
-import { encodeOfficerNote, parseOfficerNote } from '../utils/officerCardStyle.js'
 
 // Pemetaan bagian konten profil ke tabel dan kolom MariaDB (konstanta, bukan input pengguna).
 export const PROFILE_CONTENT_SECTIONS = {
@@ -44,21 +43,13 @@ function formatRow(section, row) {
     const value = row[column]
     if (field === 'active') item[field] = toBool(value)
     else if (NUMERIC_FIELDS.has(field)) item[field] = Number(value ?? 0)
-    else if (section === 'officers' && field === 'note') {
-      const parsed = parseOfficerNote(value)
-      item.note = parsed.note
-      item.cardStyle = parsed.cardStyle
-    } else item[field] = value ?? ''
+    else item[field] = value ?? ''
   }
   return item
 }
 
-function serializeFieldValue(section, field, values) {
-  const value = values[field]
+function serializeFieldValue(field, value) {
   if (field === 'active') return value ? 1 : 0
-  if (section === 'officers' && field === 'note') {
-    return encodeOfficerNote(values.note, values.cardStyle)
-  }
   return value
 }
 
@@ -133,7 +124,7 @@ export function createProfileContentRepository(db = getDefaultDatabasePool()) {
             const [insertResult] = await conn.query(
               `INSERT INTO ${table} (${columnList})
                VALUES (${placeholders})`,
-              [...fields.map((field) => serializeFieldValue(section, field, values)), userId]
+              [...fields.map((field) => serializeFieldValue(field, values[field])), userId]
             )
             const [rows] = await conn.query(
               `SELECT ${selectColumns(section)}
@@ -167,7 +158,7 @@ export function createProfileContentRepository(db = getDefaultDatabasePool()) {
                    updated_at = CURRENT_TIMESTAMP,
                    updated_by = ?
                WHERE id = ?`,
-              [...fields.map((field) => serializeFieldValue(section, field, values)), userId, Number(id)]
+              [...fields.map((field) => serializeFieldValue(field, values[field])), userId, Number(id)]
             )
             const [rows] = await conn.query(
               `SELECT ${selectColumns(section)}

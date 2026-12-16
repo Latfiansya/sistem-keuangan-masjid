@@ -170,10 +170,10 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  padding: 9px 12px;
+  padding: 8px 14px;
   border-radius: 10px;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   line-height: 1.4;
 }
 .admin-receipt-preview-toast svg { flex-shrink: 0; }
@@ -300,6 +300,7 @@
   .admin-receipt-preview-zoom { min-height: 30px; padding: 4px 8px; font-size: 11.5px; }
   .admin-receipt-preview-close { width: 30px; height: 30px; }
   .admin-receipt-preview-body { padding: 12px; gap: 8px; }
+  .admin-receipt-preview-toast { padding: 7px 12px; font-size: 11.5px; }
   .admin-receipt-preview-footer { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
   .admin-receipt-preview-cancel { order: 2; width: 100%; min-height: 36px; font-size: 13px; }
   .admin-receipt-preview-cta { order: 1; display: flex; width: 100%; gap: 8px; }

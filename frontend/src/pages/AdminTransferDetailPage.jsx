@@ -183,7 +183,7 @@ export default function AdminTransferDetailPage() {
           <section className="admin-panel admin-transaction-summary-help">
             <ShieldCheck size={20} aria-hidden="true" />
             <h3>Kelola dengan hati-hati</h3>
-            <p>Menghapus transfer akan mengembalikan saldo kategori asal dan mengurangi saldo kategori tujuan.</p>
+            <p>Menghapus transfer akan mengembalikan saldo kategori asal dan mengurangi saldo kategori tujuan. Penghapusan memerlukan konfirmasi ketik <strong>HAPUS</strong>.</p>
             <p>Penghapusan otomatis ditolak bila saldo kategori tujuan sudah terpakai.</p>
           </section>
         </aside>

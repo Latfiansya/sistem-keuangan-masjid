@@ -7,7 +7,7 @@
 .admin-funds-controls-heading h2 { font-size: 20px; }
 .admin-funds-controls-heading p { margin: 2px 0 0; color: #8b9fbf; font-size: 13px; line-height: 1.5; }
 .admin-funds-controls-body { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 24px; padding: 24px; }
-.admin-funds-controls-body > p { margin: 0 0 0 auto; color: #61768e; font-size: 12px; line-height: 1.5; }
+.admin-funds-controls-body > p { margin: 0 0 0 auto; padding: 8px 14px; border: 1px solid #d5e8dc; border-radius: 10px; background: #f2fbf5; color: #196b38; font-size: 12px; font-weight: 500; line-height: 1.4; }
 .admin-funds-buttons { display: flex; flex-wrap: wrap; gap: 12px; }
 .admin-funds-buttons button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 12px 20px; border: 0; border-radius: 14px; color: #fff; background: #148642; box-shadow: 0 4px 8px #203d2526; font-size: 16px; font-weight: 650; line-height: 1.5; cursor: pointer; }
 .admin-funds-buttons button:nth-child(2):not(.admin-funds-transfer) { background: #ca003a; }
@@ -31,6 +31,7 @@
   .admin-funds-controls-heading h2 { font-size: 16.5px; }
   .admin-funds-controls-heading p { font-size: 12px; }
   .admin-funds-controls-body { gap: 8px; padding: 12px 14px; }
+  .admin-funds-controls-body > p { width: 100%; padding: 7px 12px; font-size: 11.5px; }
   .admin-funds-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
   .admin-funds-buttons button { min-height: 38px; padding: 8px 10px; gap: 6px; border-radius: 11px; font-size: 13.5px; }
   .admin-funds-buttons button svg { width: 16px; height: 16px; }

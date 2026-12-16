@@ -13,11 +13,31 @@ export default function ReportPreview({ report, pages, format, onFormatChange, o
   const [exportState, setExportState] = useState({ busy: false, message: '', error: '' })
   useEffect(() => () => exportController.current?.abort(), [])
   useEffect(() => {
-    if (!sheetsContainer.current) return
-    const observer = new ResizeObserver(([entry]) => setAvailableWidth(entry.contentRect.width))
-    observer.observe(sheetsContainer.current)
+    const container = sheetsContainer.current
+    if (!container) return
+    const initialWidth = container.clientWidth
+    if (initialWidth > 0) setAvailableWidth(initialWidth)
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setAvailableWidth(entry.contentRect.width)
+    })
+    observer.observe(container)
     return () => observer.disconnect()
   }, [])
+
+  const isNarrowViewport = Boolean(availableWidth && availableWidth < 680)
+  const scale = availableWidth
+    ? (isNarrowViewport
+      ? Math.max(0.56, Math.min(0.66, (availableWidth * 1.95) / REPORT_SHEET_LAYOUT.width))
+      : Math.min(1, availableWidth / REPORT_SHEET_LAYOUT.width))
+    : 1
+
+  useEffect(() => {
+    const container = sheetsContainer.current
+    if (!container) return
+    for (const scroller of container.querySelectorAll('.report-sheet-scroll')) {
+      scroller.scrollLeft = 0
+    }
+  }, [pages, format, scale])
 
   function changeFormat(nextFormat) {
     if (exportController.current) return
@@ -61,10 +81,6 @@ export default function ReportPreview({ report, pages, format, onFormatChange, o
     : count > 1
       ? `1 ZIP berisi ${count} Gambar PNG, masing-masing 1 halaman.`
       : '1 Gambar PNG · 1 Halaman.'
-  const isNarrowViewport = Boolean(availableWidth && availableWidth < 680)
-  const scale = availableWidth
-    ? (isNarrowViewport ? 0.85 : Math.min(1, availableWidth / REPORT_SHEET_LAYOUT.width))
-    : 1
 
   return (
     <ReportExportLayout report={report} headingRef={headingRef} step={2} onBack={onBack} busy={busy} title="Pratinjau sebelum unduh" description={`Periksa ${count} lembar laporan ${period} sebelum mengunduh.`}>
@@ -106,7 +122,14 @@ export default function ReportPreview({ report, pages, format, onFormatChange, o
                 <h3>{isPdf ? `Halaman ${page.number} dari ${count}` : `Gambar ${page.number} dari ${count} · Halaman ${page.number}`}</h3>
               </div>
               <div className="report-sheet-scroll" role="region" tabIndex={0} aria-label={`Pratinjau lembar ${page.number}, dapat digeser`}>
-                <div className="report-sheet-size" style={{ width: REPORT_SHEET_LAYOUT.width * scale, height: REPORT_SHEET_LAYOUT.height * scale, '--report-preview-scale': scale }}>
+                <div
+                  className="report-sheet-size"
+                  style={{
+                    width: `${Math.round(REPORT_SHEET_LAYOUT.width * scale)}px`,
+                    height: `${Math.round(REPORT_SHEET_LAYOUT.height * scale)}px`,
+                    '--report-preview-scale': scale,
+                  }}
+                >
                   <ReportSheet report={report} page={page} pageCount={count} />
                 </div>
               </div>

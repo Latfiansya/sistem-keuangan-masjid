@@ -1,9 +1,11 @@
 .infaq-confirm-page {
+  padding-inline: 0;
   padding-bottom: clamp(44px, 4.5vw, 72px);
 }
 
 .infaq-confirm-container {
-  max-width: 1020px;
+  width: var(--public-container-width);
+  max-width: none;
   margin-inline: auto;
 }
 
@@ -556,6 +558,7 @@
   }
   .infaq-confirm-container {
     width: var(--public-container-width);
+    max-width: none;
     margin-inline: auto;
   }
   .infaq-confirm-back {

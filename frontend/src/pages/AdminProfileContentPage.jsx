@@ -6,7 +6,6 @@ import {
   emptyProfileContentValues,
   getAdminProfileContent,
   profileContentSections,
-  resolveOfficerCardStyle,
   updateAdminProfileContent,
   validateProfileContent,
 } from '../services/adminProfileContentService.js'
@@ -27,35 +26,17 @@ function cloneProfileContent(content) {
 }
 
 // Judul dan keterangan singkat tiap kartu sesuai jenis konten.
-function describeItem(sectionId, item, activeIndex = 0) {
+function describeItem(sectionId, item) {
   if (sectionId === 'missions') return { title: item.text, details: [`Urutan ${item.order}`] }
   if (sectionId === 'programs') return { title: item.title, details: [item.description, `Urutan ${item.order}`] }
   if (sectionId === 'history') return { title: `${item.year} · ${item.title}`, details: [item.era, item.placeName, `Urutan ${item.order}`].filter(Boolean) }
-  const cardStyle = resolveOfficerCardStyle(item, activeIndex)
-  const cardStyleLabel = cardStyle === 'lime' ? 'Kartu Hijau Terang' : 'Kartu Putih'
-  return { title: item.name, details: [item.role, item.note, cardStyleLabel, `Urutan ${item.order}`].filter(Boolean) }
+  return { title: item.name, details: [item.role, item.note, `Urutan ${item.order}`].filter(Boolean) }
 }
 
-function getOfficerActiveIndex(items, targetIndex) {
-  const target = items[targetIndex]
-  if (!target || target.active === false) return targetIndex
-  let activePosition = 0
-  for (let i = 0; i < targetIndex; i += 1) {
-    if (items[i]?.active !== false) activePosition += 1
-  }
-  return activePosition
-}
-
-function ProfileContentDialog({ mode, section, item, activeIndex = 0, onStage, onClose, returnFocusRef }) {
+function ProfileContentDialog({ mode, section, item, onStage, onClose, returnFocusRef }) {
   const dialogRef = useRef(null)
   const deleting = mode === 'delete'
-  const [values, setValues] = useState(() => {
-    if (!item) return emptyProfileContentValues(section.id)
-    if (section.id === 'officers') {
-      return { ...item, cardStyle: resolveOfficerCardStyle(item, activeIndex) }
-    }
-    return { ...item }
-  })
+  const [values, setValues] = useState(() => (item ? { ...item } : emptyProfileContentValues(section.id)))
   const [errors, setErrors] = useState({})
   const label = section.singular.toLowerCase()
 
@@ -114,36 +95,6 @@ function ProfileContentDialog({ mode, section, item, activeIndex = 0, onStage, o
                 <input id={id} name={field.key} type="checkbox" checked={values[field.key] !== false} onChange={(event) => change(field.key, event.target.checked)} />
                 {field.label}
               </label>
-            )
-          }
-          if (field.type === 'choice') {
-            const selectedValue = values[field.key] || field.defaultValue
-            return (
-              <fieldset key={field.key} className="admin-crud-field admin-card-style-fieldset">
-                <legend>{field.label}</legend>
-                <div className="admin-card-style-options">
-                  {(field.options || []).map((option) => {
-                    const selected = selectedValue === option.value
-                    return (
-                      <label
-                        key={option.value}
-                        className={`admin-card-style-option admin-card-style-option--${option.value}${selected ? ' is-selected' : ''}`}
-                      >
-                        <input
-                          type="radio"
-                          name={field.key}
-                          value={option.value}
-                          checked={selected}
-                          onChange={() => change(field.key, option.value)}
-                        />
-                        <span className="admin-card-style-preview" aria-hidden="true" />
-                        <span className="admin-card-style-label">{option.label}</span>
-                      </label>
-                    )
-                  })}
-                </div>
-                {errors[field.key] && <p id={`${id}-error`} className="admin-crud-error" role="alert">{errors[field.key]}</p>}
-              </fieldset>
             )
           }
           const common = {
@@ -233,9 +184,8 @@ export function ProfileContentAccordion({
                 </div>
                 {items.length ? (
                   <ul className="admin-content-list">
-                    {items.map((item, itemIndex) => {
-                      const activeIndex = section.id === 'officers' ? getOfficerActiveIndex(items, itemIndex) : itemIndex
-                      const { title, details } = describeItem(section.id, item, activeIndex)
+                    {items.map((item) => {
+                      const { title, details } = describeItem(section.id, item)
                       return (
                         <li key={item.id} className="admin-content-item">
                           <div className="admin-content-copy">
@@ -248,8 +198,8 @@ export function ProfileContentAccordion({
                             {details.length > 0 && <p>{details.join(' · ')}</p>}
                           </div>
                           <div className="admin-content-actions">
-                            <button type="button" disabled={saving} aria-label={`Ubah ${section.singular.toLowerCase()} ${title}`} title={`Ubah ${section.singular.toLowerCase()}`} onClick={(event) => onOpenDialog('edit', section, item, event, activeIndex)}><Pencil size={16} aria-hidden="true" /></button>
-                            <button type="button" disabled={saving} aria-label={`Hapus ${section.singular.toLowerCase()} ${title}`} title={`Hapus ${section.singular.toLowerCase()}`} onClick={(event) => onOpenDialog('delete', section, item, event, activeIndex)}><Trash2 size={16} aria-hidden="true" /></button>
+                            <button type="button" disabled={saving} aria-label={`Ubah ${section.singular.toLowerCase()} ${title}`} title={`Ubah ${section.singular.toLowerCase()}`} onClick={(event) => onOpenDialog('edit', section, item, event)}><Pencil size={16} aria-hidden="true" /></button>
+                            <button type="button" disabled={saving} aria-label={`Hapus ${section.singular.toLowerCase()} ${title}`} title={`Hapus ${section.singular.toLowerCase()}`} onClick={(event) => onOpenDialog('delete', section, item, event)}><Trash2 size={16} aria-hidden="true" /></button>
                           </div>
                         </li>
                       )
@@ -316,12 +266,12 @@ export default function AdminProfileContentPage() {
     setOpenSections((previous) => ({ ...previous, [sectionId]: !previous[sectionId] }))
   }
 
-  function openDialog(mode, section, item, event, activeIndex = 0) {
+  function openDialog(mode, section, item, event) {
     if (saving) return
     returnFocusRef.current = event.currentTarget
     setFeedback('')
     setFeedbackError(false)
-    setDialog({ mode, section, item, activeIndex })
+    setDialog({ mode, section, item })
   }
 
   function handleStage({ mode, section, item, values }) {

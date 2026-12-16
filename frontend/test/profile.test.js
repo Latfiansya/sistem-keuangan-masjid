@@ -38,26 +38,28 @@ test('Profil mengikuti periode final, tujuh pengurus dan linimasa sumber', async
     'Wawan Dwi Nugroho', 'Aditya Pratama Istawar', 'Ardi Hartono',
   ])
   const html = renderPage(ProfilePage, { content, error: '' })
-  assert.equal((html.match(/class="profile-member profile-member--(?:white|lime)"/g) || []).length, 7)
+  assert.equal((html.match(/class="profile-member"/g) || []).length, 7)
+  assert.doesNotMatch(html, /profile-member--white|profile-member--lime/)
   assert.match(html, /STRUKTUR PENGURUS/)
-  assert.match(html, /Takmir Masjid Al-Hidayah 2023–2026/)
+  assert.match(html, /<h2 id="management-heading">Takmir Masjid Al-Hidayah<\/h2>/)
+  assert.doesNotMatch(html, /Takmir Masjid Al-Hidayah 2023–2026/)
   assert.doesNotMatch(html, /STRUKTUR ORGANISASI|profile-member-avatar/)
   assert.match(html, /class="profile-management"[^>]*><div class="page-container">/)
   assert.equal((html.match(/class="profile-timeline-row"/g) || []).length, 2)
   assert.equal((html.match(/<h1\b/g) || []).length, 1)
   assert.ok(html.includes('href="/kontak"'))
 
-  // Mode API mengirim contactDescription kosong & campuran cardStyle eksplisit / legacy null.
+  // Mode API mengirim contactDescription kosong tetap mendapat fallback ramah.
   const apiLike = structuredClone(content)
   apiLike.profile.contactTitle = 'Hubungi Takmir'
   apiLike.profile.contactDescription = ''
   apiLike.profile.members = [
-    { role: 'KETUA', name: 'A', cardStyle: 'lime' },
+    { role: 'KETUA', name: 'A' },
     { role: 'BENDAHARA', name: 'B' },
   ]
   const apiHtml = renderPage(ProfilePage, { content: apiLike, error: '' })
   assert.match(apiHtml, /Pengurus takmir siap membantu Anda\./)
-  assert.equal((apiHtml.match(/profile-member--lime/g) || []).length, 2)
+  assert.equal((apiHtml.match(/class="profile-member"/g) || []).length, 2)
 })
 
 test('statistik dan visi-misi Beranda/Profil konsisten serta salinan terisolasi', async () => {

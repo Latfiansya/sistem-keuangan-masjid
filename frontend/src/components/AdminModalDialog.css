@@ -1,4 +1,4 @@
-.admin-crud-feedback { margin: 0; padding: 10px 14px; border-radius: 12px; background: #ecfdf5; color: #087c32; font-size: 13px; line-height: 1.5; }
+.admin-crud-feedback { margin: 0; padding: 8px 14px; border-radius: 10px; background: #ecfdf5; color: #087c32; font-size: 12px; font-weight: 500; line-height: 1.4; }
 .admin-crud-feedback--error { background: #fff2f4; color: #b81b35; }
 .admin-crud-dialog { inset: 0; width: min(540px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 16px; overflow-x: hidden; overflow-y: auto; border: 0; border-radius: var(--radius-xl, 24px); color: #253247; background: #e5f0e5; box-shadow: 0 20px 64px #0b201a40; font-family: "Plus Jakarta Sans", Arial, sans-serif; }
 .admin-crud-dialog::backdrop { background: #14281e80; }
@@ -37,6 +37,7 @@
 .admin-crud-password-wrap input { padding-right: 44px; }
 .admin-crud-password-toggle { position: absolute; right: 4px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; color: #61748e; background: transparent; cursor: pointer; }
 @media (max-width: 767px) {
+  .admin-crud-feedback { padding: 7px 12px; font-size: 11.5px; }
   .admin-crud-dialog { width: calc(100% - 16px); max-height: calc(100dvh - 16px); padding: 12px; border-radius: var(--radius-lg, 18px); }
   .admin-crud-dialog > header { gap: 8px; margin-bottom: 10px; }
   .admin-crud-dialog h2 { font-size: 18px; line-height: 1.25; }

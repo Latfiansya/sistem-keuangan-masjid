@@ -15,12 +15,16 @@ import './AdminTransfer.css'
 export function AdminTransferDialog({ mode, transfer, categories, onDone, onClose, returnFocusRef }) {
   const dialogRef = useRef(null)
   const deleting = mode === 'delete'
+  const dialogKey = `${mode}:${transfer?.id ?? ''}`
   const [values, setValues] = useState(() => ({ date: getLocalTransactionDate(), fromCategoryId: '', toCategoryId: '', amount: '', note: '' }))
+  const [deleteConfirmationState, setDeleteConfirmationState] = useState(() => ({ key: dialogKey, value: '' }))
   const [noteExpanded, setNoteExpanded] = useState(false)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const fromCategory = categories.find((category) => category.id === values.fromCategoryId)
   const showNoteInput = noteExpanded || Boolean(String(values.note ?? '').trim()) || Boolean(errors.note)
+  const deleteConfirmation = deleteConfirmationState.key === dialogKey ? deleteConfirmationState.value : ''
+  const canConfirmDelete = deleteConfirmation.trim() === 'HAPUS'
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -28,7 +32,7 @@ export function AdminTransferDialog({ mode, transfer, categories, onDone, onClos
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     dialog.showModal()
-    dialog.querySelector(deleting ? '.admin-crud-cancel' : 'input:not([type="hidden"])')?.focus()
+    dialog.querySelector(deleting ? '#admin-transfer-delete-confirmation' : 'input:not([type="hidden"])')?.focus()
     return () => {
       dialog.close()
       document.body.style.overflow = overflow
@@ -55,7 +59,9 @@ export function AdminTransferDialog({ mode, transfer, categories, onDone, onClos
   async function submit(event) {
     event.preventDefault()
     if (submitting) return
-    if (!deleting) {
+    if (deleting) {
+      if (!canConfirmDelete) return
+    } else {
       const validation = validateAdminTransfer(values, categories)
       setErrors(validation)
       const firstInvalid = Object.keys(validation)[0]
@@ -95,10 +101,28 @@ export function AdminTransferDialog({ mode, transfer, categories, onDone, onClos
       </header>
       <form noValidate onSubmit={submit} aria-busy={submitting}>
         {deleting ? (
-          <div className="admin-crud-warning">
-            <TriangleAlert size={22} aria-hidden="true" />
-            <p>Hapus transfer <strong>{formatRupiah(transfer.amount)}</strong> dari {transfer.fromCategoryLabel} ke {transfer.toCategoryLabel} ({formatReportDate(transfer.date)})? Saldo kedua kategori akan dikembalikan. Penghapusan ditolak bila saldo kategori tujuan sudah terpakai.</p>
-          </div>
+          <>
+            <div className="admin-crud-warning">
+              <TriangleAlert size={22} aria-hidden="true" />
+              <p>Hapus transfer <strong>{formatRupiah(transfer.amount)}</strong> dari {transfer.fromCategoryLabel} ke {transfer.toCategoryLabel} ({formatReportDate(transfer.date)})? Saldo kedua kategori akan dikembalikan. Penghapusan ditolak bila saldo kategori tujuan sudah terpakai.</p>
+            </div>
+            <div className="admin-crud-field admin-transfer-delete-confirm">
+              <label htmlFor="admin-transfer-delete-confirmation">Ketik HAPUS untuk konfirmasi</label>
+              <input
+                id="admin-transfer-delete-confirmation"
+                name="deleteConfirmation"
+                autoComplete="off"
+                disabled={submitting}
+                value={deleteConfirmation}
+                placeholder="HAPUS"
+                onChange={(event) => {
+                  setDeleteConfirmationState({ key: dialogKey, value: event.target.value })
+                  setErrors((previous) => ({ ...previous, form: '' }))
+                }}
+              />
+              <small>Gunakan huruf kapital, tanpa spasi tambahan.</small>
+            </div>
+          </>
         ) : (
           <>
             <div className="admin-transfer-row">
@@ -198,8 +222,8 @@ export function AdminTransferDialog({ mode, transfer, categories, onDone, onClos
         {errors.form && <p className="admin-crud-error" role="alert">{errors.form}</p>}
         <footer>
           <button type="button" className="admin-crud-cancel" disabled={submitting} onClick={onClose}>Batal</button>
-          <button type="submit" className={deleting ? 'admin-crud-delete-confirm' : 'admin-crud-save'} disabled={submitting}>
-            {submitting ? 'Memproses…' : deleting ? 'Ya, Hapus Transfer' : 'Simpan Transfer'}
+          <button type="submit" className={deleting ? 'admin-crud-delete-confirm' : 'admin-crud-save'} disabled={submitting || (deleting && !canConfirmDelete)}>
+            {submitting ? (deleting ? 'Menghapus…' : 'Memproses…') : deleting ? 'Hapus Transfer' : 'Simpan Transfer'}
           </button>
         </footer>
       </form>
