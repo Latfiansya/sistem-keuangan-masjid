@@ -1,6 +1,7 @@
 import { adminCategoryColors } from '../utils/adminCategoryColors.js'
 import { apiRequest } from '../utils/apiClient.js'
 import { dataSource } from '../utils/env.js'
+import { getDangerousInputMessage, hasDangerousInput } from '../utils/inputSecurity.js'
 import { buildAdminFinanceReport } from './adminFinanceReportService.js'
 
 const cleanName = (name) => String(name || '').normalize('NFKC').trim().replace(/\s+/gu, ' ')
@@ -10,6 +11,7 @@ export function validateAdminCategory(values, categories, id) {
   const name = cleanName(values.name)
   if (!name) errors.name = 'Nama kategori wajib diisi.'
   else if (name.length > 100 || [...String(values.name)].some((character) => character.codePointAt(0) < 32 || character.codePointAt(0) === 127)) errors.name = 'Gunakan nama maksimal 100 karakter tanpa karakter kontrol.'
+  else if (hasDangerousInput(String(values.name ?? ''))) errors.name = getDangerousInputMessage('Nama kategori')
   else if (categories.some((category) => category.id !== id && cleanName(category.label).toLowerCase() === name.toLowerCase())) errors.name = 'Nama kategori sudah digunakan.'
   if (!adminCategoryColors.some((color) => color.id === values.color)) errors.color = 'Pilih salah satu warna kategori.'
   return errors

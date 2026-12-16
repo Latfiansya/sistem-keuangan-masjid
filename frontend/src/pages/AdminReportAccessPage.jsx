@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronRight, Eye, EyeOff, Info, KeyRound, X } from 'lucide-react'
-import { getAdminReportAccessStatus, updateAdminReportAccess } from '../services/adminReportAccessService.js'
+import { getAdminReportAccessStatus, updateAdminReportAccess, validateReportAccessCode } from '../services/adminReportAccessService.js'
 import { dataSource } from '../utils/env.js'
+import { REPORT_ACCESS_CODE_POLICY_HINT } from '../utils/inputSecurity.js'
 import { formatReportDate } from '../utils/reportFormatters.js'
 import '../components/AdminModalDialog.css'
 import './AdminReportAccessPage.css'
@@ -31,12 +32,9 @@ function ReportAccessDialog({ currentStatus, onSaved, onClose, returnFocusRef })
   async function submit(event) {
     event.preventDefault()
     if (submitting) return
-    if (!code.trim()) {
-      setError('Kode akses baru wajib diisi.')
-      return
-    }
-    if (code.length < 6 || code.length > 128) {
-      setError('Kode akses minimal 6 karakter dan maksimal 128 karakter.')
+    const validationError = validateReportAccessCode(code)
+    if (validationError) {
+      setError(validationError)
       return
     }
     setSubmitting(true)
@@ -59,19 +57,20 @@ function ReportAccessDialog({ currentStatus, onSaved, onClose, returnFocusRef })
       </header>
       <form noValidate onSubmit={submit} aria-busy={submitting}>
         <div className="admin-crud-field">
-          <label htmlFor="admin-report-access-new-code">Kode Akses Baru (minimal 6 karakter) *</label>
+          <label htmlFor="admin-report-access-new-code">Kode Akses Baru (minimal 8 karakter) *</label>
           <div className="admin-crud-password-wrap">
-            <input id="admin-report-access-new-code" name="code" type={showCode ? 'text' : 'password'} maxLength={128} disabled={submitting} value={code} onChange={(event) => { setCode(event.target.value); setError('') }} aria-invalid={Boolean(error)} />
+            <input id="admin-report-access-new-code" name="code" type={showCode ? 'text' : 'password'} maxLength={128} disabled={submitting} value={code} onChange={(event) => { setCode(event.target.value); setError('') }} aria-invalid={Boolean(error)} aria-describedby={error ? 'admin-report-access-error admin-report-access-help' : 'admin-report-access-help'} />
             <button type="button" className="admin-crud-password-toggle" aria-label={showCode ? 'Sembunyikan kode' : 'Tampilkan kode'} onClick={() => setShowCode((previous) => !previous)}>
               {showCode ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
             </button>
           </div>
+          <p id="admin-report-access-help" className="admin-crud-help">{REPORT_ACCESS_CODE_POLICY_HINT}</p>
         </div>
         <label className="admin-crud-checkbox" htmlFor="admin-report-access-public-enabled">
           <input id="admin-report-access-public-enabled" name="publicReportEnabled" type="checkbox" disabled={submitting} checked={publicReportEnabled} onChange={(event) => setPublicReportEnabled(event.target.checked)} />
           Aktifkan akses laporan keuangan di website publik
         </label>
-        {error && <p className="admin-crud-error" role="alert">{error}</p>}
+        {error && <p id="admin-report-access-error" className="admin-crud-error" role="alert">{error}</p>}
         <footer>
           <button type="button" disabled={submitting} onClick={onClose}>Batal</button>
           <button type="submit" className="admin-crud-save" disabled={submitting}><Check size={16} aria-hidden="true" />{submitting ? 'Menyimpan…' : 'Simpan Kode Akses'}</button>

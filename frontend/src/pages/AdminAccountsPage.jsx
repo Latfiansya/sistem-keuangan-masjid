@@ -4,6 +4,7 @@ import { Check, CircleX, Eye, EyeOff, Pencil, Plus, RotateCcw, Search, Shield, T
 import CustomSelect from '../components/CustomSelect.jsx'
 import { createAdminAccount, deleteAdminAccount, filterAdminAccounts, getAdminAccounts, setAdminAccountStatus, updateAdminAccount, validateAdminAccountForm } from '../services/adminAccountsService.js'
 import { dataSource } from '../utils/env.js'
+import { ADMIN_PASSWORD_POLICY_HINT } from '../utils/inputSecurity.js'
 import { formatReportDate } from '../utils/reportFormatters.js'
 import '../components/AdminModalDialog.css'
 import './AdminAccountsPage.css'
@@ -102,12 +103,13 @@ function AccountDialog({ mode, account, onDone, onClose, returnFocusRef, fallbac
             <div className="admin-crud-field">
               <label htmlFor="admin-account-password">{isEdit ? 'Password Baru (Kosongkan jika tidak diubah)' : 'Password *'}</label>
               <div className="admin-crud-password-wrap">
-                <input id="admin-account-password" name="password" type={showPassword ? 'text' : 'password'} maxLength={128} disabled={submitting} value={values.password} onChange={(event) => change('password', event.target.value)} aria-invalid={Boolean(errors.password)} />
+                <input id="admin-account-password" name="password" type={showPassword ? 'text' : 'password'} maxLength={128} disabled={submitting} value={values.password} onChange={(event) => change('password', event.target.value)} aria-invalid={Boolean(errors.password)} aria-describedby={errors.password ? 'admin-account-password-error admin-account-password-help' : 'admin-account-password-help'} />
                 <button type="button" className="admin-crud-password-toggle" aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'} onClick={() => setShowPassword((previous) => !previous)}>
                   {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                 </button>
               </div>
-              {errors.password && <p className="admin-crud-error" role="alert">{errors.password}</p>}
+              <p id="admin-account-password-help" className="admin-crud-help">{ADMIN_PASSWORD_POLICY_HINT}</p>
+              {errors.password && <p id="admin-account-password-error" className="admin-crud-error" role="alert">{errors.password}</p>}
             </div>
             <div className="admin-crud-field">
               <label htmlFor="admin-account-role">Role *</label>

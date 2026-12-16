@@ -1,6 +1,7 @@
 import { defaultTransferRepository } from '../repositories/transferRepository.js'
 import { resolveCategoryDbId } from '../utils/financeMapping.js'
 import { createHttpError } from '../utils/httpError.js'
+import { assertSafeText } from '../utils/inputSecurity.js'
 import { hasControlChars, parseIsoCalendarDate, parseTransactionAmount } from './adminFinanceService.js'
 
 function badRequest(message) {
@@ -31,6 +32,7 @@ function validateTransferPayload(payload) {
   if (typeof note !== 'string' || note.trim().length > 255 || hasControlChars(note, true)) {
     throw badRequest('Keterangan transfer tidak valid atau melebihi 255 karakter.')
   }
+  assertSafeText(note, 'Keterangan transfer')
 
   return {
     fromCategoryId: payload.fromCategoryId,

@@ -1,3 +1,4 @@
+import { DEFAULT_ADMIN_TOKEN_TTL_MS, MAX_ADMIN_TOKEN_TTL_MS } from '../utils/adminAuth.js'
 import { hashPassword } from '../utils/passwordHash.js'
 
 const HASH_PATTERN = /^scrypt\$[0-9a-f]+\$[0-9a-f]+$/i
@@ -136,9 +137,12 @@ export function loadEnv(source = process.env) {
   const authSecret = source.AUTH_SECRET?.trim() || ''
   const authTokenTtlMs = parsePositiveInteger(
     source.AUTH_TOKEN_TTL_MS,
-    8 * 60 * 60 * 1000,
+    DEFAULT_ADMIN_TOKEN_TTL_MS,
     'AUTH_TOKEN_TTL_MS'
   )
+  if (authTokenTtlMs > MAX_ADMIN_TOKEN_TTL_MS) {
+    throw new Error(`AUTH_TOKEN_TTL_MS tidak boleh melebihi ${MAX_ADMIN_TOKEN_TTL_MS} ms (24 jam).`)
+  }
 
   if (adminAuthRequired && authSecret.length < 32) {
     throw new Error('AUTH_SECRET wajib diisi minimal 32 karakter saat ADMIN_AUTH_REQUIRED aktif.')

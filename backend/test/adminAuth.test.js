@@ -3,6 +3,11 @@ import { after, before, describe, it } from 'node:test'
 import { createApp } from '../src/app.js'
 import { createTestRepositories } from './helpers/testRepositories.js'
 
+function extractSessionCookie(res) {
+  const setCookie = res.headers.get('set-cookie') || ''
+  return setCookie.split(';')[0]
+}
+
 describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
   let server
   let baseUrl
@@ -90,16 +95,19 @@ describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
     assert.match(setCookie, /SameSite=Lax/i)
 
     const { data } = await loginRes.json()
+    assert.equal(Object.hasOwn(data, 'token'), false)
+    assert.equal(typeof data.expiresAt, 'string')
     assert.equal(data.user.id, '2')
     assert.equal(data.user.email, 'ahmad@masjid.id')
 
+    const cookiePair = setCookie.split(';')[0]
+    const sessionToken = cookiePair.slice('masjid_admin_session='.length)
     const meWithBearer = await fetch(`${baseUrl}/admin/auth/me`, {
-      headers: { Authorization: `Bearer ${data.token}` },
+      headers: { Authorization: `Bearer ${sessionToken}` },
     })
     assert.equal(meWithBearer.status, 200)
     assert.equal((await meWithBearer.json()).data.user.id, '2')
 
-    const cookiePair = setCookie.split(';')[0]
     const meWithCookie = await fetch(`${baseUrl}/admin/auth/me`, {
       headers: { Cookie: cookiePair },
     })
@@ -110,7 +118,7 @@ describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${data.token}`,
+        Cookie: cookiePair,
       },
       body: JSON.stringify({ label: 'Dana Uji Auth', color: 'teal' }),
     })
@@ -126,10 +134,10 @@ describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
       body: JSON.stringify({ email: 'ahmad@masjid.id', password: 'password123' }),
     })
     assert.equal(adminLoginRes.status, 200)
-    const adminToken = (await adminLoginRes.json()).data.token
+    const adminCookie = extractSessionCookie(adminLoginRes)
 
     const adminDashboardRes = await fetch(`${baseUrl}/admin/dashboard`, {
-      headers: { Authorization: `Bearer ${adminToken}` },
+      headers: { Cookie: adminCookie },
     })
     assert.equal(adminDashboardRes.status, 200)
     const adminDashboardBody = await adminDashboardRes.json()
@@ -137,25 +145,25 @@ describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
     assert.equal(adminDashboardBody.data.account.email, 'ahmad@masjid.id')
 
     const forbiddenListAccountsRes = await fetch(`${baseUrl}/admin/accounts`, {
-      headers: { Authorization: `Bearer ${adminToken}` },
+      headers: { Cookie: adminCookie },
     })
     assert.equal(forbiddenListAccountsRes.status, 403)
 
     const forbiddenAccountRes = await fetch(`${baseUrl}/admin/accounts`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
-      body: JSON.stringify({ name: 'Akun Ditolak', email: 'tolak@masjid.id', password: 'Password123' }),
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
+      body: JSON.stringify({ name: 'Akun Ditolak', email: 'tolak@masjid.id', password: 'Password123!' }),
     })
     assert.equal(forbiddenAccountRes.status, 403)
 
     const adminGetReportAccessRes = await fetch(`${baseUrl}/admin/report-access`, {
-      headers: { Authorization: `Bearer ${adminToken}` },
+      headers: { Cookie: adminCookie },
     })
     assert.equal(adminGetReportAccessRes.status, 200)
 
     const adminUpdateReportAccessRes = await fetch(`${baseUrl}/admin/report-access`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      headers: { 'Content-Type': 'application/json', Cookie: adminCookie },
       body: JSON.stringify({ code: 'kode-admin-123' }),
     })
     assert.equal(adminUpdateReportAccessRes.status, 200)
@@ -167,13 +175,14 @@ describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
       body: JSON.stringify({ email: 'superadmin@masjid.id', password: 'password123' }),
     })
     assert.equal(superLoginRes.status, 200)
+    const superCookie = extractSessionCookie(superLoginRes)
     const superBody = await superLoginRes.json()
-    const superToken = superBody.data.token
+    assert.equal(Object.hasOwn(superBody.data, 'token'), false)
 
     // Tidak boleh menonaktifkan atau menghapus akun diri sendiri
     const selfDisableRes = await fetch(`${baseUrl}/admin/accounts/${superBody.data.user.id}/status`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      headers: { 'Content-Type': 'application/json', Cookie: superCookie },
       body: JSON.stringify({ active: false }),
     })
     assert.equal(selfDisableRes.status, 400)
@@ -181,11 +190,11 @@ describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
     // Super Admin membuat akun baru lalu akun baru langsung bisa login
     const createAccountRes = await fetch(`${baseUrl}/admin/accounts`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      headers: { 'Content-Type': 'application/json', Cookie: superCookie },
       body: JSON.stringify({
         name: 'Sekretaris Baru',
         email: 'sekretaris@masjid.id',
-        password: 'SekretarisPassword1',
+        password: 'SekretarisPass1!',
         role: 'Admin',
       }),
     })
@@ -194,28 +203,28 @@ describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
     const newLoginRes = await fetch(`${baseUrl}/admin/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'sekretaris@masjid.id', password: 'SekretarisPassword1' }),
+      body: JSON.stringify({ email: 'sekretaris@masjid.id', password: 'SekretarisPass1!' }),
     })
     assert.equal(newLoginRes.status, 200)
   })
 
-  it('langsung menolak sesi lama saat akun dinonaktifkan (403), dihapus (401), atau diturunkan rolenya dari Super Admin ke Admin (403)', async () => {
+  it('langsung menggugurkan sesi lama saat role berubah (401), menolak akun nonaktif (403), dan akun terhapus (401)', async () => {
     const superLoginRes = await fetch(`${baseUrl}/admin/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'superadmin@masjid.id', password: 'password123' }),
     })
     assert.equal(superLoginRes.status, 200)
-    const superToken = (await superLoginRes.json()).data.token
+    const superCookie = extractSessionCookie(superLoginRes)
 
     // Buat akun Super Admin sementara untuk diuji pencabutan sesi langsung.
     const createRes = await fetch(`${baseUrl}/admin/accounts`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      headers: { 'Content-Type': 'application/json', Cookie: superCookie },
       body: JSON.stringify({
         name: 'Pengurus Uji Revokasi',
         email: 'revokasi@masjid.id',
-        password: 'RevokasiPassword1',
+        password: 'RevokasiPass1!',
         role: 'Super Admin',
       }),
     })
@@ -225,10 +234,10 @@ describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
     const userLoginRes = await fetch(`${baseUrl}/admin/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'revokasi@masjid.id', password: 'RevokasiPassword1' }),
+      body: JSON.stringify({ email: 'revokasi@masjid.id', password: 'RevokasiPass1!' }),
     })
     assert.equal(userLoginRes.status, 200)
-    const userCookie = (userLoginRes.headers.get('set-cookie') || '').split(';')[0]
+    const userCookie = extractSessionCookie(userLoginRes)
     assert.match(userCookie, /^masjid_admin_session=/)
 
     // Awalnya sebagai Super Admin dapat mengakses /api/admin/accounts.
@@ -237,10 +246,10 @@ describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
     })
     assert.equal(initialAccountsRes.status, 200)
 
-    // 1) Turunkan role menjadi Admin -> cookie sesi lama langsung memakai role terbaru (403 pada /accounts).
+    // 1) Turunkan role menjadi Admin -> klaim ver berubah sehingga sesi lama langsung gugur (401).
     const demoteRes = await fetch(`${baseUrl}/admin/accounts/${createdAccount.id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      headers: { 'Content-Type': 'application/json', Cookie: superCookie },
       body: JSON.stringify({
         name: 'Pengurus Uji Revokasi',
         email: 'revokasi@masjid.id',
@@ -250,44 +259,63 @@ describe('Keamanan HTTP, CORS, dan autentikasi sesi admin (/api/admin)', () => {
     })
     assert.equal(demoteRes.status, 200)
 
-    const demotedAccountsRes = await fetch(`${baseUrl}/admin/accounts`, {
+    const demotedOldAccountsRes = await fetch(`${baseUrl}/admin/accounts`, {
       headers: { Cookie: userCookie },
     })
-    assert.equal(demotedAccountsRes.status, 403)
+    assert.equal(demotedOldAccountsRes.status, 401)
 
-    const demotedMeRes = await fetch(`${baseUrl}/admin/auth/me`, {
+    const demotedOldMeRes = await fetch(`${baseUrl}/admin/auth/me`, {
       headers: { Cookie: userCookie },
     })
-    assert.equal(demotedMeRes.status, 200)
-    assert.equal((await demotedMeRes.json()).data.user.role, 'Admin')
+    assert.equal(demotedOldMeRes.status, 401)
 
-    // 2) Nonaktifkan akun -> cookie sesi lama langsung ditolak (403) pada semua endpoint admin.
+    // Login ulang sebagai Admin -> /auth/me 200 dengan role Admin, /accounts 403.
+    const reloginRes = await fetch(`${baseUrl}/admin/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'revokasi@masjid.id', password: 'RevokasiPass1!' }),
+    })
+    assert.equal(reloginRes.status, 200)
+    const newUserCookie = extractSessionCookie(reloginRes)
+
+    const reloginMeRes = await fetch(`${baseUrl}/admin/auth/me`, {
+      headers: { Cookie: newUserCookie },
+    })
+    assert.equal(reloginMeRes.status, 200)
+    assert.equal((await reloginMeRes.json()).data.user.role, 'Admin')
+
+    const reloginAccountsRes = await fetch(`${baseUrl}/admin/accounts`, {
+      headers: { Cookie: newUserCookie },
+    })
+    assert.equal(reloginAccountsRes.status, 403)
+
+    // 2) Nonaktifkan akun -> cookie sesi baru langsung ditolak (403) pada semua endpoint admin.
     const disableRes = await fetch(`${baseUrl}/admin/accounts/${createdAccount.id}/status`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      headers: { 'Content-Type': 'application/json', Cookie: superCookie },
       body: JSON.stringify({ active: false }),
     })
     assert.equal(disableRes.status, 200)
 
     const disabledDashRes = await fetch(`${baseUrl}/admin/dashboard`, {
-      headers: { Cookie: userCookie },
+      headers: { Cookie: newUserCookie },
     })
     assert.equal(disabledDashRes.status, 403)
 
     const disabledMeRes = await fetch(`${baseUrl}/admin/auth/me`, {
-      headers: { Cookie: userCookie },
+      headers: { Cookie: newUserCookie },
     })
     assert.equal(disabledMeRes.status, 403)
 
-    // 3) Hapus akun -> cookie sesi lama langsung ditolak (401).
+    // 3) Hapus akun -> cookie sesi langsung ditolak (401).
     const deleteRes = await fetch(`${baseUrl}/admin/accounts/${createdAccount.id}`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${superToken}` },
+      headers: { Cookie: superCookie },
     })
     assert.equal(deleteRes.status, 200)
 
     const deletedDashRes = await fetch(`${baseUrl}/admin/dashboard`, {
-      headers: { Cookie: userCookie },
+      headers: { Cookie: newUserCookie },
     })
     assert.equal(deletedDashRes.status, 401)
   })

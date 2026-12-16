@@ -1,6 +1,7 @@
 import { mockAgenda } from '../mocks/agenda.js'
 import { apiRequest } from '../utils/apiClient.js'
 import { dataSource } from '../utils/env.js'
+import { getDangerousInputMessage, hasDangerousInput } from '../utils/inputSecurity.js'
 
 const hasControlChars = (value, allowMultiline = false) =>
   [...String(value ?? '')].some((character) => {
@@ -54,6 +55,8 @@ export function validateAdminAgenda(values = {}) {
   if (!name) errors.name = 'Nama kegiatan agenda wajib diisi.'
   else if (name.length > 150 || hasControlChars(values.name, false)) {
     errors.name = 'Nama kegiatan tidak boleh mengandung karakter kontrol atau melebihi 150 karakter.'
+  } else if (hasDangerousInput(name)) {
+    errors.name = getDangerousInputMessage('Nama kegiatan')
   }
 
   if (!['weekly', 'monthly', 'yearly'].includes(values.frequency)) {
@@ -64,11 +67,15 @@ export function validateAdminAgenda(values = {}) {
   if (!schedule) errors.schedule = 'Waktu pelaksanaan agenda wajib diisi.'
   else if (schedule.length > 150 || hasControlChars(values.schedule, false)) {
     errors.schedule = 'Waktu pelaksanaan tidak boleh mengandung karakter kontrol atau melebihi 150 karakter.'
+  } else if (hasDangerousInput(schedule)) {
+    errors.schedule = getDangerousInputMessage('Waktu pelaksanaan')
   }
 
   const description = typeof values.description === 'string' ? values.description : ''
   if (description.length > 1000 || hasControlChars(description, true)) {
     errors.description = 'Keterangan agenda tidak valid atau melebihi 1000 karakter.'
+  } else if (hasDangerousInput(description)) {
+    errors.description = getDangerousInputMessage('Keterangan agenda')
   }
 
   const order = Number(values.order ?? 0)

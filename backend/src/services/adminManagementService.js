@@ -1,10 +1,22 @@
 import { defaultAdminManagementRepository } from '../repositories/adminManagementRepository.js'
-import { hashAccountPassword, signAdminToken, verifyAccountPassword } from '../utils/adminAuth.js'
+import {
+  DEFAULT_ADMIN_TOKEN_TTL_MS,
+  hashAccountPassword,
+  signAdminToken,
+  verifyAccountPassword,
+} from '../utils/adminAuth.js'
 import { createHttpError } from '../utils/httpError.js'
+import {
+  assertSafeText,
+  validateAdminPasswordStrength,
+  validateReportAccessCodeStrength,
+} from '../utils/inputSecurity.js'
 import { hashPassword } from '../utils/passwordHash.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ALLOWED_ROLES = ['Admin', 'Super Admin']
+// Hash bcrypt cost 12 dummy (bukan kredensial akun) agar waktu respons login seragam saat email tidak ditemukan.
+const DUMMY_BCRYPT_HASH = '$2b$12$.m.wFlH/K4ODe2QNZpTICeoIpSAwA40A.ck3of/MQaLo84o.yHxr2'
 
 function hasControlChars(value) {
   return [...String(value)].some((character) => {
@@ -51,7 +63,7 @@ function resolveActivityTarget(activity) {
 // Business logic layer untuk autentikasi pengurus, daftar akun, status kode akses, dan activity log.
 export function createAdminManagementService(
   repository = defaultAdminManagementRepository,
-  { authSecret = '', authTokenTtlMs = 8 * 60 * 60 * 1000 } = {}
+  { authSecret = '', authTokenTtlMs = DEFAULT_ADMIN_TOKEN_TTL_MS, accountLockout = null } = {}
 ) {
   return {
     async loginAdmin(payload) {
@@ -86,12 +98,28 @@ export function createAdminManagementService(
         )
       }
 
+      const normalizedEmail = email.trim().toLowerCase()
+      const lockStatus = accountLockout?.getLockStatus(normalizedEmail)
+      if (lockStatus?.locked) {
+        const lockError = createHttpError(
+          429,
+          'TOO_MANY_REQUESTS',
+          'Terlalu banyak percobaan login gagal pada akun ini. Silakan coba lagi beberapa menit lagi.'
+        )
+        lockError.retryAfterSeconds = lockStatus.retryAfterSeconds
+        throw lockError
+      }
+
       const account = await repository.findUserForLoginByEmail(email.trim())
-      const passwordValid = account
-        ? await verifyAccountPassword(password, account.password)
-        : false
+      let passwordValid = false
+      if (account) {
+        passwordValid = await verifyAccountPassword(password, account.password)
+      } else {
+        await verifyAccountPassword(password, DUMMY_BCRYPT_HASH)
+      }
 
       if (!account || !passwordValid) {
+        accountLockout?.recordFailure(normalizedEmail)
         throw createHttpError(401, 'UNAUTHORIZED', 'Email atau password tidak sesuai.')
       }
 
@@ -99,13 +127,17 @@ export function createAdminManagementService(
         throw createHttpError(403, 'FORBIDDEN', 'Akun pengurus sedang dinonaktifkan.')
       }
 
+      accountLockout?.reset(normalizedEmail)
+
       const user = {
         id: String(account.id),
         name: account.nama,
         email: account.email,
         role: account.role,
       }
-      const { token, expiresAt } = signAdminToken(user, authSecret, authTokenTtlMs)
+      const { token, expiresAt } = signAdminToken(user, authSecret, authTokenTtlMs, {
+        passwordHash: account.password,
+      })
 
       return { token, expiresAt, user }
     },
@@ -158,6 +190,7 @@ export function createAdminManagementService(
           'Nama pengurus tidak boleh mengandung karakter kontrol atau melebihi 100 karakter.'
         )
       }
+      assertSafeText(name, 'Nama pengurus')
 
       if (typeof payload.email !== 'string' || !payload.email.trim()) {
         throw createHttpError(400, 'BAD_REQUEST', 'Email wajib diisi.')
@@ -166,16 +199,11 @@ export function createAdminManagementService(
       if (!EMAIL_PATTERN.test(email) || email.length > 150 || hasControlChars(payload.email)) {
         throw createHttpError(400, 'BAD_REQUEST', 'Masukkan alamat email yang valid.')
       }
+      assertSafeText(email, 'Email')
 
-      if (typeof payload.password !== 'string' || !payload.password.trim()) {
-        throw createHttpError(400, 'BAD_REQUEST', 'Password wajib diisi.')
-      }
-      if (payload.password.length < 8 || payload.password.length > 128 || hasControlChars(payload.password)) {
-        throw createHttpError(
-          400,
-          'BAD_REQUEST',
-          'Password minimal 8 karakter, maksimal 128 karakter, dan tanpa karakter kontrol.'
-        )
+      const passwordError = validateAdminPasswordStrength(payload.password, email)
+      if (passwordError) {
+        throw createHttpError(400, 'BAD_REQUEST', passwordError)
       }
 
       const role = payload.role ?? 'Admin'
@@ -219,6 +247,9 @@ export function createAdminManagementService(
           'Nama pengurus tidak boleh mengandung karakter kontrol atau melebihi 100 karakter.'
         )
       }
+      if (payload.name !== undefined) {
+        assertSafeText(name, 'Nama pengurus')
+      }
 
       const rawEmail = payload.email !== undefined ? payload.email : existing.email
       if (typeof rawEmail !== 'string' || !rawEmail.trim()) {
@@ -227,6 +258,9 @@ export function createAdminManagementService(
       const email = rawEmail.trim().toLowerCase()
       if (!EMAIL_PATTERN.test(email) || email.length > 150 || hasControlChars(rawEmail)) {
         throw createHttpError(400, 'BAD_REQUEST', 'Masukkan alamat email yang valid.')
+      }
+      if (payload.email !== undefined) {
+        assertSafeText(email, 'Email')
       }
 
       const role = payload.role !== undefined ? payload.role : existing.role
@@ -250,17 +284,9 @@ export function createAdminManagementService(
 
       let passwordHash
       if (payload.password !== undefined && payload.password !== '') {
-        if (
-          typeof payload.password !== 'string' ||
-          payload.password.length < 8 ||
-          payload.password.length > 128 ||
-          hasControlChars(payload.password)
-        ) {
-          throw createHttpError(
-            400,
-            'BAD_REQUEST',
-            'Password baru minimal 8 karakter, maksimal 128 karakter, dan tanpa karakter kontrol.'
-          )
+        const passwordError = validateAdminPasswordStrength(payload.password, email)
+        if (passwordError) {
+          throw createHttpError(400, 'BAD_REQUEST', passwordError)
         }
         passwordHash = await hashAccountPassword(payload.password)
       }
@@ -320,15 +346,9 @@ export function createAdminManagementService(
       }
 
       const rawCode = payload.code ?? payload.password
-      if (typeof rawCode !== 'string' || !rawCode.trim()) {
-        throw createHttpError(400, 'BAD_REQUEST', 'Kode akses baru wajib diisi.')
-      }
-      if (rawCode.length < 6 || rawCode.length > 128 || hasControlChars(rawCode)) {
-        throw createHttpError(
-          400,
-          'BAD_REQUEST',
-          'Kode akses minimal 6 karakter, maksimal 128 karakter, dan tanpa karakter kontrol.'
-        )
+      const codeError = validateReportAccessCodeStrength(rawCode)
+      if (codeError) {
+        throw createHttpError(400, 'BAD_REQUEST', codeError)
       }
 
       if (payload.publicReportEnabled !== undefined && typeof payload.publicReportEnabled !== 'boolean') {

@@ -75,7 +75,7 @@ test('mode API mengambil dan mengelola akun lewat /api/admin/accounts tanpa fall
     const list = await service.getAdminAccounts()
     assert.equal(list.length, 1)
     assert.equal(list[0].email, 'superadmin@masjid.id')
-    const created = await service.createAdminAccount({ name: 'Admin Baru', email: 'baru@masjid.id', password: 'password123', role: 'Admin', active: true })
+    const created = await service.createAdminAccount({ name: 'Admin Baru', email: 'baru@masjid.id', password: 'PasswordKuat1!', role: 'Admin', active: true })
     assert.equal(created.id, '3')
     assert.deepEqual(calls.map((c) => [c.init.method, c.url]), [['GET', '/api/admin/accounts'], ['POST', '/api/admin/accounts']])
   } finally { globalThis.fetch = originalFetch; await api.close() }

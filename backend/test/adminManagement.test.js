@@ -49,8 +49,9 @@ describe('Endpoint autentikasi, akun pengurus, kode akses laporan, dan activity 
       body: JSON.stringify({ email: 'superadmin@masjid.id', password: 'password123' }),
     })
     assert.equal(okRes.status, 200)
+    assert.match(okRes.headers.get('set-cookie') || '', /masjid_admin_session=/)
     const okBody = await okRes.json()
-    assert.equal(typeof okBody.data.token, 'string')
+    assert.equal(Object.hasOwn(okBody.data, 'token'), false)
     assert.equal(okBody.data.user.email, 'superadmin@masjid.id')
 
     // Percobaan ke-4 melebihi batas rateLimitMax (3) -> 429 TOO_MANY_REQUESTS
@@ -132,7 +133,7 @@ describe('Endpoint autentikasi, akun pengurus, kode akses laporan, dan activity 
       body: JSON.stringify({
         name: 'Bendahara Takmir',
         email: 'Bendahara@Masjid.id',
-        password: 'RahasiaBendahara123',
+        password: 'RahasiaBendahara123!',
         role: 'Admin',
       }),
     })
@@ -148,7 +149,7 @@ describe('Endpoint autentikasi, akun pengurus, kode akses laporan, dan activity 
       body: JSON.stringify({
         name: 'Duplikat',
         email: 'bendahara@masjid.id',
-        password: 'PasswordLain123',
+        password: 'PasswordLain123!',
       }),
     })
     assert.equal(dupRes.status, 400)

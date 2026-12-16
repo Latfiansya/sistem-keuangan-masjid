@@ -1,6 +1,11 @@
 import { mockAdminReportAccess } from '../mocks/adminReportAccess.js'
 import { apiRequest } from '../utils/apiClient.js'
 import { dataSource } from '../utils/env.js'
+import { validateReportAccessCodeStrength } from '../utils/inputSecurity.js'
+
+export function validateReportAccessCode(code) {
+  return validateReportAccessCodeStrength(code)
+}
 
 export async function getAdminReportAccessStatus({ signal } = {}) {
   signal?.throwIfAborted()

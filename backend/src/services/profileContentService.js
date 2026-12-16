@@ -1,5 +1,6 @@
 import { defaultProfileContentRepository, PROFILE_CONTENT_SECTIONS } from '../repositories/profileContentRepository.js'
 import { createHttpError } from '../utils/httpError.js'
+import { assertSafeText } from '../utils/inputSecurity.js'
 import { hasControlChars } from '../utils/textValidation.js'
 
 const ORDER_RULE = { key: 'order', label: 'Urutan tampil', type: 'integer', min: 0, max: 32767, defaultValue: 0 }
@@ -63,6 +64,7 @@ function validateField(rule, rawValue) {
     if (trimmed.length > rule.max || hasControlChars(value, rule.multiline === true)) {
       throw badRequest(`${rule.label} tidak boleh mengandung karakter kontrol atau melebihi ${rule.max} karakter.`)
     }
+    assertSafeText(value, rule.label)
     return trimmed || null
   }
 

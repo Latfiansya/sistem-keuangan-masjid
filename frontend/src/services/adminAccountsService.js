@@ -1,6 +1,7 @@
 import { mockAdminAccounts } from '../mocks/adminAccounts.js'
 import { apiRequest } from '../utils/apiClient.js'
 import { dataSource } from '../utils/env.js'
+import { getDangerousInputMessage, hasDangerousInput, validateAdminPasswordStrength } from '../utils/inputSecurity.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const hasControlChars = (value) =>
@@ -32,19 +33,25 @@ export function validateAdminAccountForm(values = {}, { isEdit = false } = {}) {
   if (!name) errors.name = 'Nama pengurus wajib diisi.'
   else if (name.length > 100 || hasControlChars(values.name)) {
     errors.name = 'Nama pengurus tidak boleh mengandung karakter kontrol atau melebihi 100 karakter.'
+  } else if (hasDangerousInput(name)) {
+    errors.name = getDangerousInputMessage('Nama pengurus')
   }
 
   const email = typeof values.email === 'string' ? values.email.trim() : ''
   if (!email) errors.email = 'Email wajib diisi.'
   else if (!EMAIL_PATTERN.test(email) || email.length > 150 || hasControlChars(values.email)) {
     errors.email = 'Masukkan alamat email yang valid.'
+  } else if (hasDangerousInput(email)) {
+    errors.email = getDangerousInputMessage('Email')
   }
 
   const password = typeof values.password === 'string' ? values.password : ''
-  if (!isEdit && !password.trim()) {
-    errors.password = 'Password wajib diisi.'
-  } else if (password && (password.length < 8 || password.length > 128 || hasControlChars(password))) {
-    errors.password = 'Password minimal 8 karakter, maksimal 128 karakter, dan tanpa karakter kontrol.'
+  if (!isEdit) {
+    const passwordError = validateAdminPasswordStrength(password, email)
+    if (passwordError) errors.password = passwordError
+  } else if (password !== '') {
+    const passwordError = validateAdminPasswordStrength(password, email)
+    if (passwordError) errors.password = passwordError
   }
 
   if (!['Admin', 'Super Admin'].includes(values.role)) {

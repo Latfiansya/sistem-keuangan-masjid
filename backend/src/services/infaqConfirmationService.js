@@ -1,5 +1,6 @@
 import { defaultInfaqConfirmationRepository } from '../repositories/infaqConfirmationRepository.js'
 import { createHttpError } from '../utils/httpError.js'
+import { assertSafeText } from '../utils/inputSecurity.js'
 import { hasControlChars, parseTransactionAmount } from './adminFinanceService.js'
 import {
   ALLOWED_INFAQ_PAYMENT_METHODS,
@@ -142,6 +143,7 @@ export function createInfaqConfirmationService(repository = defaultInfaqConfirma
         if (donorName.length > 120 || hasControlChars(donorName, false)) {
           throw createHttpError(400, 'BAD_REQUEST', 'Nama pemberi infaq maksimal 120 karakter tanpa karakter kontrol.')
         }
+        assertSafeText(donorName, 'Nama pemberi infaq')
       }
 
       const whatsappNumber = normalizeIndonesianWhatsapp(payload.whatsappNumber ?? payload.noWhatsapp)
@@ -179,6 +181,7 @@ export function createInfaqConfirmationService(repository = defaultInfaqConfirma
       if (note.length > 300 || hasControlChars(note, true)) {
         throw createHttpError(400, 'BAD_REQUEST', 'Catatan maksimal 300 karakter tanpa karakter kontrol.')
       }
+      assertSafeText(note, 'Catatan')
 
       const confirmation = await repository.createConfirmation({
         donorName,
@@ -281,6 +284,7 @@ export function createInfaqConfirmationService(repository = defaultInfaqConfirma
       if (adminNote.length > 500 || hasControlChars(adminNote, true)) {
         throw createHttpError(400, 'BAD_REQUEST', 'Catatan admin maksimal 500 karakter tanpa karakter kontrol.')
       }
+      assertSafeText(adminNote, 'Catatan admin')
 
       const result = await repository.verifyConfirmationById(
         id,
@@ -344,6 +348,7 @@ export function createInfaqConfirmationService(repository = defaultInfaqConfirma
       if (adminNote.length > 500 || hasControlChars(adminNote, true)) {
         throw createHttpError(400, 'BAD_REQUEST', 'Catatan admin maksimal 500 karakter tanpa karakter kontrol.')
       }
+      assertSafeText(adminNote, 'Catatan admin')
 
       const updated = await repository.markUnverifiedById(id, { adminNote }, auditUserId)
       if (!updated) {

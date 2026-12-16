@@ -1,6 +1,7 @@
 import { mockPublicContent } from '../mocks/publicContent.js'
 import { apiRequest } from '../utils/apiClient.js'
 import { dataSource } from '../utils/env.js'
+import { getDangerousInputMessage, hasDangerousInput } from '../utils/inputSecurity.js'
 
 const orderField = { key: 'order', label: 'Urutan Tampil', type: 'integer', min: 0, max: 32767, defaultValue: 1 }
 const activeField = { key: 'active', label: 'Tampilkan di website publik', type: 'boolean', defaultValue: true }
@@ -84,6 +85,8 @@ export function validateProfileContent(sectionId, values = {}) {
       if (field.required && !text.trim()) errors[field.key] = `${field.label} wajib diisi.`
       else if (text.trim().length > field.max || hasControlChars(text, field.type === 'textarea')) {
         errors[field.key] = `${field.label} tidak boleh mengandung karakter kontrol atau melebihi ${field.max} karakter.`
+      } else if (hasDangerousInput(text)) {
+        errors[field.key] = getDangerousInputMessage(field.label)
       }
     } else if (field.type === 'integer') {
       const empty = value === '' || value === null || value === undefined

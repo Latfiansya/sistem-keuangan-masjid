@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useOutletContext } from 'react-router'
+import { getDangerousInputMessage, hasDangerousInput } from '../utils/inputSecurity.js'
 import {
   Check,
   CheckCircle2,
@@ -573,6 +574,8 @@ function VerifyConfirmationDialog({ item, categories, onConfirm, onClose }) {
     }
     if (adminNote.length > 500) {
       nextErrors.adminNote = 'Catatan admin maksimal 500 karakter.'
+    } else if (hasDangerousInput(adminNote)) {
+      nextErrors.adminNote = getDangerousInputMessage('Catatan admin')
     }
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) return
@@ -772,6 +775,10 @@ function UnverifiedConfirmationDialog({ item, onConfirm, onClose }) {
     if (submitting) return
     if (adminNote.length > 500) {
       setError('Catatan admin maksimal 500 karakter.')
+      return
+    }
+    if (hasDangerousInput(adminNote)) {
+      setError(getDangerousInputMessage('Catatan admin'))
       return
     }
     setSubmitting(true)

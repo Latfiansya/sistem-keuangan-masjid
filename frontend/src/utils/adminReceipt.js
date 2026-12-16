@@ -1,3 +1,5 @@
+import { getDangerousInputMessage, hasDangerousInput } from './inputSecurity.js'
+
 export const receiptTypes = [
   { value: 'pemasukan', label: 'Pemasukan' },
   { value: 'pengeluaran', label: 'Pengeluaran' },
@@ -63,6 +65,7 @@ export function validateReceipt(values) {
     const text = String(values[field] ?? '')
     if (!text.trim()) errors[field] = `${label} wajib diisi.`
     else if (text.trim().length > limit || [...text].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) errors[field] = `${label} tidak valid atau terlalu panjang.`
+    else if (hasDangerousInput(text)) errors[field] = getDangerousInputMessage(label)
   }
   if (!/^\d{1,12}$/.test(values.amount) || Number(values.amount) <= 0) errors.amount = 'Masukkan rupiah bulat positif, maksimal 999.999.999.999, tanpa desimal.'
   if (!receiptMethods.includes(values.method)) errors.method = 'Pilih metode pembayaran.'

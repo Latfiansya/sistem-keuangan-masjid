@@ -1,5 +1,10 @@
 import { defaultAdminManagementService } from '../services/adminManagementService.js'
-import { ADMIN_SESSION_COOKIE } from '../utils/adminAuth.js'
+import {
+  ADMIN_SESSION_COOKIE,
+  DEFAULT_ADMIN_TOKEN_TTL_MS,
+  extractAdminToken,
+  verifyAdminToken,
+} from '../utils/adminAuth.js'
 import { createHttpError } from '../utils/httpError.js'
 
 function assertSuperAdminIfAuthenticated(req) {
@@ -15,7 +20,12 @@ function assertSuperAdminIfAuthenticated(req) {
 // Presentation layer untuk autentikasi pengurus, kelola akun, status kode akses, dan activity log.
 export function createAdminManagementController(
   service = defaultAdminManagementService,
-  { nodeEnv = 'development', authTokenTtlMs = 8 * 60 * 60 * 1000 } = {}
+  {
+    nodeEnv = 'development',
+    authTokenTtlMs = DEFAULT_ADMIN_TOKEN_TTL_MS,
+    authSecret = '',
+    revocationStore = null,
+  } = {}
 ) {
   const cookieOptions = {
     httpOnly: true,
@@ -27,19 +37,26 @@ export function createAdminManagementController(
   return {
     async login(req, res, next) {
       try {
-        const data = await service.loginAdmin(req.body)
-        res.cookie(ADMIN_SESSION_COOKIE, data.token, {
+        const { token, ...sessionData } = await service.loginAdmin(req.body)
+        res.cookie(ADMIN_SESSION_COOKIE, token, {
           ...cookieOptions,
           maxAge: authTokenTtlMs,
         })
-        res.status(200).json({ success: true, data })
+        res.status(200).json({ success: true, data: sessionData })
       } catch (error) {
         next(error)
       }
     },
 
-    async logout(_req, res, next) {
+    async logout(req, res, next) {
       try {
+        const token = extractAdminToken(req)
+        if (token && typeof authSecret === 'string' && authSecret.length >= 32) {
+          const verified = verifyAdminToken(token, authSecret)
+          if (verified?.jti && typeof verified.exp === 'number') {
+            revocationStore?.revoke(verified.jti, verified.exp * 1000)
+          }
+        }
         const data = await service.logoutAdmin()
         res.clearCookie(ADMIN_SESSION_COOKIE, cookieOptions)
         res.status(200).json({ success: true, data })

@@ -13,9 +13,9 @@ import { createPublicController } from './controllers/publicController.js'
 import { createReceiptController } from './controllers/receiptController.js'
 import { createReportController } from './controllers/reportController.js'
 import { createTransferController } from './controllers/transferController.js'
-import { createRateLimiter } from './middlewares/rateLimiter.js'
+import { createAccountLockout, createRateLimiter } from './middlewares/rateLimiter.js'
 import { createRequireAdminAuth } from './middlewares/requireAdminAuth.js'
-import { createSecurityMiddleware } from './middlewares/securityHeaders.js'
+import { createSecurityMiddleware, noStoreMiddleware } from './middlewares/securityHeaders.js'
 import { createAdminFinanceRepository } from './repositories/adminFinanceRepository.js'
 import { createAdminManagementRepository } from './repositories/adminManagementRepository.js'
 import { createAdminSettingsRepository } from './repositories/adminSettingsRepository.js'
@@ -41,6 +41,7 @@ import { createPublicContentService } from './services/publicContentService.js'
 import { createReceiptService } from './services/receiptService.js'
 import { createReportService } from './services/reportService.js'
 import { createTransferService } from './services/transferService.js'
+import { assertValidAdminTokenTtl, createTokenRevocationStore } from './utils/adminAuth.js'
 
 export function createApp(overrides = {}) {
   const config = loadEnv()
@@ -62,7 +63,7 @@ export function createApp(overrides = {}) {
         : config.trustProxy)
   const adminAuthRequired = overrides.adminAuthRequired ?? config.adminAuthRequired
   const authSecret = overrides.authSecret !== undefined ? overrides.authSecret : config.authSecret
-  const authTokenTtlMs = overrides.authTokenTtlMs ?? config.authTokenTtlMs
+  const authTokenTtlMs = assertValidAdminTokenTtl(overrides.authTokenTtlMs ?? config.authTokenTtlMs)
   const reportAccessSecret =
     overrides.reportAccessSecret ??
     (authSecret.length >= 32 ? authSecret : crypto.randomBytes(32).toString('hex'))
@@ -86,7 +87,7 @@ export function createApp(overrides = {}) {
   const app = express()
   app.set('trust proxy', trustProxy)
 
-  const healthController = createHealthController(dbPool)
+  const healthController = createHealthController(dbPool, { nodeEnv })
   const publicContentService = createPublicContentService(publicContentRepository)
   const agendaService = createAgendaService(agendaRepository)
   const publicController = createPublicController({ publicContentService, agendaService })
@@ -123,29 +124,47 @@ export function createApp(overrides = {}) {
   const receiptController = createReceiptController(createReceiptService(receiptRepository))
   const infaqConfirmationService = createInfaqConfirmationService(infaqConfirmationRepository)
   const infaqConfirmationController = createInfaqConfirmationController(infaqConfirmationService)
+  const tokenRevocationStore = overrides.tokenRevocationStore ?? createTokenRevocationStore()
+  const loginAccountLockout =
+    overrides.loginAccountLockout ??
+    createAccountLockout({
+      maxFailures: overrides.loginLockoutMaxFailures ?? 5,
+      lockDurationMs: overrides.loginLockoutDurationMs ?? 15 * 60 * 1000,
+    })
+
   const adminManagementService = createAdminManagementService(adminManagementRepository, {
     authSecret,
     authTokenTtlMs,
+    accountLockout: loginAccountLockout,
   })
   const adminManagementController = createAdminManagementController(adminManagementService, {
     nodeEnv,
     authTokenTtlMs,
+    authSecret,
+    revocationStore: tokenRevocationStore,
   })
   const findAdminAccountById =
     overrides.findAdminAccountById !== undefined
       ? overrides.findAdminAccountById
-      : typeof adminManagementRepository?.findAccountById === 'function'
-        ? (id) => adminManagementRepository.findAccountById(id)
-        : null
+      : typeof adminManagementRepository?.findAccountAuthStateById === 'function'
+        ? (id) => adminManagementRepository.findAccountAuthStateById(id)
+        : typeof adminManagementRepository?.findAccountById === 'function'
+          ? (id) => adminManagementRepository.findAccountById(id)
+          : null
   const requireAdminAuth = createRequireAdminAuth({
     adminAuthRequired,
     authSecret,
     findAdminAccountById,
+    revocationStore: tokenRevocationStore,
   })
 
   app.disable('x-powered-by')
-  app.use(createSecurityMiddleware({ corsOrigins }))
+  app.set('etag', false)
+  app.use(createSecurityMiddleware({ corsOrigins, nodeEnv }))
   app.use(express.json({ limit: jsonLimit }))
+  app.use(`${apiBasePath}/public/report`, noStoreMiddleware)
+  app.use(`${apiBasePath}/public/finance/report`, noStoreMiddleware)
+  app.use(`${apiBasePath}/admin`, noStoreMiddleware)
 
   app.use(apiBasePath || '/', createHealthRoutes(healthController))
   app.use(
@@ -199,6 +218,10 @@ export function createApp(overrides = {}) {
       console.error('Kesalahan server:', error)
     } else if (isAppError && status >= 500) {
       console.warn('Peringatan konfigurasi server:', error.message)
+    }
+
+    if (Number.isInteger(error?.retryAfterSeconds) && error.retryAfterSeconds > 0) {
+      res.setHeader('Retry-After', String(error.retryAfterSeconds))
     }
 
     res.status(status).json({ success: false, error: { code, message } })
