@@ -14,27 +14,69 @@ import { dataSource } from '../utils/env.js'
 import AdminDownloadSheet, { AdminDownloadTotals } from '../components/AdminDownloadSheet.jsx'
 import './AdminReportDownloadPage.css'
 
-function PreviewPage({ document, landscapeReport, page, pageCount, isLandscape }) {
+function PreviewPage({ document: reportDocument, landscapeReport, page, pageCount, isLandscape }) {
   const frame = useRef(null)
   const [scale, setScale] = useState(1)
+  const [autoHeight, setAutoHeight] = useState(null)
   const baseWidth = isLandscape ? REPORT_SHEET_LAYOUT.width : ADMIN_REPORT_PAGE.width
+  const isAutoHeight = !isLandscape && page.sectionId === 'monthly'
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / baseWidth))
-    observer.observe(frame.current)
-    return () => observer.disconnect()
-  }, [baseWidth])
+    const frameEl = frame.current
+    if (!frameEl) return undefined
+    const operation = new AbortController()
+    const syncScale = () => {
+      if (operation.signal.aborted || !frameEl) return
+      setScale(frameEl.getBoundingClientRect().width / baseWidth)
+    }
+    const syncHeight = () => {
+      if (operation.signal.aborted || !frameEl || !isAutoHeight) return
+      const sheetEl = frameEl.querySelector('.admin-download-sheet')
+      if (sheetEl && sheetEl.offsetHeight > 0) {
+        setAutoHeight(Math.ceil(sheetEl.offsetHeight))
+      }
+    }
+    const frameObserver = new ResizeObserver(([entry]) => {
+      if (operation.signal.aborted) return
+      setScale(entry.contentRect.width / baseWidth)
+      syncHeight()
+    })
+    frameObserver.observe(frameEl)
+    let sheetObserver = null
+    if (isAutoHeight) {
+      const sheetEl = frameEl.querySelector('.admin-download-sheet')
+      if (sheetEl) {
+        sheetObserver = new ResizeObserver(syncHeight)
+        sheetObserver.observe(sheetEl)
+      }
+      window.document.fonts?.ready.then(syncHeight).catch(() => {})
+    }
+    const rafId = window.requestAnimationFrame(() => {
+      syncScale()
+      syncHeight()
+    })
+    return () => {
+      operation.abort()
+      window.cancelAnimationFrame(rafId)
+      frameObserver.disconnect()
+      sheetObserver?.disconnect()
+    }
+  }, [baseWidth, isAutoHeight, page])
   const headingSuffix = isLandscape ? describeSheet(page) : page.title
+  const frameStyle = {
+    '--admin-download-scale': scale,
+    ...(isAutoHeight && autoHeight ? { height: `${Math.ceil(autoHeight * scale)}px` } : {}),
+  }
   return (
     <section className={`admin-download-preview-page${isLandscape ? ' admin-download-preview-page--landscape' : ''}`}>
       <h4>Halaman {page.number}{headingSuffix ? ` · ${headingSuffix}` : ''}</h4>
       <div
         ref={frame}
-        className={`admin-download-page-frame${isLandscape ? ' admin-download-page-frame--landscape' : ''}`}
-        style={{ '--admin-download-scale': scale }}
+        className={`admin-download-page-frame${isLandscape ? ' admin-download-page-frame--landscape' : ''}${isAutoHeight ? ' admin-download-page-frame--auto' : ''}`}
+        style={frameStyle}
       >
         {isLandscape
           ? <ReportSheet report={landscapeReport} page={page} pageCount={pageCount} />
-          : <AdminDownloadSheet document={document} page={page} pageCount={pageCount} />}
+          : <AdminDownloadSheet document={reportDocument} page={page} pageCount={pageCount} />}
       </div>
     </section>
   )
@@ -111,6 +153,7 @@ function DownloadContent({ report, settings, onChange, preview: isPreview }) {
         await Promise.all([
           document.fonts.load('600 12px "Plus Jakarta Sans"'),
           document.fonts.load('700 12px "Plus Jakarta Sans"'),
+          document.fonts.load('800 16px "Plus Jakarta Sans"'),
         ])
         operation.signal.throwIfAborted()
         const measures = Object.fromEntries([...measurement.current.querySelectorAll('.admin-download-sheet')].map((sheet) => {
@@ -118,23 +161,30 @@ function DownloadContent({ report, settings, onChange, preview: isPreview }) {
           const tbody = sheet.querySelector('tbody')
           const panel = sheet.querySelector('.admin-download-panel')
           const footer = sheet.querySelector('.admin-download-sheet-footer')
+          const kpiGrid = sheet.querySelector('.admin-download-kpi-grid')
           const tfoot = sheet.querySelector('tfoot')
           const trailingNote = sheet.querySelector('.admin-download-sheet-note')
           const sheetRect = sheet.getBoundingClientRect()
           const tbodyTop = tbody ? tbody.getBoundingClientRect().top - sheetRect.top : 0
           const panelBorderBottom = panel ? parseFloat(getComputedStyle(panel).borderBottomWidth) || 0 : 0
           const footerHeight = footer ? footer.getBoundingClientRect().height : 0
-          const footerGap = footer ? 6 : 0
+          const footerGap = footer ? (sheet.dataset.section === 'monthly' ? 12 : 8) : 0
           const paddingBottom = parseFloat(getComputedStyle(sheet).paddingBottom) || 0
+          const kpiHeight = kpiGrid
+            ? kpiGrid.getBoundingClientRect().height + (parseFloat(getComputedStyle(kpiGrid).marginBottom) || 0)
+            : 0
           const tfootHeight = tfoot ? tfoot.getBoundingClientRect().height : 0
           const trailingNoteHeight = trailingNote
             ? trailingNote.getBoundingClientRect().height + (parseFloat(getComputedStyle(trailingNote).marginTop) || 0)
             : 0
-          const capacity = ADMIN_REPORT_PAGE.height - tbodyTop - panelBorderBottom - footerHeight - footerGap - paddingBottom - 4
+          const firstPageCapacity = ADMIN_REPORT_PAGE.height - tbodyTop - panelBorderBottom - footerHeight - footerGap - paddingBottom - 4
+          const regularCapacity = firstPageCapacity + kpiHeight
           const lastPageExtra = tfootHeight + trailingNoteHeight
           return [sheet.dataset.section, {
-            capacity,
-            lastPageCapacity: Math.max(1, capacity - lastPageExtra),
+            capacity: regularCapacity,
+            firstPageCapacity: Math.max(1, firstPageCapacity),
+            lastPageCapacity: Math.max(1, regularCapacity - lastPageExtra),
+            singlePageCapacity: Math.max(1, firstPageCapacity - lastPageExtra),
             heights: rows.map((row) => row.getBoundingClientRect().height),
           }]
         }))

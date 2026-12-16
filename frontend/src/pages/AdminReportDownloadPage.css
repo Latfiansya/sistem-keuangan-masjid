@@ -38,6 +38,7 @@
 .admin-download-preview-page > h4 { margin: 0 0 10px; color: #61748f; font-size: 12px; font-weight: 650; }
 .admin-download-page-frame { position: relative; width: 100%; aspect-ratio: 794 / 1123; overflow: hidden; background: white; box-shadow: 0 3px 18px #15345016; }
 .admin-download-page-frame--landscape { aspect-ratio: 1122.52 / 793.7; }
+.admin-download-page-frame--auto { aspect-ratio: auto; }
 .admin-download-page-frame > .admin-download-sheet,
 .admin-download-page-frame > .report-sheet { position: absolute; top: 0; left: 0; transform-origin: top left; transform: scale(var(--admin-download-scale, 1)); box-shadow: none; }
 .admin-download-measurement { position: fixed; top: 0; left: -10000px; width: 794px; visibility: hidden; pointer-events: none; }
@@ -99,97 +100,212 @@
 
 .admin-download-settings > footer a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 24px; border-radius: 13px; color: #61748f; background: #f1f6fc; font-size: 13px; font-weight: 650; text-decoration: none; }
 .admin-download-sheet {
-  --sheet-accent: #007e61;
-  --sheet-accent-strong: #006b00;
-  --sheet-header-rule: rgba(0, 107, 0, 0.35);
-  --sheet-border: rgba(0, 126, 97, 0.5);
+  --sheet-banner-bg: #006b00;
+  --sheet-accent: #007e57;
+  --sheet-accent-strong: #005c32;
+  --sheet-border: rgba(0, 126, 87, 0.45);
   --sheet-thead-bg: #e2f6eb;
-  --sheet-thead-text: #005c3c;
-  --sheet-grid-h: rgba(0, 126, 97, 0.18);
-  --sheet-grid-v: rgba(0, 107, 0, 0.14);
-  --sheet-zebra: #f2fbf6;
-  --sheet-total-bg: #e6f7ee;
-  --sheet-total-border: rgba(0, 107, 0, 0.38);
-  --sheet-footer-border: rgba(0, 107, 0, 0.25);
+  --sheet-thead-text: #005434;
+  --sheet-grid-h: rgba(0, 126, 87, 0.16);
+  --sheet-grid-v: rgba(0, 107, 63, 0.14);
+  --sheet-zebra: #f3fbf6;
+  --sheet-total-bg: #e4f6ec;
+  --sheet-total-border: rgba(0, 107, 63, 0.4);
+  --sheet-footer-border: rgba(0, 107, 63, 0.25);
   --sheet-muted: #475569;
   display: flex;
   flex-direction: column;
   width: 794px;
   height: 1123px;
-  padding: 14px 16px 12px;
+  padding: 16px 18px 14px;
   background: #ffffff;
   color: #1e293b;
   font-family: "Plus Jakarta Sans", sans-serif;
-  font-size: 8.5px;
-  line-height: 1.2;
+  font-size: 10.5px;
+  line-height: 1.3;
   overflow: hidden;
 }
 .admin-download-sheet[data-section="expense"] {
+  --sheet-banner-bg: #b80d3e;
   --sheet-accent: #c90c45;
-  --sheet-accent-strong: #b80d3e;
-  --sheet-header-rule: rgba(201, 12, 69, 0.35);
-  --sheet-border: rgba(201, 12, 69, 0.5);
+  --sheet-accent-strong: #9f0e38;
+  --sheet-border: rgba(201, 12, 69, 0.45);
   --sheet-thead-bg: #ffe4eb;
-  --sheet-thead-text: #9f0e38;
-  --sheet-grid-h: rgba(201, 12, 69, 0.18);
+  --sheet-thead-text: #940d34;
+  --sheet-grid-h: rgba(201, 12, 69, 0.16);
   --sheet-grid-v: rgba(201, 12, 69, 0.14);
-  --sheet-zebra: #fff4f6;
+  --sheet-zebra: #fff4f7;
   --sheet-total-bg: #ffe8ee;
-  --sheet-total-border: rgba(201, 12, 69, 0.38);
+  --sheet-total-border: rgba(201, 12, 69, 0.4);
   --sheet-footer-border: rgba(201, 12, 69, 0.25);
   --sheet-muted: #52525b;
 }
 .admin-download-sheet[data-section="monthly"] {
+  --sheet-banner-bg: #1a3f8f;
   --sheet-accent: #1e4fa3;
-  --sheet-accent-strong: #1a3f8f;
-  --sheet-header-rule: rgba(30, 79, 163, 0.35);
-  --sheet-border: rgba(30, 79, 163, 0.48);
+  --sheet-accent-strong: #163b7a;
+  --sheet-border: rgba(30, 79, 163, 0.45);
   --sheet-thead-bg: #e4eefc;
-  --sheet-thead-text: #163b7a;
-  --sheet-grid-h: rgba(30, 79, 163, 0.18);
+  --sheet-thead-text: #15366e;
+  --sheet-grid-h: rgba(30, 79, 163, 0.16);
   --sheet-grid-v: rgba(30, 79, 163, 0.14);
-  --sheet-zebra: #f3f7fe;
+  --sheet-zebra: #f4f8ff;
   --sheet-total-bg: #e6effd;
-  --sheet-total-border: rgba(30, 79, 163, 0.38);
+  --sheet-total-border: rgba(30, 79, 163, 0.4);
   --sheet-footer-border: rgba(30, 79, 163, 0.25);
   --sheet-muted: #475569;
+  height: auto;
+  min-height: 0;
+}
+.admin-download-sheet[data-section="monthly"] .admin-download-sheet-content {
+  flex: 0 0 auto;
+}
+.admin-download-sheet[data-section="monthly"] .admin-download-sheet-footer {
+  margin-top: 12px;
 }
 .admin-download-sheet--measure { height: auto; overflow: visible; }
 .admin-download-sheet-header {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  padding: 0 0 4px;
-  margin-bottom: 6px;
-  border-bottom: 1px solid var(--sheet-header-rule);
-  text-align: center;
+  padding: 14px 22px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  background: var(--sheet-banner-bg);
+  color: #ffffff;
+}
+.admin-download-sheet-header-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  max-width: 100%;
+}
+.admin-download-sheet-emblem {
+  display: block;
+  flex-shrink: 0;
+  width: auto;
+  height: 74px;
+  margin: 0;
+  object-fit: contain;
+}
+.admin-download-sheet-header-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  text-align: left;
 }
 .admin-download-sheet-header h3 {
   margin: 0;
-  color: var(--sheet-accent-strong);
-  font-size: 13.5px;
-  line-height: 1.15;
+  color: #ffffff;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 21px;
+  line-height: 1.1;
   font-weight: 800;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
   white-space: nowrap;
 }
-.admin-download-sheet-header p {
-  margin: 1.5px 0 0;
+.admin-download-sheet-doc-title {
+  margin: 2px 0 0;
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.admin-download-sheet-period {
+  display: inline-block;
+  margin: 6px 0 0;
+  padding: 4px 16px;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--sheet-muted);
-  font-size: 8.5px;
-  line-height: 1.2;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.16);
+  color: #ffffff;
+  font-size: 12.5px;
+  line-height: 1.25;
   font-weight: 600;
 }
 .admin-download-sheet-content { flex: 1; min-height: 0; }
+.admin-download-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.admin-download-kpi-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #c7dbf7;
+  border-radius: 8px;
+  background: #ffffff;
+}
+.admin-download-kpi-card dt {
+  margin: 0;
+  color: #475569;
+  font-size: 9.5px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+}
+.admin-download-kpi-card dd {
+  margin: 0;
+  color: #0f294a;
+  font-size: 13.5px;
+  line-height: 1.2;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.admin-download-kpi-card--opening {
+  border-color: #c7dbf7;
+  background: #f8fbff;
+}
+.admin-download-kpi-card--income {
+  border-color: #a7e3cf;
+  border-top: 3px solid #007e61;
+  background: #f4fcf9;
+}
+.admin-download-kpi-card--income dd {
+  color: #007e61;
+}
+.admin-download-kpi-card--expense {
+  border-color: #fecdd3;
+  border-top: 3px solid #be123c;
+  background: #fff8f9;
+}
+.admin-download-kpi-card--expense dd {
+  color: #be123c;
+}
+.admin-download-kpi-card--closing {
+  border-color: #163b7a;
+  background: linear-gradient(135deg, #163b7a 0%, #1e4fa3 100%);
+  color: #ffffff;
+}
+.admin-download-kpi-card--closing dt {
+  color: rgba(255, 255, 255, 0.84);
+}
+.admin-download-kpi-card--closing dd {
+  color: #ffffff;
+  font-size: 14px;
+}
 .admin-download-panel {
   border: 1px solid var(--sheet-border);
-  border-radius: 5px;
+  border-radius: 6px;
   overflow: hidden;
   background: #ffffff;
 }
@@ -197,48 +313,43 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  height: 20px;
-  padding: 0 8px;
+  gap: 10px;
+  height: 28px;
+  padding: 0 11px;
   background: var(--sheet-accent);
   color: #ffffff;
 }
 .admin-download-panel-header h4 {
   margin: 0;
-  font-size: 9.5px;
+  font-size: 11px;
   line-height: 1.1;
-  font-weight: 750;
+  font-weight: 800;
+  letter-spacing: 0.35px;
 }
 .admin-download-panel-header strong {
-  font-size: 9px;
+  font-size: 10.5px;
   line-height: 1.1;
   font-weight: 750;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-.admin-download-sheet-note {
-  margin: 4px 0 0;
-  font-size: 7.5px;
-  line-height: 1.3;
-  color: var(--sheet-muted);
 }
 .admin-download-sheet table {
   width: 100%;
   border-spacing: 0;
   border-collapse: collapse;
   table-layout: fixed;
-  font-size: 8.5px;
-  line-height: 1.2;
+  font-size: 10.5px;
+  line-height: 1.3;
 }
 .admin-download-sheet thead tr {
-  height: 17px;
+  height: 25px;
   background: var(--sheet-thead-bg);
   color: var(--sheet-thead-text);
 }
 .admin-download-sheet thead th {
-  padding: 0 5px;
-  font-size: 8.5px;
-  line-height: 1.1;
+  padding: 0 6px;
+  font-size: 10px;
+  line-height: 1.15;
   font-weight: 750;
   text-align: center;
   vertical-align: middle;
@@ -251,22 +362,30 @@
 }
 .admin-download-sheet tbody th,
 .admin-download-sheet tbody td {
-  padding: 3px 6px;
+  padding: 4.5px 6px;
   border-top: 1px solid var(--sheet-grid-h);
   overflow-wrap: anywhere;
   vertical-align: top;
-  font-size: 8.5px;
-  line-height: 1.25;
+  font-size: 10.5px;
+  line-height: 1.3;
 }
 .admin-download-sheet tbody th { text-align: left; font-weight: 600; }
 .admin-download-sheet tbody tr { break-inside: avoid; }
-.admin-download-ledger thead th:nth-child(1) { width: 10%; }
-.admin-download-ledger thead th:nth-child(2) { width: 24%; }
-.admin-download-ledger thead th:nth-child(3) { width: 51.5%; }
-.admin-download-ledger thead th:nth-child(4) { width: 14.5%; }
+.admin-download-ledger thead th:nth-child(1) { width: 5.5%; }
+.admin-download-ledger thead th:nth-child(2) { width: 13.5%; }
+.admin-download-ledger thead th:nth-child(3) { width: 20.5%; }
+.admin-download-ledger thead th:nth-child(4) { width: 43.5%; }
+.admin-download-ledger thead th:nth-child(5) { width: 17%; }
+.admin-download-cell-no {
+  color: var(--sheet-muted);
+  text-align: center;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .admin-download-cell-date {
   color: var(--sheet-muted);
-  text-align: left;
+  text-align: center;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -285,22 +404,36 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.admin-download-balances thead th:nth-child(1) { width: 13.5%; }
-.admin-download-balances thead th:nth-child(2) { width: 28.5%; }
+.admin-download-balances thead tr {
+  height: 28px;
+}
+.admin-download-balances thead th {
+  font-size: 10.5px;
+}
+.admin-download-balances thead th:nth-child(1) { width: 15%; }
+.admin-download-balances thead th:nth-child(2) { width: 27%; }
 .admin-download-balances thead th:nth-child(3) { width: 14.5%; }
 .admin-download-balances thead th:nth-child(4) { width: 14.5%; }
 .admin-download-balances thead th:nth-child(5) { width: 14.5%; }
 .admin-download-balances thead th:nth-child(6) { width: 14.5%; }
+.admin-download-balances--single-month thead th:nth-child(1) { width: 6%; }
+.admin-download-balances--single-month thead th:nth-child(2) { width: 32%; }
+.admin-download-balances--single-month thead th:nth-child(3) { width: 15.5%; }
+.admin-download-balances--single-month thead th:nth-child(4) { width: 15.5%; }
+.admin-download-balances--single-month thead th:nth-child(5) { width: 15.5%; }
+.admin-download-balances--single-month thead th:nth-child(6) { width: 15.5%; }
 .admin-download-balances tbody th,
 .admin-download-balances tbody td {
-  padding: 3.5px 7px;
+  padding: 8.5px 8px;
+  font-size: 11px;
+  line-height: 1.3;
   vertical-align: middle;
 }
-.admin-download-balances tbody td:not(.admin-download-cell-month) {
+.admin-download-balances tbody td:not(.admin-download-cell-month):not(.admin-download-cell-no) {
   text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
+  font-weight: 650;
 }
 .admin-download-cell-month {
   text-align: left;
@@ -314,22 +447,22 @@
 .admin-download-sheet .admin-download-category {
   display: flex;
   align-items: flex-start;
-  gap: 4px;
+  gap: 5px;
   margin: 0;
   padding: 0;
   border: 0;
-  color: #1e293b;
+  color: var(--category-color, #1e293b);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.3;
   overflow-wrap: break-word;
 }
 .admin-download-sheet .admin-download-category i {
-  flex: 0 0 4.5px;
-  width: 4.5px;
-  height: 4.5px;
-  margin-top: 0.38em;
+  flex: 0 0 5px;
+  width: 5px;
+  height: 5px;
+  margin-top: 0.42em;
   border-radius: 50%;
-  background: var(--sheet-accent);
+  background: var(--category-dot, var(--sheet-accent));
 }
 .admin-download-sheet tbody tr:not(.admin-download-total-row):not(.admin-download-empty):nth-child(odd) { background: #ffffff; }
 .admin-download-sheet[data-section="income"] tbody tr:not(.admin-download-empty):nth-child(even) { background: var(--sheet-zebra); }
@@ -338,35 +471,45 @@
 .admin-download-sheet[data-section="income"] td.admin-download-amount--income { color: #006b3f; }
 .admin-download-sheet[data-section="expense"] td.admin-download-amount--expense { color: #c90c45; }
 .admin-download-sheet[data-section="monthly"] td.admin-download-amount--opening { color: #475569; }
-.admin-download-sheet[data-section="monthly"] td.admin-download-amount--income { color: #1d4ed8; }
+.admin-download-sheet[data-section="monthly"] td.admin-download-amount--income { color: #007e61; }
 .admin-download-sheet[data-section="monthly"] td.admin-download-amount--expense { color: #be123c; }
 .admin-download-sheet[data-section="monthly"] td.admin-download-amount--closing { color: #0f294a; font-weight: 750; }
 .admin-download-sheet .admin-download-total-row {
   background: var(--sheet-total-bg);
-  font-weight: 750;
+  font-weight: 800;
 }
 .admin-download-sheet .admin-download-total-row > :is(th, td) {
-  padding: 3.5px 7px;
-  border-top: 1px solid var(--sheet-total-border);
-  font-size: 8.5px;
+  padding: 6px 7px;
+  border-top: 1.5px solid var(--sheet-total-border);
+  font-size: 11px;
   line-height: 1.25;
   vertical-align: middle;
+}
+.admin-download-balances .admin-download-total-row > :is(th, td) {
+  padding: 9px 8px;
+  font-size: 11.5px;
 }
 .admin-download-sheet .admin-download-cell-total-label {
   text-align: left;
   color: var(--sheet-accent-strong);
   font-weight: 800;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.25px;
 }
 .admin-download-sheet .admin-download-total-row td {
   font-weight: 800;
 }
 .admin-download-sheet tbody tr.admin-download-empty td {
-  padding: 20px 12px;
+  padding: 24px 14px;
   color: var(--sheet-muted);
   text-align: center;
   white-space: normal;
   border-right: 0;
+}
+.admin-download-sheet-note {
+  margin: 8px 0 0;
+  font-size: 9px;
+  line-height: 1.35;
+  color: var(--sheet-muted);
 }
 .admin-download-sheet-footer {
   display: flex;
@@ -375,11 +518,11 @@
   gap: 12px;
   flex-shrink: 0;
   margin-top: auto;
-  padding-top: 4px;
+  padding-top: 6px;
   border-top: 1px solid var(--sheet-footer-border);
   color: var(--sheet-muted);
-  font-size: 7.5px;
-  line-height: 1.1;
+  font-size: 9px;
+  line-height: 1.15;
 }
 .admin-download-sheet-footer strong {
   font-weight: 700;

@@ -161,30 +161,45 @@ export function paginateAdminDownload(document, measurements) {
     const measure = measurements[section.id]
     if (!measure || !(measure.capacity > 0) || measure.heights.length !== section.rows.length) throw new Error('Layout laporan belum siap.')
     const regularCapacity = measure.capacity
+    const firstPageCapacity = measure.firstPageCapacity === undefined ? regularCapacity : measure.firstPageCapacity
     const lastPageCapacity = measure.lastPageCapacity === undefined ? regularCapacity : measure.lastPageCapacity
-    if (!(lastPageCapacity > 0)) throw new Error('Layout laporan belum siap.')
+    const singlePageCapacity = measure.singlePageCapacity === undefined
+      ? Math.min(firstPageCapacity, lastPageCapacity)
+      : measure.singlePageCapacity
+    if (!(firstPageCapacity > 0) || !(lastPageCapacity > 0) || !(singlePageCapacity > 0)) {
+      throw new Error('Layout laporan belum siap.')
+    }
     const lastIndex = section.rows.length - 1
     for (const [index, height] of measure.heights.entries()) {
-      const limit = index === lastIndex ? lastPageCapacity : regularCapacity
+      const limit = section.rows.length === 1
+        ? singlePageCapacity
+        : index === 0
+          ? firstPageCapacity
+          : index === lastIndex
+            ? lastPageCapacity
+            : regularCapacity
       if (!(height > 0) || height > limit) {
         throw new Error('Ada baris yang melebihi satu halaman A4. Periksa panjang isi transaksi.')
       }
     }
     const sectionPages = []
     if (!section.rows.length) {
-      sectionPages.push([])
+      sectionPages.push({ rows: [], rowOffset: 0 })
     } else {
       let cursor = 0
       while (cursor < section.rows.length) {
+        const isFirst = sectionPages.length === 0
+        const pageCapacity = isFirst ? firstPageCapacity : regularCapacity
+        const pageLastCapacity = isFirst ? singlePageCapacity : lastPageCapacity
         let remaining = 0
         for (let i = cursor; i < section.rows.length; i += 1) remaining += measure.heights[i]
-        if (remaining <= lastPageCapacity) {
-          sectionPages.push(section.rows.slice(cursor))
+        if (remaining <= pageLastCapacity) {
+          sectionPages.push({ rows: section.rows.slice(cursor), rowOffset: cursor })
           break
         }
         let end = cursor
         let used = 0
-        while (end < section.rows.length && used + measure.heights[end] <= regularCapacity) {
+        while (end < section.rows.length && used + measure.heights[end] <= pageCapacity) {
           used += measure.heights[end]
           end += 1
         }
@@ -192,16 +207,20 @@ export function paginateAdminDownload(document, measurements) {
         if (end === section.rows.length && end - cursor > 1) {
           end -= 1
         }
-        sectionPages.push(section.rows.slice(cursor, end))
+        if (end === cursor) {
+          throw new Error('Ada baris yang melebihi satu halaman A4. Periksa panjang isi transaksi.')
+        }
+        sectionPages.push({ rows: section.rows.slice(cursor, end), rowOffset: cursor })
         cursor = end
       }
     }
     const sectionPageCount = sectionPages.length
-    for (const [index, rows] of sectionPages.entries()) {
+    for (const [index, entry] of sectionPages.entries()) {
       pages.push({
         sectionId: section.id,
         title: section.label,
-        rows,
+        rows: entry.rows,
+        rowOffset: entry.rowOffset,
         sectionPageNumber: index + 1,
         sectionPageCount,
         isSectionFirst: index === 0,
@@ -221,11 +240,17 @@ export function validateAdminDownloadSheets(document, pages, sheets) {
   for (const [index, sheet] of sheets.entries()) {
     const actual = [...sheet.querySelectorAll('[data-export-row]')].map((row) => row.dataset.exportRow)
     if (!sheet.matches('.admin-download-sheet') || sheet.dataset.section !== pages[index].sectionId || JSON.stringify(actual) !== JSON.stringify(pages[index].rows.map((row) => row.key))) throw new Error('Halaman pratinjau tidak sesuai dengan data terpilih.')
+    if (sheet.dataset.section === 'monthly' && typeof sheet.offsetHeight === 'number' && sheet.offsetHeight > ADMIN_REPORT_PAGE.height + 1) {
+      throw new Error('Isi laporan melewati batas halaman. Buka kembali pengaturan dan coba lagi.')
+    }
     const footer = sheet.querySelector('.admin-download-sheet-footer')
     if (footer) {
       const footerTop = footer.getBoundingClientRect().top + 1
       const rows = [...sheet.querySelectorAll('[data-export-row]')]
-      const trailing = [sheet.querySelector('tfoot'), sheet.querySelector('.admin-download-sheet-note')].filter(Boolean)
+      const trailing = [
+        sheet.querySelector('tfoot'),
+        sheet.querySelector('.admin-download-sheet-note'),
+      ].filter(Boolean)
       if ([...rows, ...trailing].some((node) => node.getBoundingClientRect().bottom > footerTop)) {
         throw new Error('Isi laporan melewati batas halaman. Buka kembali pengaturan dan coba lagi.')
       }
@@ -240,6 +265,17 @@ export function getAdminDownloadFilename(document, format, count, { orientation 
   const categoryPart = slug ? `-${slug}` : ''
   const prefix = dataSource === 'mock' ? 'laporan-admin-mock' : 'laporan-keuangan'
   return `${prefix}-${scope}${categoryPart}-${document.range.startDate}--${document.range.endDate}.${format === 'png' && count > 1 ? 'zip' : format}`
+}
+
+// Lembar Rekap Bulanan potret menggunakan tinggi auto-fit pas konten (maksimal A4 1123px).
+export function resolveAdminPortraitSheetLayout(sheet) {
+  if (sheet?.dataset?.section === 'monthly' && typeof sheet.offsetHeight === 'number' && sheet.offsetHeight > 0) {
+    return {
+      width: ADMIN_REPORT_PAGE.width,
+      height: Math.max(120, Math.min(ADMIN_REPORT_PAGE.height, Math.ceil(sheet.offsetHeight))),
+    }
+  }
+  return { ...ADMIN_REPORT_PAGE }
 }
 
 export async function createAdminReportDownload({ document, pages, sheets, format, orientation = 'portrait', signal, onProgress }) {
@@ -264,6 +300,7 @@ export async function createAdminReportDownload({ document, pages, sheets, forma
     onProgress,
     layout: ADMIN_REPORT_PAGE,
     orientation: 'portrait',
+    getSheetLayout: resolveAdminPortraitSheetLayout,
     filename: getAdminDownloadFilename(document, format, pages.length),
   })
 }
