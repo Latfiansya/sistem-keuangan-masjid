@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
@@ -10,6 +11,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 let server
 let infaqService
 let InfaqConfirmationPage
+let InfaqConfirmationSuccess
 let ContactPage
 let App
 let getVisibleAdminNavigation
@@ -23,7 +25,7 @@ before(async () => {
     define: { 'import.meta.env.VITE_DATA_SOURCE': '"mock"' },
   })
   infaqService = await server.ssrLoadModule('/src/services/infaqConfirmationService.js')
-  ;({ default: InfaqConfirmationPage } = await server.ssrLoadModule('/src/pages/InfaqConfirmationPage.jsx'))
+  ;({ default: InfaqConfirmationPage, InfaqConfirmationSuccess } = await server.ssrLoadModule('/src/pages/InfaqConfirmationPage.jsx'))
   ;({ default: ContactPage } = await server.ssrLoadModule('/src/pages/ContactPage.jsx'))
   ;({ default: App } = await server.ssrLoadModule('/src/App.jsx'))
   ;({ getVisibleAdminNavigation } = await server.ssrLoadModule('/src/utils/adminNavigation.js'))
@@ -103,6 +105,54 @@ test('halaman /konfirmasi-infaq tampil lengkap tanpa kontrol native dan menangan
   disabledContent.contact.donation.whatsappEnabled = false
   const disabledHtml = renderPublicRoute('konfirmasi-infaq', InfaqConfirmationPage, { content: disabledContent, error: '' })
   assert.match(disabledHtml, /Layanan konfirmasi infaq sedang tidak aktif/)
+})
+
+test('InfaqConfirmationSuccess merender ringkasan 2 kolom terurut, preview collapsible, dan CSS mobile bebas bug melar 240px', () => {
+  const html = renderToStaticMarkup(h(MemoryRouter, null, h(InfaqConfirmationSuccess, {
+    result: {
+      kodeReferensi: 'INF-20261216-01',
+      donorName: 'Ahmad Fauzi',
+      whatsappNumber: '6281234567890',
+      claimedAmount: 250000,
+      paymentMethod: 'QRIS',
+      dateDisplay: '16 Desember 2026',
+      note: 'Untuk kas masjid',
+      whatsappMessage: 'Assalamu’alaikum Takmir Masjid Al-Hidayah\nKode: INF-20261216-01',
+      whatsappUrl: 'https://wa.me/6281234567890?text=test',
+    },
+    copied: false,
+    onCopy: () => {},
+    onReset: () => {},
+  })))
+
+  assert.match(html, /KONFIRMASI TERCATAT/)
+  assert.match(html, /Terima kasih atas infaq Anda/)
+  assert.match(html, /INF-20261216-01/)
+  assert.match(html, /Rp 250\.000/)
+  assert.match(html, /<a class="infaq-confirm-primary-btn"[^>]*>.*Buka WhatsApp Pengurus/)
+  assert.match(html, /Salin Pesan/)
+  assert.match(html, /<details class="infaq-confirm-preview">/)
+  assert.match(html, /Isi Pesan WhatsApp[\s\S]*Lihat/)
+  assert.match(html, /<pre>Assalamu’alaikum Takmir Masjid Al-Hidayah/)
+  assert.match(html, /Kirim Konfirmasi Infaq Lainnya/)
+  assert.match(html, /Kembali ke Halaman Kontak/)
+  assert.doesNotMatch(html, /<select\b|type="(date|time|month)"|<datalist\b/i)
+
+  const order = ['Nama Pemberi Infaq', 'Nominal', 'Nomor WhatsApp', 'Tanggal', 'Metode Pembayaran', 'Catatan']
+  const positions = order.map((label) => html.indexOf(`<dt>${label}</dt>`))
+  assert.ok(positions.every((pos) => pos >= 0), `Label ringkasan tidak lengkap: ${positions}`)
+  for (let i = 1; i < positions.length; i += 1) {
+    assert.ok(positions[i] > positions[i - 1], `Urutan ${order[i]} harus setelah ${order[i - 1]}`)
+  }
+
+  const css = readFileSync(new URL('../src/pages/InfaqConfirmationPage.css', import.meta.url), 'utf8')
+  const mobileBlock = css.slice(css.indexOf('@media (max-width: 767px)'))
+  assert.match(mobileBlock, /\.infaq-confirm-success-actions\s*\{[^}]*display:\s*grid;/)
+  assert.match(mobileBlock, /\.infaq-confirm-success-actions\s+\.infaq-confirm-primary-btn[^}]*flex:\s*0 0 auto;[^}]*width:\s*100%;[^}]*min-height:\s*40px;/)
+  assert.doesNotMatch(mobileBlock, /\.infaq-confirm-success-actions\s*\{[^}]*flex-direction:\s*column;/)
+  assert.match(mobileBlock, /\.infaq-confirm-summary\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/)
+  assert.match(mobileBlock, /\.infaq-confirm-summary dt\s*\{[^}]*font-size:\s*11px;/)
+  assert.match(mobileBlock, /\.infaq-confirm-summary dd\s*\{[^}]*font-size:\s*13px;/)
 })
 
 test('DonationSection di /kontak menghormati toggle QRIS/Bank/WhatsApp, catatan infaq, dan menampilkan CTA /konfirmasi-infaq', async () => {

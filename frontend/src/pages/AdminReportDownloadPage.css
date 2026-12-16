@@ -98,44 +98,294 @@
 .admin-download-error { padding: 10px 12px; border-radius: 9px; color: #a32045; background: #fff1f2; font-size: 12px; line-height: 1.6; }
 
 .admin-download-settings > footer a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 24px; border-radius: 13px; color: #61748f; background: #f1f6fc; font-size: 13px; font-weight: 650; text-decoration: none; }
-.admin-download-sheet { display: flex; flex-direction: column; width: 794px; height: 1123px; padding: 32px; background: white; color: #253247; font-family: "Plus Jakarta Sans", sans-serif; font-size: 11px; line-height: 1.55; }
-.admin-download-sheet--measure { height: auto; }
-.admin-download-sheet-header { display: flex; align-items: center; gap: 18px; flex-shrink: 0; padding: 15px 18px; border-radius: 12px; color: white; background: #006b00; }
-.admin-download-sheet-header img { width: 142px; height: 43px; object-fit: contain; }
-.admin-download-sheet-header strong { font-size: 11px; letter-spacing: .2px; }
-.admin-download-sheet-header h3 { margin: 3px 0; font-size: 23px; line-height: 1.3; }
-.admin-download-sheet-header p { margin: 0; font-size: 10px; color: #e4f6dc; }
+.admin-download-sheet {
+  --sheet-accent: #007e61;
+  --sheet-accent-strong: #006b00;
+  --sheet-header-rule: rgba(0, 107, 0, 0.35);
+  --sheet-border: rgba(0, 126, 97, 0.5);
+  --sheet-thead-bg: #e2f6eb;
+  --sheet-thead-text: #005c3c;
+  --sheet-grid-h: rgba(0, 126, 97, 0.18);
+  --sheet-grid-v: rgba(0, 107, 0, 0.14);
+  --sheet-zebra: #f2fbf6;
+  --sheet-total-bg: #e6f7ee;
+  --sheet-total-border: rgba(0, 107, 0, 0.38);
+  --sheet-footer-border: rgba(0, 107, 0, 0.25);
+  --sheet-muted: #475569;
+  display: flex;
+  flex-direction: column;
+  width: 794px;
+  height: 1123px;
+  padding: 14px 16px 12px;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: 8.5px;
+  line-height: 1.2;
+  overflow: hidden;
+}
+.admin-download-sheet[data-section="expense"] {
+  --sheet-accent: #c90c45;
+  --sheet-accent-strong: #b80d3e;
+  --sheet-header-rule: rgba(201, 12, 69, 0.35);
+  --sheet-border: rgba(201, 12, 69, 0.5);
+  --sheet-thead-bg: #ffe4eb;
+  --sheet-thead-text: #9f0e38;
+  --sheet-grid-h: rgba(201, 12, 69, 0.18);
+  --sheet-grid-v: rgba(201, 12, 69, 0.14);
+  --sheet-zebra: #fff4f6;
+  --sheet-total-bg: #ffe8ee;
+  --sheet-total-border: rgba(201, 12, 69, 0.38);
+  --sheet-footer-border: rgba(201, 12, 69, 0.25);
+  --sheet-muted: #52525b;
+}
+.admin-download-sheet[data-section="monthly"] {
+  --sheet-accent: #1e4fa3;
+  --sheet-accent-strong: #1a3f8f;
+  --sheet-header-rule: rgba(30, 79, 163, 0.35);
+  --sheet-border: rgba(30, 79, 163, 0.48);
+  --sheet-thead-bg: #e4eefc;
+  --sheet-thead-text: #163b7a;
+  --sheet-grid-h: rgba(30, 79, 163, 0.18);
+  --sheet-grid-v: rgba(30, 79, 163, 0.14);
+  --sheet-zebra: #f3f7fe;
+  --sheet-total-bg: #e6effd;
+  --sheet-total-border: rgba(30, 79, 163, 0.38);
+  --sheet-footer-border: rgba(30, 79, 163, 0.25);
+  --sheet-muted: #475569;
+}
+.admin-download-sheet--measure { height: auto; overflow: visible; }
+.admin-download-sheet-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0 0 4px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--sheet-header-rule);
+  text-align: center;
+}
+.admin-download-sheet-header h3 {
+  margin: 0;
+  color: var(--sheet-accent-strong);
+  font-size: 13.5px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.admin-download-sheet-header p {
+  margin: 1.5px 0 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sheet-muted);
+  font-size: 8.5px;
+  line-height: 1.2;
+  font-weight: 600;
+}
 .admin-download-sheet-content { flex: 1; min-height: 0; }
-.admin-download-section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 12px; padding: 8px 12px; border-radius: 8px; color: #087831; background: #edf9ef; }
-.admin-download-section-title h4 { margin: 0; font-size: 17px; }
-.admin-download-section-title span { font-size: 10px; }
-.admin-download-section-title--expense { background: #fff0f3; color: #ba224b; }
-.admin-download-section-title--monthly { background: #eef4fd; color: #2460b4; }
-.admin-download-sheet .admin-download-totals > div { padding: 9px 10px; border: 1px solid #ddebe1; border-radius: 8px; background: #f8fcf9; }
-.admin-download-sheet .admin-download-totals dd { font-size: 14px; }
-.admin-download-sheet-note { margin: 10px 0 14px; font-size: 9px; line-height: 1.6; color: #65798f; }
-.admin-download-sheet table { width: 100%; border-spacing: 0; border-collapse: collapse; table-layout: fixed; }
-.admin-download-sheet th, .admin-download-sheet td { padding: 9px 8px; border-bottom: 1px solid #e4ece7; overflow-wrap: anywhere; vertical-align: top; font-size: 11px; }
-.admin-download-sheet thead th { color: #506a5a; background: #edf6ef; text-align: left; font-size: 10px; font-weight: 700; }
+.admin-download-panel {
+  border: 1px solid var(--sheet-border);
+  border-radius: 5px;
+  overflow: hidden;
+  background: #ffffff;
+}
+.admin-download-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 20px;
+  padding: 0 8px;
+  background: var(--sheet-accent);
+  color: #ffffff;
+}
+.admin-download-panel-header h4 {
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.1;
+  font-weight: 750;
+}
+.admin-download-panel-header strong {
+  font-size: 9px;
+  line-height: 1.1;
+  font-weight: 750;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.admin-download-sheet-note {
+  margin: 4px 0 0;
+  font-size: 7.5px;
+  line-height: 1.3;
+  color: var(--sheet-muted);
+}
+.admin-download-sheet table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 8.5px;
+  line-height: 1.2;
+}
+.admin-download-sheet thead tr {
+  height: 17px;
+  background: var(--sheet-thead-bg);
+  color: var(--sheet-thead-text);
+}
+.admin-download-sheet thead th {
+  padding: 0 5px;
+  font-size: 8.5px;
+  line-height: 1.1;
+  font-weight: 750;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.admin-download-sheet thead th:not(:last-child),
+.admin-download-sheet tbody tr:not(.admin-download-empty) > :is(th, td):not(:last-child),
+.admin-download-sheet tfoot tr > :is(th, td):not(:last-child) {
+  border-right: 1px solid var(--sheet-grid-v);
+}
+.admin-download-sheet tbody th,
+.admin-download-sheet tbody td {
+  padding: 3px 6px;
+  border-top: 1px solid var(--sheet-grid-h);
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  font-size: 8.5px;
+  line-height: 1.25;
+}
 .admin-download-sheet tbody th { text-align: left; font-weight: 600; }
-.admin-download-sheet td:last-child, .admin-download-sheet thead th:last-child { text-align: right; }
-.admin-download-ledger th:nth-child(1) { width: 110px; }
-.admin-download-ledger th:nth-child(2) { width: 166px; }
-.admin-download-ledger th:nth-child(4) { width: 115px; }
-.admin-download-balances th:first-child { width: 238px; }
-.admin-download-balances td { text-align: right; font-size: 10px; }
-.admin-download-balances thead th { text-align: right; }
-.admin-download-balances thead th:first-child { text-align: left; }
-.admin-download-balances small { display: block; margin-bottom: 3px; color: #738898; font-size: 10px; }
-.admin-download-category { color: var(--category-color, #253247); }
-.admin-download-category i { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--category-dot); }
+.admin-download-sheet tbody tr { break-inside: avoid; }
+.admin-download-ledger thead th:nth-child(1) { width: 10%; }
+.admin-download-ledger thead th:nth-child(2) { width: 24%; }
+.admin-download-ledger thead th:nth-child(3) { width: 51.5%; }
+.admin-download-ledger thead th:nth-child(4) { width: 14.5%; }
+.admin-download-cell-date {
+  color: var(--sheet-muted);
+  text-align: left;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.admin-download-cell-category {
+  text-align: left;
+  color: #1e293b;
+}
+.admin-download-cell-description {
+  text-align: left;
+  color: #1e293b;
+  font-weight: 500;
+}
+.admin-download-cell-amount {
+  text-align: right;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.admin-download-balances thead th:nth-child(1) { width: 13.5%; }
+.admin-download-balances thead th:nth-child(2) { width: 28.5%; }
+.admin-download-balances thead th:nth-child(3) { width: 14.5%; }
+.admin-download-balances thead th:nth-child(4) { width: 14.5%; }
+.admin-download-balances thead th:nth-child(5) { width: 14.5%; }
+.admin-download-balances thead th:nth-child(6) { width: 14.5%; }
+.admin-download-balances tbody th,
+.admin-download-balances tbody td {
+  padding: 3.5px 7px;
+  vertical-align: middle;
+}
+.admin-download-balances tbody td:not(.admin-download-cell-month) {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.admin-download-cell-month {
+  text-align: left;
+  color: var(--sheet-muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.admin-download-sheet tbody tr.admin-download-month-break > :is(th, td) {
+  border-top: 1.5px solid var(--sheet-total-border);
+}
+.admin-download-sheet .admin-download-category {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #1e293b;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+.admin-download-sheet .admin-download-category i {
+  flex: 0 0 4.5px;
+  width: 4.5px;
+  height: 4.5px;
+  margin-top: 0.38em;
+  border-radius: 50%;
+  background: var(--sheet-accent);
+}
 .admin-download-sheet tbody tr:not(.admin-download-total-row):not(.admin-download-empty):nth-child(odd) { background: #ffffff; }
-.admin-download-sheet[data-section="income"] tbody tr:not(.admin-download-empty):nth-child(even) { background: rgba(0, 107, 0, 0.045); }
-.admin-download-sheet[data-section="expense"] tbody tr:not(.admin-download-empty):nth-child(even) { background: rgba(209, 44, 82, 0.04); }
-.admin-download-sheet[data-section="monthly"] tbody tr:not(.admin-download-total-row):not(.admin-download-empty):nth-child(even) { background: rgba(36, 96, 180, 0.04); }
-.admin-download-total-row { font-weight: 750; background: #eff8f1; }
-.admin-download-empty td { padding: 28px 12px; color: #748398; text-align: center !important; }
-.admin-download-sheet-footer { display: flex; justify-content: space-between; gap: 12px; flex-shrink: 0; margin-top: 16px; padding-top: 8px; border-top: 1px solid #dce7df; color: #758392; font-size: 9px; }
+.admin-download-sheet[data-section="income"] tbody tr:not(.admin-download-empty):nth-child(even) { background: var(--sheet-zebra); }
+.admin-download-sheet[data-section="expense"] tbody tr:not(.admin-download-empty):nth-child(even) { background: var(--sheet-zebra); }
+.admin-download-sheet[data-section="monthly"] tbody tr:not(.admin-download-total-row):not(.admin-download-empty):nth-child(even) { background: var(--sheet-zebra); }
+.admin-download-sheet[data-section="income"] td.admin-download-amount--income { color: #006b3f; }
+.admin-download-sheet[data-section="expense"] td.admin-download-amount--expense { color: #c90c45; }
+.admin-download-sheet[data-section="monthly"] td.admin-download-amount--opening { color: #475569; }
+.admin-download-sheet[data-section="monthly"] td.admin-download-amount--income { color: #1d4ed8; }
+.admin-download-sheet[data-section="monthly"] td.admin-download-amount--expense { color: #be123c; }
+.admin-download-sheet[data-section="monthly"] td.admin-download-amount--closing { color: #0f294a; font-weight: 750; }
+.admin-download-sheet .admin-download-total-row {
+  background: var(--sheet-total-bg);
+  font-weight: 750;
+}
+.admin-download-sheet .admin-download-total-row > :is(th, td) {
+  padding: 3.5px 7px;
+  border-top: 1px solid var(--sheet-total-border);
+  font-size: 8.5px;
+  line-height: 1.25;
+  vertical-align: middle;
+}
+.admin-download-sheet .admin-download-cell-total-label {
+  text-align: left;
+  color: var(--sheet-accent-strong);
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+.admin-download-sheet .admin-download-total-row td {
+  font-weight: 800;
+}
+.admin-download-sheet tbody tr.admin-download-empty td {
+  padding: 20px 12px;
+  color: var(--sheet-muted);
+  text-align: center;
+  white-space: normal;
+  border-right: 0;
+}
+.admin-download-sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px solid var(--sheet-footer-border);
+  color: var(--sheet-muted);
+  font-size: 7.5px;
+  line-height: 1.1;
+}
+.admin-download-sheet-footer strong {
+  font-weight: 700;
+  color: var(--sheet-muted);
+  white-space: nowrap;
+}
 
 @media (max-width: 1100px) { .admin-download-heading { align-items: flex-start; flex-direction: column; } .admin-download-mode { grid-template-columns: 1fr; } .admin-download-settings-columns { gap: 24px; } }
 @media (max-width: 767px) { .admin-download-back { margin-bottom: 10px; font-size: 13px; } .admin-download-heading { gap: 10px; margin-bottom: 12px; } .admin-download-heading h2 { font-size: 20px; } .admin-download-heading p { display: none; } .admin-download-heading-actions { width: 100%; gap: 8px; } .admin-download-heading-actions a, .admin-download-primary, .admin-download-settings > footer a { min-height: 36px; padding: 7px 12px; border-radius: 10px; font-size: 12.5px; } .admin-download-settings { padding: 14px; border-radius: 16px; } .admin-download-settings-columns { grid-template-columns: 1fr; gap: 16px; } .admin-download-mode { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 14px; } .admin-download-mode label { flex-direction: column; min-height: 38px; text-align: center; font-size: 11px; } .admin-download-document-summary { padding: 14px; border-radius: 14px; } .admin-download-document-summary dl { grid-template-columns: 1fr 1fr; gap: 10px; } .admin-download-orientation > div { grid-template-columns: 1fr; gap: 8px; } .admin-download-preview-pages { padding: 10px; } }

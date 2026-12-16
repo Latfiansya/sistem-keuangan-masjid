@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
@@ -152,9 +153,29 @@ test('mode API menghasilkan nama file dan lembar cetak bersih tanpa kata mock/si
     assert.doesNotMatch(doc.note, /mock|simulasi/i)
 
     const sheetHtml = renderToStaticMarkup(h(ApiSheet, { document: doc, page: { sectionId: 'income', title: 'Kas Masuk', rows: [], number: 1 }, pageCount: 1 }))
+    assert.match(sheetHtml, /<h3>MASJID AL-HIDAYAH<\/h3>/)
+    assert.match(sheetHtml, /Laporan Keuangan · Oktober 2026/)
+    assert.doesNotMatch(sheetHtml, /<img\b|MASJID AL-HIDAYAH SOROLATEN|admin-download-totals|admin-download-sheet-note|TOTAL KAS MASUK/)
     assert.match(sheetHtml, /Laporan Keuangan Masjid Al-Hidayah · Nominal dalam Rupiah/)
+    assert.match(sheetHtml, /Hal\. 1 \/ 1/)
     assert.match(sheetHtml, /Tidak ada transaksi untuk jenis laporan dan periode ini\./)
     assert.doesNotMatch(sheetHtml, /SIMULASI|MOCK|Data contoh|Bukan laporan resmi|PostgreSQL|APPEND-ONLY/i)
+
+    const incomeRows = doc.sections.find((section) => section.id === 'income').rows
+    const incomeMidHtml = renderToStaticMarkup(h(ApiSheet, { document: doc, page: { sectionId: 'income', title: 'Kas Masuk', rows: incomeRows.slice(0, 1), number: 1, sectionPageNumber: 1, sectionPageCount: 2, isSectionFirst: true, isSectionLast: false }, pageCount: 2 }))
+    assert.doesNotMatch(incomeMidHtml, /TOTAL KAS MASUK|Lanjutan/)
+    assert.match(incomeMidHtml, /\d{2}\/10\/2026/)
+    assert.doesNotMatch(incomeMidHtml, /class="admin-download-category"[^>]*style=/)
+
+    const incomeLastHtml = renderToStaticMarkup(h(ApiSheet, { document: doc, page: { sectionId: 'income', title: 'Kas Masuk', rows: incomeRows, number: 2, sectionPageNumber: 2, sectionPageCount: 2, isSectionFirst: false, isSectionLast: true }, pageCount: 2 }))
+    assert.match(incomeLastHtml, /Kas Masuk · Lanjutan/)
+    assert.match(incomeLastHtml, /<tfoot>[\s\S]*TOTAL KAS MASUK[\s\S]*1\.791\.500/)
+
+    const expenseDoc = apiDownload.buildAdminDownloadDocument(report, october, ['expense'])
+    const expenseHtml = renderToStaticMarkup(h(ApiSheet, { document: expenseDoc, page: { sectionId: 'expense', title: 'Kas Keluar', rows: expenseDoc.sections[0].rows, number: 1, isSectionLast: true }, pageCount: 1 }))
+    assert.match(expenseHtml, /data-section="expense"/)
+    assert.match(expenseHtml, /TOTAL KAS KELUAR[\s\S]*1\.427\.500/)
+    assert.doesNotMatch(expenseHtml, /class="admin-download-category"[^>]*style=/)
 
     const categories = mockAdminDashboard.categories.map((category) => ({
       ...category,
@@ -203,6 +224,7 @@ test('mode API menghasilkan nama file dan lembar cetak bersih tanpa kata mock/si
     assert.equal(apiDownload.getAdminDownloadFilename(filteredDoc, 'pdf', 1), 'laporan-keuangan-monthly-kas-masjid-2026-10-01--2026-10-31.pdf')
     const filteredSheetHtml = renderToStaticMarkup(h(ApiSheet, { document: filteredDoc, page: { sectionId: 'monthly', title: 'Rekap Bulanan', rows: filteredDoc.sections[0].rows, number: 1 }, pageCount: 1 }))
     assert.match(filteredSheetHtml, /Kategori: Kas Masjid/)
+    assert.match(filteredSheetHtml, /<th scope="col">Bulan<\/th><th scope="col">Kategori Dana<\/th><th scope="col">Saldo Awal<\/th><th scope="col">Pemasukan<\/th><th scope="col">Pengeluaran<\/th><th scope="col">Saldo Akhir<\/th>/)
     assert.doesNotMatch(filteredSheetHtml, /seluruh kategori/)
 
     const landscapeDoc = apiDownload.buildAdminDownloadDocument(report, october, [], { categoryId: 'friday', orientation: 'landscape' })
@@ -216,4 +238,65 @@ test('mode API menghasilkan nama file dan lembar cetak bersih tanpa kata mock/si
   } finally {
     await api.close()
   }
+})
+
+test('kapasitas potret padat memuat September 2026 (14/28/5) & Mei 2026 (14/40/5) tepat 3 halaman dan bebas halaman TOTAL yatim', () => {
+  const makeDoc = (incomeCount, expenseCount, monthlyCount) => ({
+    sections: [
+      { id: 'income', label: 'Kas Masuk', rows: Array.from({ length: incomeCount }, (_, i) => ({ key: `in-${i}` })) },
+      { id: 'expense', label: 'Kas Keluar', rows: Array.from({ length: expenseCount }, (_, i) => ({ key: `out-${i}` })) },
+      { id: 'monthly', label: 'Rekap Bulanan', rows: Array.from({ length: monthlyCount }, (_, i) => ({ key: `m-${i}` })) },
+    ],
+  })
+  const makeMeasures = (doc) => Object.fromEntries(doc.sections.map((section) => [
+    section.id,
+    { capacity: 998, lastPageCapacity: 978, heights: section.rows.map(() => 18) },
+  ]))
+
+  for (const counts of [[14, 28, 5], [14, 40, 5], [17, 33, 5]]) {
+    const doc = makeDoc(...counts)
+    const pages = paginateAdminDownload(doc, makeMeasures(doc))
+    assert.deepEqual(pages.map((p) => p.sectionId), ['income', 'expense', 'monthly'])
+    assert.ok(pages.every((p) => p.isSectionFirst && p.isSectionLast && p.sectionPageCount === 1))
+  }
+
+  // 55 baris × 18px = 990px (muat di capacity 998, tetapi melebihi lastPageCapacity 978) -> 54 + 1 (tanpa halaman TOTAL kosong).
+  const boundaryDoc = { sections: [{ id: 'expense', label: 'Kas Keluar', rows: Array.from({ length: 55 }, (_, i) => ({ key: `e-${i}` })) }] }
+  const boundaryPages = paginateAdminDownload(boundaryDoc, { expense: { capacity: 998, lastPageCapacity: 978, heights: Array(55).fill(18) } })
+  assert.deepEqual(boundaryPages.map((p) => [p.rows.length, p.isSectionLast, p.sectionPageNumber]), [[54, false, 1], [1, true, 2]])
+
+  // validateAdminDownloadSheets menolak tfoot atau catatan yang melewati batas atas footer.
+  const singleDoc = { sections: [{ id: 'income', label: 'Kas Masuk', rows: [{ key: 'r1' }] }] }
+  const singlePages = paginateAdminDownload(singleDoc, { income: { capacity: 998, lastPageCapacity: 978, heights: [18] } })
+  const makeSheet = ({ rowBottom = 100, tfootBottom = null, noteBottom = null, footerTop = 1090 }) => ({
+    dataset: { section: 'income' },
+    matches: () => true,
+    querySelector: (selector) => {
+      if (selector === '.admin-download-sheet-footer') return { getBoundingClientRect: () => ({ top: footerTop }) }
+      if (selector === 'tfoot' && tfootBottom !== null) return { getBoundingClientRect: () => ({ bottom: tfootBottom }) }
+      if (selector === '.admin-download-sheet-note' && noteBottom !== null) return { getBoundingClientRect: () => ({ bottom: noteBottom }) }
+      return null
+    },
+    querySelectorAll: () => [{ dataset: { exportRow: 'r1' }, getBoundingClientRect: () => ({ bottom: rowBottom }) }],
+  })
+  assert.doesNotThrow(() => validateAdminDownloadSheets(singleDoc, singlePages, [makeSheet({ tfootBottom: 1090 })]))
+  assert.throws(() => validateAdminDownloadSheets(singleDoc, singlePages, [makeSheet({ tfootBottom: 1092 })]), /melewati batas/)
+  assert.throws(() => validateAdminDownloadSheets(singleDoc, singlePages, [makeSheet({ noteBottom: 1095 })]), /melewati batas/)
+})
+
+test('CSS tema potret mengisolasi warna Merah (expense) dan Biru (monthly) tanpa warna hijau', () => {
+  const css = readFileSync(new URL('../src/pages/AdminReportDownloadPage.css', import.meta.url), 'utf8')
+  const expenseBlock = css.match(/\.admin-download-sheet\[data-section="expense"\]\s*\{[^}]*\}/)?.[0] || ''
+  const monthlyBlock = css.match(/\.admin-download-sheet\[data-section="monthly"\]\s*\{[^}]*\}/)?.[0] || ''
+  assert.ok(expenseBlock.length > 0 && monthlyBlock.length > 0)
+  const forbiddenGreen = /#(006b00|008b43|007e61|006b3f|005c3c|edf9ef|eff8f1|e2f6eb|f2fbf6|e6f7ee)\b|rgba\(0,\s*(107|126),/i
+  assert.doesNotMatch(expenseBlock, forbiddenGreen)
+  assert.doesNotMatch(monthlyBlock, forbiddenGreen)
+  assert.match(css, /\.admin-download-sheet\[data-section="expense"\]\s+td\.admin-download-amount--expense\s*\{\s*color:\s*#c90c45;/)
+  assert.match(css, /\.admin-download-sheet\[data-section="monthly"\]\s+td\.admin-download-amount--opening\s*\{\s*color:\s*#475569;/)
+  assert.match(css, /\.admin-download-sheet\[data-section="monthly"\]\s+td\.admin-download-amount--income\s*\{\s*color:\s*#1d4ed8;/)
+  assert.match(css, /\.admin-download-sheet\[data-section="monthly"\]\s+td\.admin-download-amount--expense\s*\{\s*color:\s*#be123c;/)
+  assert.match(css, /\.admin-download-sheet\[data-section="monthly"\]\s+td\.admin-download-amount--closing\s*\{\s*color:\s*#0f294a;/)
+  assert.match(css, /\.admin-download-sheet\s+\.admin-download-category\s*\{[^}]*margin:\s*0;[^}]*padding:\s*0;[^}]*border:\s*0;[^}]*color:\s*#1e293b;/)
+  assert.match(css, /\.admin-download-sheet\s+\.admin-download-category i\s*\{[^}]*background:\s*var\(--sheet-accent\);/)
 })

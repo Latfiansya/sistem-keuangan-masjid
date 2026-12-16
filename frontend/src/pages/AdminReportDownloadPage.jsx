@@ -108,14 +108,35 @@ function DownloadContent({ report, settings, onChange, preview: isPreview }) {
     async function prepare() {
       try {
         await document.fonts.ready
-        await document.fonts.load('600 12px "Plus Jakarta Sans"')
+        await Promise.all([
+          document.fonts.load('600 12px "Plus Jakarta Sans"'),
+          document.fonts.load('700 12px "Plus Jakarta Sans"'),
+        ])
         operation.signal.throwIfAborted()
         const measures = Object.fromEntries([...measurement.current.querySelectorAll('.admin-download-sheet')].map((sheet) => {
           const rows = [...sheet.querySelectorAll('[data-export-row]')]
-          const table = sheet.querySelector('tbody')
+          const tbody = sheet.querySelector('tbody')
+          const panel = sheet.querySelector('.admin-download-panel')
           const footer = sheet.querySelector('.admin-download-sheet-footer')
-          const capacity = ADMIN_REPORT_PAGE.height - (table.getBoundingClientRect().top - sheet.getBoundingClientRect().top) - footer.getBoundingClientRect().height - parseFloat(getComputedStyle(footer).marginTop) - parseFloat(getComputedStyle(sheet).paddingBottom) - 4
-          return [sheet.dataset.section, { capacity, heights: rows.map((row) => row.getBoundingClientRect().height) }]
+          const tfoot = sheet.querySelector('tfoot')
+          const trailingNote = sheet.querySelector('.admin-download-sheet-note')
+          const sheetRect = sheet.getBoundingClientRect()
+          const tbodyTop = tbody ? tbody.getBoundingClientRect().top - sheetRect.top : 0
+          const panelBorderBottom = panel ? parseFloat(getComputedStyle(panel).borderBottomWidth) || 0 : 0
+          const footerHeight = footer ? footer.getBoundingClientRect().height : 0
+          const footerGap = footer ? 6 : 0
+          const paddingBottom = parseFloat(getComputedStyle(sheet).paddingBottom) || 0
+          const tfootHeight = tfoot ? tfoot.getBoundingClientRect().height : 0
+          const trailingNoteHeight = trailingNote
+            ? trailingNote.getBoundingClientRect().height + (parseFloat(getComputedStyle(trailingNote).marginTop) || 0)
+            : 0
+          const capacity = ADMIN_REPORT_PAGE.height - tbodyTop - panelBorderBottom - footerHeight - footerGap - paddingBottom - 4
+          const lastPageExtra = tfootHeight + trailingNoteHeight
+          return [sheet.dataset.section, {
+            capacity,
+            lastPageCapacity: Math.max(1, capacity - lastPageExtra),
+            heights: rows.map((row) => row.getBoundingClientRect().height),
+          }]
         }))
         setLayout({ document: documentData, pages: paginateAdminDownload(documentData, measures), error: '' })
       } catch (cause) { if (!operation.signal.aborted) setLayout({ document: documentData, pages: [], error: cause.message }) }
@@ -250,7 +271,7 @@ function DownloadContent({ report, settings, onChange, preview: isPreview }) {
       <section className="admin-download-document-summary" aria-label="Ringkasan dokumen"><dl><div><dt>Periode</dt><dd>{period}</dd></div><div><dt>Kategori</dt><dd>{documentData.categoryLabel || 'Semua Kategori'}</dd></div><div><dt>Tata letak</dt><dd>{orientationLabel}</dd></div><div><dt>Format</dt><dd>{format.toUpperCase()}{format === 'png' && pages.length > 1 ? ' dalam ZIP' : ''}</dd></div><div><dt>Jumlah halaman</dt><dd>{preparing ? 'Menghitung…' : `${pages.length} halaman`}</dd></div></dl><p>{documentData.transactions.filter((item) => item.type === 'income').length} transaksi masuk · {documentData.transactions.filter((item) => item.type === 'expense').length} transaksi keluar · {isLandscape ? 'A4 lanskap 297 × 210 mm.' : 'A4 potret 210 × 297 mm.'} {format === 'pdf' ? 'PDF berbasis gambar.' : isLandscape ? 'PNG 2245 × 1587 piksel per halaman.' : 'PNG 1588 × 2246 piksel per halaman.'}{dataSource === 'mock' ? ' Data simulasi, termasuk perubahan sesi; bukan laporan resmi.' : ''}</p></section>
       <p className="admin-download-progress" role="status" aria-live="polite">{preparing ? 'Menyiapkan seluruh halaman pratinjau…' : progress}</p>{(error || layoutError) && <p className="admin-download-error" role="alert">{error || layoutError}</p>}
       <div className="admin-download-preview-pages" ref={preview}>{pages.map((page) => <PreviewPage key={page.number} document={documentData} landscapeReport={landscapeResult.report} page={page} pageCount={pages.length} isLandscape={isLandscape} />)}</div>
-      {!isLandscape && <div ref={measurement} className="admin-download-measurement" aria-hidden="true" inert>{documentData.sections.map((section) => <AdminDownloadSheet key={section.id} document={documentData} page={{ sectionId: section.id, title: section.label, rows: section.rows, number: 1 }} pageCount={1} measuring />)}</div>}
+      {!isLandscape && <div ref={measurement} className="admin-download-measurement" aria-hidden="true" inert>{documentData.sections.map((section) => <AdminDownloadSheet key={section.id} document={documentData} page={{ sectionId: section.id, title: section.label, rows: section.rows, number: 1, sectionPageNumber: 1, sectionPageCount: 1, isSectionFirst: true, isSectionLast: true }} pageCount={1} measuring />)}</div>}
     </>}
     {toast && <div className={`admin-report-toast admin-report-toast--${toast.type}`} role="status" aria-live="polite">{toast.type === 'success' ? <ArrowDownToLine size={22} aria-hidden="true" /> : <CircleAlert size={22} aria-hidden="true" />}<span>{toast.message}</span></div>}
   </div>

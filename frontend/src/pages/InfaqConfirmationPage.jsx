@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  ChevronDown,
   CircleAlert,
   Copy,
   ExternalLink,
@@ -33,6 +34,118 @@ const INITIAL_FORM = {
   paymentMethod: 'Transfer Bank',
   note: '',
   website: '',
+}
+
+export function InfaqConfirmationSuccess({ result, copied, onCopy, onReset }) {
+  const [previewOpen, setPreviewOpen] = useState(
+    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches
+  )
+
+  return (
+    <section className="infaq-confirm-card infaq-confirm-success" aria-live="polite">
+      <div className="infaq-confirm-success-head">
+        <span className="infaq-confirm-success-icon" aria-hidden="true">
+          <CheckCircle2 size={24} />
+        </span>
+        <div>
+          <p className="infaq-confirm-eyebrow">KONFIRMASI TERCATAT</p>
+          <h2>Terima kasih atas infaq Anda</h2>
+          <p>Data konfirmasi Anda telah tersimpan dengan kode referensi berikut.</p>
+        </div>
+      </div>
+
+      <div className="infaq-confirm-ref-box">
+        <span>Kode Referensi</span>
+        <strong>{result.kodeReferensi}</strong>
+      </div>
+
+      <dl className="infaq-confirm-summary">
+        <div>
+          <dt>Nama Pemberi Infaq</dt>
+          <dd>{result.donorName}</dd>
+        </div>
+        <div>
+          <dt>Nominal</dt>
+          <dd className="infaq-confirm-summary-amount">{formatRupiah(result.claimedAmount)}</dd>
+        </div>
+        <div>
+          <dt>Nomor WhatsApp</dt>
+          <dd className="infaq-confirm-summary-num">{result.whatsappNumber || '-'}</dd>
+        </div>
+        <div>
+          <dt>Tanggal</dt>
+          <dd>{result.dateDisplay}</dd>
+        </div>
+        <div className="infaq-confirm-summary-full">
+          <dt>Metode Pembayaran</dt>
+          <dd>{result.paymentMethod}</dd>
+        </div>
+        {result.note && (
+          <div className="infaq-confirm-summary-full">
+            <dt>Catatan</dt>
+            <dd>{result.note}</dd>
+          </div>
+        )}
+      </dl>
+
+      <aside className="infaq-confirm-proof-reminder">
+        <ShieldCheck size={18} aria-hidden="true" />
+        <div>
+          <strong>Langkah terakhir: kirim bukti transfer / QRIS di WhatsApp</strong>
+          <p>
+            Jika tab WhatsApp tidak terbuka otomatis, klik tombol <strong>Buka WhatsApp Pengurus</strong> di bawah ini, lalu lampirkan foto/tangkapan layar bukti pembayaran Anda pada chat tersebut.
+          </p>
+        </div>
+      </aside>
+
+      <div className="infaq-confirm-success-actions">
+        {result.whatsappUrl && (
+          <a
+            className="infaq-confirm-primary-btn"
+            href={result.whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MessageCircle size={16} aria-hidden="true" />
+            Buka WhatsApp Pengurus
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        )}
+        <button
+          type="button"
+          className="infaq-confirm-secondary-btn"
+          onClick={onCopy}
+        >
+          {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+          {copied ? 'Pesan Tersalin' : 'Salin Pesan'}
+        </button>
+      </div>
+
+      <details
+        className="infaq-confirm-preview"
+        open={previewOpen}
+        onToggle={(event) => setPreviewOpen(event.currentTarget.open)}
+      >
+        <summary>
+          <span>Isi Pesan WhatsApp</span>
+          <span className="infaq-confirm-preview-toggle">
+            {previewOpen ? 'Sembunyikan' : 'Lihat'}
+            <ChevronDown size={15} aria-hidden="true" />
+          </span>
+        </summary>
+        <pre>{result.whatsappMessage}</pre>
+      </details>
+
+      <div className="infaq-confirm-success-footer">
+        <button type="button" className="infaq-confirm-text-btn" onClick={onReset}>
+          Kirim Konfirmasi Infaq Lainnya
+        </button>
+        <Link to="/kontak" className="infaq-confirm-text-btn">
+          Kembali ke Halaman Kontak
+        </Link>
+      </div>
+    </section>
+  )
 }
 
 export default function InfaqConfirmationPage() {
@@ -94,6 +207,9 @@ export default function InfaqConfirmationPage() {
       const response = await submitPublicInfaqConfirmation(values)
       setResult(response)
       setCopied(false)
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
       if (waWindow && !waWindow.closed) {
         if (response?.whatsappUrl) {
           waWindow.opener = null
@@ -174,99 +290,13 @@ export default function InfaqConfirmationPage() {
             </Link>
           </section>
         ) : result ? (
-          <section className="infaq-confirm-card infaq-confirm-success" aria-live="polite">
-            <div className="infaq-confirm-success-head">
-              <span className="infaq-confirm-success-icon" aria-hidden="true">
-                <CheckCircle2 size={28} />
-              </span>
-              <div>
-                <p className="infaq-confirm-eyebrow">KONFIRMASI TERCATAT</p>
-                <h2>Terima kasih atas infaq Anda</h2>
-                <p>Data konfirmasi Anda telah tersimpan dengan kode referensi berikut.</p>
-              </div>
-            </div>
-
-            <div className="infaq-confirm-ref-box">
-              <span>Kode Referensi</span>
-              <strong>{result.kodeReferensi}</strong>
-            </div>
-
-            <dl className="infaq-confirm-summary">
-              <div>
-                <dt>Nama Pemberi Infaq</dt>
-                <dd>{result.donorName}</dd>
-              </div>
-              <div>
-                <dt>Nomor WhatsApp</dt>
-                <dd>{result.whatsappNumber || '-'}</dd>
-              </div>
-              <div>
-                <dt>Tanggal</dt>
-                <dd>{result.dateDisplay}</dd>
-              </div>
-              <div>
-                <dt>Nominal</dt>
-                <dd>{formatRupiah(result.claimedAmount)}</dd>
-              </div>
-              <div>
-                <dt>Metode Pembayaran</dt>
-                <dd>{result.paymentMethod}</dd>
-              </div>
-              {result.note && (
-                <div className="infaq-confirm-summary-full">
-                  <dt>Catatan</dt>
-                  <dd>{result.note}</dd>
-                </div>
-              )}
-            </dl>
-
-            <aside className="infaq-confirm-proof-reminder">
-              <ShieldCheck size={20} aria-hidden="true" />
-              <div>
-                <strong>Langkah terakhir: kirim bukti transfer / QRIS di WhatsApp</strong>
-                <p>
-                  Jika tab WhatsApp tidak terbuka otomatis, klik tombol <strong>Buka WhatsApp Pengurus</strong> di bawah ini, lalu lampirkan foto/tangkapan layar bukti pembayaran Anda pada chat tersebut.
-                </p>
-              </div>
-            </aside>
-
-            <div className="infaq-confirm-success-actions">
-              {result.whatsappUrl && (
-                <a
-                  className="infaq-confirm-primary-btn"
-                  href={result.whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <MessageCircle size={18} aria-hidden="true" />
-                  Buka WhatsApp Pengurus
-                  <ExternalLink size={15} aria-hidden="true" />
-                </a>
-              )}
-              <button
-                type="button"
-                className="infaq-confirm-secondary-btn"
-                onClick={handleCopyMessage}
-              >
-                {copied ? <Check size={17} aria-hidden="true" /> : <Copy size={17} aria-hidden="true" />}
-                {copied ? 'Pesan Tersalin' : 'Salin Pesan'}
-              </button>
-            </div>
-
-            <div className="infaq-confirm-preview">
-              <h3>Isi Pesan WhatsApp</h3>
-              <pre>{result.whatsappMessage}</pre>
-            </div>
-
-            <div className="infaq-confirm-success-footer">
-              <button type="button" className="infaq-confirm-text-btn" onClick={handleResetForm}>
-                Kirim Konfirmasi Infaq Lainnya
-              </button>
-              <Link to="/kontak" className="infaq-confirm-text-btn">
-                Kembali ke Halaman Kontak
-              </Link>
-            </div>
-          </section>
+          <InfaqConfirmationSuccess
+            key={result.kodeReferensi}
+            result={result}
+            copied={copied}
+            onCopy={handleCopyMessage}
+            onReset={handleResetForm}
+          />
         ) : (
           <div className="infaq-confirm-grid">
             <section className="infaq-confirm-card">

@@ -160,15 +160,54 @@ export function paginateAdminDownload(document, measurements) {
   for (const section of document.sections) {
     const measure = measurements[section.id]
     if (!measure || !(measure.capacity > 0) || measure.heights.length !== section.rows.length) throw new Error('Layout laporan belum siap.')
-    let rows = [], used = 0
-    const push = () => { pages.push({ sectionId: section.id, title: section.label, rows }); rows = []; used = 0 }
-    for (const [index, row] of section.rows.entries()) {
-      const height = measure.heights[index]
-      if (!(height > 0) || height > measure.capacity) throw new Error('Ada baris yang melebihi satu halaman A4. Periksa panjang isi transaksi.')
-      if (rows.length && used + height > measure.capacity) push()
-      rows.push(row); used += height
+    const regularCapacity = measure.capacity
+    const lastPageCapacity = measure.lastPageCapacity === undefined ? regularCapacity : measure.lastPageCapacity
+    if (!(lastPageCapacity > 0)) throw new Error('Layout laporan belum siap.')
+    const lastIndex = section.rows.length - 1
+    for (const [index, height] of measure.heights.entries()) {
+      const limit = index === lastIndex ? lastPageCapacity : regularCapacity
+      if (!(height > 0) || height > limit) {
+        throw new Error('Ada baris yang melebihi satu halaman A4. Periksa panjang isi transaksi.')
+      }
     }
-    if (rows.length || !section.rows.length) push()
+    const sectionPages = []
+    if (!section.rows.length) {
+      sectionPages.push([])
+    } else {
+      let cursor = 0
+      while (cursor < section.rows.length) {
+        let remaining = 0
+        for (let i = cursor; i < section.rows.length; i += 1) remaining += measure.heights[i]
+        if (remaining <= lastPageCapacity) {
+          sectionPages.push(section.rows.slice(cursor))
+          break
+        }
+        let end = cursor
+        let used = 0
+        while (end < section.rows.length && used + measure.heights[end] <= regularCapacity) {
+          used += measure.heights[end]
+          end += 1
+        }
+        // Cegah halaman terakhir yatim tanpa baris bila seluruh sisa muat di halaman biasa tetapi melebihi ruang tfoot/catatan.
+        if (end === section.rows.length && end - cursor > 1) {
+          end -= 1
+        }
+        sectionPages.push(section.rows.slice(cursor, end))
+        cursor = end
+      }
+    }
+    const sectionPageCount = sectionPages.length
+    for (const [index, rows] of sectionPages.entries()) {
+      pages.push({
+        sectionId: section.id,
+        title: section.label,
+        rows,
+        sectionPageNumber: index + 1,
+        sectionPageCount,
+        isSectionFirst: index === 0,
+        isSectionLast: index === sectionPageCount - 1,
+      })
+    }
   }
   return pages.map((page, index) => ({ ...page, number: index + 1 }))
 }
@@ -183,8 +222,14 @@ export function validateAdminDownloadSheets(document, pages, sheets) {
     const actual = [...sheet.querySelectorAll('[data-export-row]')].map((row) => row.dataset.exportRow)
     if (!sheet.matches('.admin-download-sheet') || sheet.dataset.section !== pages[index].sectionId || JSON.stringify(actual) !== JSON.stringify(pages[index].rows.map((row) => row.key))) throw new Error('Halaman pratinjau tidak sesuai dengan data terpilih.')
     const footer = sheet.querySelector('.admin-download-sheet-footer')
-    const rows = [...sheet.querySelectorAll('[data-export-row]')]
-    if (footer && rows.some((row) => row.getBoundingClientRect().bottom > footer.getBoundingClientRect().top + 1)) throw new Error('Isi laporan melewati batas halaman. Buka kembali pengaturan dan coba lagi.')
+    if (footer) {
+      const footerTop = footer.getBoundingClientRect().top + 1
+      const rows = [...sheet.querySelectorAll('[data-export-row]')]
+      const trailing = [sheet.querySelector('tfoot'), sheet.querySelector('.admin-download-sheet-note')].filter(Boolean)
+      if ([...rows, ...trailing].some((node) => node.getBoundingClientRect().bottom > footerTop)) {
+        throw new Error('Isi laporan melewati batas halaman. Buka kembali pengaturan dan coba lagi.')
+      }
+    }
   }
 }
 
