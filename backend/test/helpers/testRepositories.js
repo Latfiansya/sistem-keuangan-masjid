@@ -50,8 +50,8 @@ export function createTestRepositories() {
         role: idx === 0 ? 'Ketua Takmir' : 'Pengurus',
         name: `Pengurus ${idx + 1}`,
       })),
-      contactTitle: 'Hubungi Takmir',
-      contactDescription: 'Informasi kontak resmi masjid.',
+      contactTitle: 'Ingin Berkontribusi?',
+      contactDescription: 'Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq?',
     },
     contact: {
       introduction: 'Informasi kontak resmi takmir masjid.',

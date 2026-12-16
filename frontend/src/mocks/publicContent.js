@@ -51,8 +51,8 @@ export const mockPublicContent = {
       { initials: 'AP', role: 'WAKIL SEKRETARIS', name: 'Aditya Pratama Istawar' },
       { initials: 'AH', role: 'BENDAHARA', name: 'Ardi Hartono' },
     ],
-    contactTitle: 'Ingin berkontribusi sebagai jamaah aktif?',
-    contactDescription: 'Hubungi pengurus takmir untuk informasi keanggotaan, infaq, atau usulan kegiatan.',
+    contactTitle: 'Ingin Berkontribusi?',
+    contactDescription: 'Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq?',
   },
   programs: [
     { title: 'Masjid Inklusi', icon: 'heart', description: 'Lingkungan ibadah yang ramah anak, difabel, dan lansia, terintegrasi dengan fasilitas PAUD dan TPA.' },

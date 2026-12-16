@@ -76,17 +76,11 @@ test('interaksi gate dan laporan pada Chrome terpisah', {
     assert.equal(point.visible, true, selector)
     for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button: 'left', clickCount: 1 })
   }
-  const setDates = async (startDate, endDate) => {
-    await evaluate(`(() => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
-      for (const [label, value] of ${JSON.stringify([['Tanggal awal', startDate], ['Tanggal akhir', endDate]])}) {
-        const input = document.querySelector('input[aria-label="' + label + '"]')
-        setter.call(input, value)
-        input.dispatchEvent(new Event('input', { bubbles: true }))
-      }
-    })()`)
+  const selectMonth = async (label) => {
+    await evaluate('document.querySelector("#financial-month-select").click()')
+    await waitFor('document.querySelectorAll("[role=option]").length > 0')
+    await evaluate(`([...document.querySelectorAll("[role=option]")].find((el) => el.textContent.trim() === ${JSON.stringify(label)})).click()`)
   }
-  const applyDates = () => evaluate('document.querySelector(".financial-custom-range").requestSubmit()')
   const panRight = async (selector) => {
     await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`)
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 })
@@ -214,42 +208,14 @@ test('interaksi gate dan laporan pada Chrome terpisah', {
       assert.equal(await evaluate('document.querySelector(".financial-table--expense .financial-subtotal").textContent'), 'Rp 8.771.500')
       assert.equal(await evaluate('document.querySelector(".financial-summary-table tfoot td:last-child").textContent'), '20.484.700')
       assert.equal(await evaluate('document.querySelector(".financial-export button").disabled'), false)
-      assert.equal(await evaluate('!!document.querySelector(".financial-presets select")'), false)
+      assert.equal(await evaluate('!!document.querySelector(".financial-presets, .financial-custom-range, .financial-apply, select")'), false)
     })
-    await t.test('draft tanggal baru berlaku setelah Terapkan dan saldo awal mengikuti mutasi sebelumnya', async () => {
-      await setDates('2026-04-03', '2026-04-05')
-      assert.equal(await evaluate('document.querySelectorAll(".financial-transactions-table tbody tr").length'), 50)
-      await applyDates()
-      await waitFor('document.querySelectorAll(".financial-transactions-table tbody tr").length === 9')
-      assert.equal(await evaluate('document.querySelector(".financial-summary-table tfoot td:first-of-type").textContent'), '15.445.700')
-      assert.equal(await evaluate('document.querySelector(".financial-summary-table tfoot td:last-child").textContent'), '16.602.700')
-    })
-    await t.test('tanggal terbalik ditolak dan mempertahankan laporan sebelumnya', async () => {
-      await setDates('2026-04-30', '2026-04-01')
-      await applyDates()
-      await waitFor('document.querySelector(".financial-filter-error")?.textContent.includes("tidak boleh melebihi")')
-      assert.equal(await evaluate('document.querySelectorAll(".financial-transactions-table tbody tr").length'), 9)
-    })
-    await t.test('hari kosong dalam April menampilkan tabel kosong dan saldo terbawa', async () => {
-      await setDates('2026-04-04', '2026-04-04')
-      await applyDates()
-      await waitFor('document.querySelectorAll(".financial-table-empty").length === 2')
-      assert.equal(await evaluate('document.querySelector(".financial-summary-table tfoot td:last-child").textContent'), '16.815.700')
-    })
-    await t.test('preset mingguan memakai akhir April dan memperbarui tabel serta ringkasan', async () => {
-      await evaluate(`document.querySelector('.financial-presets button').click()`)
-      await waitFor('document.querySelectorAll(".financial-transactions-table tbody tr").length === 14')
-      assert.equal(await evaluate('document.querySelector(".financial-summary-table tfoot td:last-child").textContent'), '20.484.700')
-    })
-    await t.test('preset tiga bulan dan bulan tanpa data tidak ditampilkan sebagai saldo nol', async () => {
-      await evaluate('document.querySelectorAll(".financial-presets button")[2].click()')
-      await waitFor('document.querySelector(".financial-status")?.textContent.includes("belum lengkap")')
-      assert.equal(await evaluate('document.querySelector(".financial-export button").disabled'), true)
-      assert.equal(await evaluate('document.querySelectorAll(".financial-summary-table").length'), 0)
-      await evaluate(`(() => { const e=document.querySelector('.financial-month select'); e.value='2026-03'; e.dispatchEvent(new Event('change',{bubbles:true})) })()`)
+    await t.test('dropdown Pilih Bulan menampilkan bulan tanpa data sebagai unavailable lalu kembali ke April', async () => {
+      await selectMonth('Maret 2026')
       await waitFor('document.querySelector("#financial-detail-heading").textContent.includes("Maret 2026") && document.querySelector(".financial-status")?.textContent.includes("belum lengkap")')
-      assert.equal(await evaluate('document.querySelectorAll(".financial-transactions-table").length'), 0)
-      await evaluate(`document.querySelectorAll('.financial-presets button')[1].click()`)
+      assert.equal(await evaluate('document.querySelector(".financial-export button").disabled'), true)
+      assert.equal(await evaluate('document.querySelectorAll(".financial-summary-table, .financial-transactions-table").length'), 0)
+      await selectMonth('April 2026')
       await waitFor('document.querySelectorAll(".financial-transactions-table tbody tr").length === 50')
     })
     await t.test('laporan membuka pilihan format dengan PDF aktif dan jumlah lembar aktual', async () => {
@@ -338,35 +304,19 @@ test('interaksi gate dan laporan pada Chrome terpisah', {
       await evaluate('document.querySelector(".report-export-actions > button").click()')
       await waitFor('document.querySelectorAll(".financial-transactions-table tbody tr").length === 50')
     })
-    await t.test('filter kustom tetap sama sepanjang pilihan format dan kedua pratinjau', async () => {
-      await evaluate('document.querySelectorAll(".financial-presets button")[3].click()')
-      await setDates('2026-04-03', '2026-04-05')
-      await applyDates()
-      await waitFor('document.querySelectorAll(".financial-transactions-table tbody tr").length === 9')
+    await t.test('bulan terpilih tetap sama sepanjang pilihan format dan pratinjau', async () => {
       await evaluate('document.querySelector(".financial-export button").click()')
       await waitFor('!!document.querySelector(".report-format-options")')
-      assert.match(await evaluate('document.querySelector(".report-export-period").textContent'), /3–5 April 2026/)
+      assert.match(await evaluate('document.querySelector(".report-export-period").textContent'), /1–30 April 2026/)
       await evaluate('document.querySelector("input[value=pdf]").click()')
       await evaluate('document.querySelector(".report-export-actions .export-button--primary").click()')
       await waitFor('document.querySelectorAll(".report-sheet").length === 1')
-      assert.equal(await evaluate('document.querySelectorAll(".report-sheet [data-transaction-id]").length'), 9)
-      assert.equal(await evaluate('document.querySelector(".financial-summary--sheet tfoot td:first-of-type").textContent'), '15.445.700')
-      checkPdf(await exportCurrent(), 1)
-      await evaluate('document.querySelectorAll(".report-preview-format button")[1].click()')
-      assert.equal(await evaluate('document.querySelector(".financial-summary--sheet tfoot td:last-child").textContent'), '16.602.700')
-      const png = await exportCurrent()
-      assert.equal(png.suggestedFilename, 'laporan-keuangan-masjid-al-hidayah-2026-04-03--2026-04-05.png')
-      checkPng(png.bytes)
+      assert.equal(await evaluate('document.querySelectorAll(".report-sheet [data-transaction-id]").length'), 50)
       await evaluate('document.querySelector(".report-export-header > button").click()')
       await waitFor('!!document.querySelector(".report-format-options")')
-      await evaluate('document.querySelector(".report-export-actions > button").click()')
-      await waitFor('document.querySelectorAll(".financial-transactions-table tbody tr").length === 9')
-      assert.equal(await evaluate(`document.querySelector('input[aria-label="Tanggal awal"]').value`), '2026-04-03')
-      assert.equal(await evaluate(`document.querySelector('input[aria-label="Tanggal akhir"]').value`), '2026-04-05')
-      await evaluate('document.querySelector(".financial-export button").click()')
-      await waitFor('!!document.querySelector(".report-format-options")')
-      await evaluate('document.querySelector(".report-export-actions .export-button--primary").click()')
-      await waitFor('document.querySelectorAll(".report-sheet").length === 1')
+      await evaluate('document.querySelector(".report-export-header > button").click()')
+      await waitFor('document.querySelectorAll(".financial-transactions-table tbody tr").length === 50')
+      assert.equal(await evaluate('document.querySelector("input[name=reportMonth]").value'), '2026-04')
     })
     await t.test('sandi/status tidak ditulis ke URL, storage atau cookie', async () => {
       assert.equal(await evaluate('localStorage.length + sessionStorage.length'), 0)

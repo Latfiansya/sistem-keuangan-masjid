@@ -3,8 +3,10 @@ import { useOutletContext } from 'react-router'
 import Button from '../components/Button.jsx'
 import VisionMission from '../components/VisionMission.jsx'
 
+const OFFICER_CARD_PREFIX_PATTERN = /^\[\[card:[^\]]+\]\]\s*/i
+const DEFAULT_CONTACT_TITLE = 'Ingin Berkontribusi?'
 const DEFAULT_CONTACT_DESCRIPTION =
-  'Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq? Pengurus takmir siap membantu Anda.'
+  'Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq?'
 
 export default function ProfilePage() {
   const { content, error } = useOutletContext()
@@ -13,6 +15,7 @@ export default function ProfilePage() {
   const { profile, statistics, vision, missions } = content
   if (!profile) return <p role="status" className="profile-status page-container">Profil masjid belum tersedia.</p>
   const profileStatistics = statistics.filter((statistic) => ['area', 'capacity'].includes(statistic.id))
+  const contactTitle = profile.contactTitle?.trim() || DEFAULT_CONTACT_TITLE
   const contactDescription = profile.contactDescription?.trim() || DEFAULT_CONTACT_DESCRIPTION
 
   return (
@@ -62,20 +65,25 @@ export default function ProfilePage() {
             <h2 id="management-heading">Takmir {content.name}</h2>
           </div>
           {profile.members.length ? <div className="profile-members">
-            {profile.members.map((member, index) => (
-              <article key={`${member.role}-${member.name}`} className="profile-member" data-reveal style={{ '--reveal-delay': `${index * 60}ms` }}>
-                <p className="profile-member-role">{member.role}</p>
-                <h3>{member.name}</h3>
-                {member.note && <p className="profile-member-note">{member.note}</p>}
-              </article>
-            ))}
+            {profile.members.map((member, index) => {
+              const note = typeof member.note === 'string'
+                ? member.note.replace(OFFICER_CARD_PREFIX_PATTERN, '').trim()
+                : ''
+              return (
+                <article key={`${member.role}-${member.name}`} className="profile-member" data-reveal style={{ '--reveal-delay': `${index * 60}ms` }}>
+                  <p className="profile-member-role">{member.role}</p>
+                  <h3>{member.name}</h3>
+                  {note && <p className="profile-member-note">{note}</p>}
+                </article>
+              )
+            })}
           </div> : <p className="profile-empty">Informasi pengurus belum tersedia.</p>}
         </div>
       </section>
 
       <section className="profile-contact profile-wide-container" aria-labelledby="profile-contact-heading">
         <div className="profile-contact-panel" data-reveal>
-          <h2 id="profile-contact-heading">{profile.contactTitle}</h2>
+          <h2 id="profile-contact-heading">{contactTitle}</h2>
           <p>{contactDescription}</p>
           <Button to="/kontak">Hubungi Takmir</Button>
         </div>

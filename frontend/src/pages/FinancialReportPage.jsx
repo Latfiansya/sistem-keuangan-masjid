@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, CalendarDays, Download } from 'lucide-react'
+import { ArrowLeft, Download } from 'lucide-react'
 import { Link } from 'react-router'
 import FinancialTable from '../components/FinancialTable.jsx'
 import BalanceSummary from '../components/BalanceSummary.jsx'
-import CustomDatePicker from '../components/CustomDatePicker.jsx'
 import CustomSelect from '../components/CustomSelect.jsx'
 import ReportAccessPanel from '../components/ReportAccessPanel.jsx'
 import ReportFormatPicker from '../components/ReportFormatPicker.jsx'
@@ -18,7 +17,7 @@ import {
   PUBLIC_REPORT_DISABLED_MESSAGE,
 } from '../services/reportService.js'
 import { dataSource } from '../utils/env.js'
-import { DEFAULT_REPORT_RANGE, getMonthRange, getPresetRange, validateReportRange } from '../utils/reportCalculations.js'
+import { DEFAULT_REPORT_RANGE, getMonthRange } from '../utils/reportCalculations.js'
 import { formatReportMonth, formatReportPeriod, formatReportYear } from '../utils/reportFormatters.js'
 import { paginateReport } from '../utils/reportPagination.js'
 
@@ -31,9 +30,6 @@ export default function FinancialReportPage() {
   const [view, setView] = useState('report')
   const [format, setFormat] = useState('pdf')
   const [range, setRange] = useState(() => (isMockSource ? { ...DEFAULT_REPORT_RANGE } : undefined))
-  const [draft, setDraft] = useState(() => (isMockSource ? { ...DEFAULT_REPORT_RANGE } : { startDate: '', endDate: '' }))
-  const [activePreset, setActivePreset] = useState('1m')
-  const [filterError, setFilterError] = useState('')
   const [mosqueName, setMosqueName] = useState('Masjid Al-Hidayah')
   const [reportState, setReportState] = useState({ report: null, loading: true, error: '' })
   const heading = useRef(null)
@@ -65,11 +61,6 @@ export default function FinancialReportPage() {
         if (controller.signal.aborted) return
         setAccessState('granted')
         setReportState({ report, loading: false, error: '' })
-        if (report?.range?.startDate && report?.range?.endDate) {
-          setDraft((previous) => (
-            previous.startDate && previous.endDate ? previous : { ...report.range }
-          ))
-        }
       })
       .catch((cause) => {
         if (controller.signal.aborted) return
@@ -84,7 +75,7 @@ export default function FinancialReportPage() {
           return
         }
         setAccessState('granted')
-        setReportState({ report: null, loading: false, error: cause.message })
+        setReportState((previous) => ({ ...previous, loading: false, error: cause.message }))
       })
     return () => controller.abort()
   }, [range, shouldFetchReport])
@@ -94,25 +85,27 @@ export default function FinancialReportPage() {
     setAccessState('granted')
   }
 
-  function applyRange(nextRange, preset) {
-    try {
-      validateReportRange(nextRange)
-      setReportState((previous) => ({ ...previous, loading: true, error: '' }))
-      setRange(nextRange)
-      setDraft({ ...nextRange })
-      setActivePreset(preset)
-      setFilterError('')
-    } catch (cause) { setFilterError(cause.message) }
-  }
-
   const { report, loading, error } = reportState
   const activeRange = range ?? report?.range ?? null
   const pages = useMemo(() => paginateReport(report), [report])
   const canPreview = !loading && !error && pages.length > 0
   const period = activeRange ? formatReportPeriod(activeRange) : 'Periode Terbaru'
   const year = activeRange ? formatReportYear(activeRange) : ''
-  const presetAnchorEnd = report?.coverage?.endDate ?? activeRange?.endDate ?? (isMockSource ? DEFAULT_REPORT_RANGE.endDate : '')
-  const availableMonths = report?.months ?? (isMockSource ? ['2026-04'] : [])
+  const selectedMonth = activeRange?.startDate?.slice(0, 7) ?? activeRange?.endDate?.slice(0, 7) ?? ''
+  const rawMonths = report?.months
+  const availableMonths = useMemo(() => {
+    const list = Array.isArray(rawMonths) && rawMonths.length
+      ? rawMonths
+      : (isMockSource ? ['2026-04'] : [])
+    return [...new Set(list)].sort((a, b) => b.localeCompare(a))
+  }, [rawMonths])
+
+  function handleMonthChange(nextMonth) {
+    if (!nextMonth || nextMonth === selectedMonth) return
+    const nextRange = getMonthRange(nextMonth)
+    setReportState((previous) => ({ ...previous, loading: true, error: '' }))
+    setRange(nextRange)
+  }
 
   if (accessState === 'disabled') {
     return (
@@ -167,54 +160,24 @@ export default function FinancialReportPage() {
         </header>
 
         <section className="financial-filters" aria-labelledby="financial-detail-heading">
-          <div className="financial-filters-top"><div><h2 id="financial-detail-heading">Detail {period}</h2><p>Rincian pemasukan, pengeluaran, dan resume saldo bulan berjalan</p></div><div className="financial-presets" aria-label="Pilihan periode">
-            {[['1w', '1 minggu terakhir'], ['1m', '1 bulan terakhir'], ['3m', '3 bulan terakhir']].map(([id, label]) => <button key={id} type="button" className={activePreset === id ? 'is-active' : ''} aria-pressed={activePreset === id} disabled={!presetAnchorEnd} onClick={() => applyRange(getPresetRange(id, presetAnchorEnd), id)}>{label}</button>)}
-          </div></div>
-          <div className="financial-filters-bottom">
-            <form className="financial-custom-range" onSubmit={(event) => { event.preventDefault(); applyRange({ ...draft }, 'custom') }} noValidate>
-              <span className="financial-range-label"><CalendarDays aria-hidden="true" />Rentang Tanggal:</span>
-              <div className="financial-date-field">
-                <span className="financial-date-field-label">Tanggal Awal</span>
-                <CustomDatePicker
-                  id="financial-start-date"
-                  name="startDate"
-                  compact
-                  value={draft.startDate}
-                  ariaLabel="Tanggal awal"
-                  onChange={(nextDate) => setDraft((previous) => ({ ...previous, startDate: nextDate }))}
-                />
-              </div>
-              <div className="financial-date-field">
-                <span className="financial-date-field-label">Tanggal Akhir</span>
-                <CustomDatePicker
-                  id="financial-end-date"
-                  name="endDate"
-                  compact
-                  value={draft.endDate}
-                  ariaLabel="Tanggal akhir"
-                  onChange={(nextDate) => setDraft((previous) => ({ ...previous, endDate: nextDate }))}
-                />
-              </div>
-              <button type="submit" className="financial-apply">Terapkan</button>
-            </form>
-            <div className="financial-month">
-              <span>Pilih Bulan:</span>
-              <CustomSelect
-                id="financial-month-select"
-                name="reportMonth"
-                compact
-                disabled={!availableMonths.length}
-                ariaLabel="Pilih bulan laporan"
-                placeholder="Pilih bulan"
-                value={activePreset === 'month' || activePreset === '1m' ? (activeRange?.endDate?.slice(0, 7) ?? '') : ''}
-                options={availableMonths.map((month) => ({ value: month, label: formatReportMonth(month) }))}
-                onChange={(nextMonth) => {
-                  if (nextMonth) applyRange(getMonthRange(nextMonth), 'month')
-                }}
-              />
-            </div>
+          <div className="financial-filters-header">
+            <h2 id="financial-detail-heading">Detail {period}</h2>
+            <p>Rincian pemasukan, pengeluaran, dan resume saldo bulan berjalan</p>
           </div>
-          {filterError && <p role="alert" className="financial-filter-error">{filterError}</p>}
+          <div className="financial-month">
+            <span>Pilih Bulan:</span>
+            <CustomSelect
+              id="financial-month-select"
+              name="reportMonth"
+              compact
+              disabled={!availableMonths.length}
+              ariaLabel="Pilih bulan laporan"
+              placeholder="Pilih bulan"
+              value={selectedMonth}
+              options={availableMonths.map((month) => ({ value: month, label: formatReportMonth(month) }))}
+              onChange={handleMonthChange}
+            />
+          </div>
         </section>
 
         <div className="financial-results" aria-busy={loading}>

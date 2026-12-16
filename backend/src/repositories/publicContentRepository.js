@@ -32,6 +32,12 @@ function buildInitials(name = '') {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }
 
+const OFFICER_CARD_PREFIX_PATTERN = /^\[\[card:[^\]]+\]\]\s*/i
+
+function stripOfficerCardPrefix(value) {
+  return typeof value === 'string' ? value.replace(OFFICER_CARD_PREFIX_PATTERN, '').trim() : ''
+}
+
 function isUnknownColumnError(error) {
   return error?.errno === 1054 || error?.code === 'ER_BAD_FIELD_ERROR'
 }
@@ -250,14 +256,17 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
             description: row.deskripsi || '',
           })),
           managementPeriod: profil?.periode_pengurus || '',
-          members: pengurusRows.map((row) => ({
-            initials: buildInitials(row.nama),
-            role: row.jabatan,
-            name: row.nama,
-            ...(row.keterangan ? { note: row.keterangan } : {}),
-          })),
-          contactTitle: 'Hubungi Takmir',
-          contactDescription: '',
+          members: pengurusRows.map((row) => {
+            const note = stripOfficerCardPrefix(row.keterangan)
+            return {
+              initials: buildInitials(row.nama),
+              role: row.jabatan,
+              name: row.nama,
+              ...(note ? { note } : {}),
+            }
+          }),
+          contactTitle: 'Ingin Berkontribusi?',
+          contactDescription: 'Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq?',
         },
         contact: {
           introduction: '',

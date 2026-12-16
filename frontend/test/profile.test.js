@@ -48,17 +48,23 @@ test('Profil mengikuti periode final, tujuh pengurus dan linimasa sumber', async
   assert.equal((html.match(/class="profile-timeline-row"/g) || []).length, 2)
   assert.equal((html.match(/<h1\b/g) || []).length, 1)
   assert.ok(html.includes('href="/kontak"'))
+  assert.match(html, /<h2 id="profile-contact-heading">Ingin Berkontribusi\?<\/h2>/)
+  assert.match(html, /Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq\?/)
+  assert.doesNotMatch(html, /Pengurus takmir siap membantu Anda/)
 
-  // Mode API mengirim contactDescription kosong tetap mendapat fallback ramah.
+  // Mode API mengirim contactTitle/contactDescription kosong & note ber-prefix [[card:...]] tetap bersih.
   const apiLike = structuredClone(content)
-  apiLike.profile.contactTitle = 'Hubungi Takmir'
+  apiLike.profile.contactTitle = ''
   apiLike.profile.contactDescription = ''
   apiLike.profile.members = [
-    { role: 'KETUA', name: 'A' },
-    { role: 'BENDAHARA', name: 'B' },
+    { role: 'KETUA', name: 'A', note: '[[card:white]]' },
+    { role: 'BENDAHARA', name: 'B', note: '[[card:lime]] ( Kepala Dukuh )' },
   ]
   const apiHtml = renderPage(ProfilePage, { content: apiLike, error: '' })
-  assert.match(apiHtml, /Pengurus takmir siap membantu Anda\./)
+  assert.match(apiHtml, /<h2 id="profile-contact-heading">Ingin Berkontribusi\?<\/h2>/)
+  assert.match(apiHtml, /Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq\?/)
+  assert.doesNotMatch(apiHtml, /\[\[card:|Pengurus takmir siap membantu Anda/)
+  assert.match(apiHtml, /\( Kepala Dukuh \)/)
   assert.equal((apiHtml.match(/class="profile-member"/g) || []).length, 2)
 })
 

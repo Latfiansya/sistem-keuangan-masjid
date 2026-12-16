@@ -189,7 +189,32 @@ test('createPublicContentRepository memakai 1 koneksi client secara berurutan ta
   assert.equal(queriedSql.some((sql) => sql.includes('keu_masjid.')), false)
   assert.equal(content.heroDescription, 'Tagline Beranda')
   assert.equal(content.profile.introduction, 'Deskripsi Lengkap Profil')
+  assert.equal(content.profile.contactTitle, 'Ingin Berkontribusi?')
+  assert.equal(
+    content.profile.contactDescription,
+    'Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq?'
+  )
   assert.equal(content.statistics.find((item) => item.id === 'area')?.label, 'Luas Bangunan')
+
+  const repoWithLegacyOfficerTag = createPublicContentRepository({
+    async getConnection() {
+      return {
+        async query(sql) {
+          if (sql.includes('FROM m_pengurus')) {
+            return [[
+              { id: 1, nama: 'Jiyamta', jabatan: 'KETUA', keterangan: '[[card:white]]', urutan: 1 },
+              { id: 2, nama: 'Tri', jabatan: 'PELINDUNG', keterangan: '[[card:lime]] ( Kepala Dukuh )', urutan: 2 },
+            ], []]
+          }
+          return [[], []]
+        },
+        release() {},
+      }
+    },
+  })
+  const publicWithOfficers = await repoWithLegacyOfficerTag.findPublicContent()
+  assert.equal('note' in publicWithOfficers.profile.members[0], false)
+  assert.equal(publicWithOfficers.profile.members[1].note, '( Kepala Dukuh )')
 })
 
 test('GET /api/public/content menyertakan hingga 4 rekening terverifikasi, menyaring data tidak terverifikasi, dan fallback aman', async () => {
