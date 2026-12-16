@@ -19,10 +19,12 @@ export default function HomePage() {
   return (
     <>
       <section className="hero" aria-labelledby="hero-heading">
-        <img className="hero-image" src={uploadedPhoto || '/assets/masjid-background.webp'} width="1928" height="1089" alt="Masjid Al-Hidayah Sorolaten" fetchPriority="high" />
-        {showBuildingOverlay && <div className="hero-building-layer" aria-hidden="true">
-          <img className="hero-building-overlay" src="/assets/masjid-hero-overlay.webp" width="3456" height="2232" alt="" />
-        </div>}
+        <div className="hero-media">
+          <img className="hero-image" src={uploadedPhoto || '/assets/masjid-background.webp'} width="1928" height="1089" alt="Masjid Al-Hidayah Sorolaten" fetchPriority="high" />
+          {showBuildingOverlay && <div className="hero-building-layer" aria-hidden="true">
+            <img className="hero-building-overlay" src="/assets/masjid-hero-overlay.webp" width="3456" height="2232" alt="" />
+          </div>}
+        </div>
         <div className="hero-copy">
           <h1 id="hero-heading">MASJID<br />AL-HIDAYAH</h1>
           <p>{content.heroDescription}</p>
@@ -34,9 +36,9 @@ export default function HomePage() {
       </section>
 
       <section className="statistics page-container" aria-label="Sekilas masjid">
-        {content.statistics.map(({ label, value, icon }) => {
+        {content.statistics.map(({ label, value, icon }, index) => {
           const Icon = icons[icon]
-          return <div className="stat-card" key={label}><Icon aria-hidden="true" /><p>{label}</p><strong>{value}</strong></div>
+          return <div className="stat-card" key={label} data-reveal style={{ '--reveal-delay': `${index * 60}ms` }}><Icon aria-hidden="true" /><p>{label}</p><strong>{value}</strong></div>
         })}
       </section>
 
@@ -44,12 +46,12 @@ export default function HomePage() {
       <AgendaSummary agenda={content.agenda} />
 
       <section className="prosperity-section" aria-labelledby="prosperity-heading">
-        <h2 id="prosperity-heading">Kemakmuran Masjid</h2>
+        <h2 id="prosperity-heading" data-reveal>Kemakmuran Masjid</h2>
         <div className="program-grid">
           {content.programs.map(({ title, description, icon }, index) => {
             const Icon = icons[icon]
             return (
-              <article key={title} className={`program-card${index === 1 ? ' program-card--featured' : ''}`}>
+              <article key={title} className={`program-card${index === 1 ? ' program-card--featured' : ''}`} data-reveal style={{ '--reveal-delay': `${index * 60}ms` }}>
                 <div className="program-heading"><h3>{title}</h3><Icon aria-hidden="true" /></div>
                 <p>{description}</p>
               </article>
@@ -60,7 +62,7 @@ export default function HomePage() {
 
       {isPublicReportEnabled(content) && (
         <section className="finance-cta" aria-labelledby="finance-heading">
-          <div>
+          <div className="page-container" data-reveal>
             <h2 id="finance-heading">Transparansi &amp; Akuntabilitas Keuangan</h2>
             <p>Lihat ringkasan pemasukan dan pengeluaran dana Masjid Al-Hidayah menggunakan kode akses yang dibagikan pengurus masjid.</p>
             <Button to="/laporan-keuangan" onClick={openReportAccess}>Lihat Laporan Keuangan</Button>

@@ -37,12 +37,19 @@ function getSection(section) {
   return definition
 }
 
+const OFFICER_CARD_PREFIX_PATTERN = /^\[\[card:[^\]]+\]\]\s*/i
+
+function stripOfficerCardPrefix(value) {
+  return typeof value === 'string' ? value.replace(OFFICER_CARD_PREFIX_PATTERN, '').trim() : ''
+}
+
 function formatRow(section, row) {
   const item = { id: String(row.id) }
   for (const [field, column] of Object.entries(getSection(section).columns)) {
     const value = row[column]
     if (field === 'active') item[field] = toBool(value)
     else if (NUMERIC_FIELDS.has(field)) item[field] = Number(value ?? 0)
+    else if (section === 'officers' && field === 'note') item[field] = stripOfficerCardPrefix(value)
     else item[field] = value ?? ''
   }
   return item

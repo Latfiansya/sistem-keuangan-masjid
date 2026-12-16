@@ -99,18 +99,20 @@ test('route/menu aktif dan copy riwayat permanen jelas, tanpa tombol atau form m
     assert.doesNotMatch(html, /public-layout|public-footer|admin-login-form|Activity Log/)
   }
   const html = renderToStaticMarkup(h(Page))
-  assert.match(html, /RIWAYAT PERMANEN · TIDAK DAPAT DIHAPUS/)
+  assert.match(html, /<h2>RIWAYAT<br\/>AKTIVITAS<\/h2>/)
+  assert.doesNotMatch(html, /RIWAYAT PERMANEN|TIDAK DAPAT DIHAPUS|admin-activity-hero-badge|admin-activity-module|Semua admin|Semua aktivitas|Semua modul|Semua tanggal/)
   assert.match(html, /Saat ini hanya data contoh; integritas dan kelengkapan pencatatan belum ditegakkan/)
   assert.doesNotMatch(html, /APPEND-ONLY|PostgreSQL/)
-  assert.equal((html.match(/role="combobox"/g) || []).length, 3)
+  assert.equal((html.match(/role="combobox"/g) || []).length, 2)
   assert.equal((html.match(/aria-haspopup="dialog"/g) || []).length, 1)
+  assert.equal((html.match(/>Semua<\/span>/g) || []).length, 3)
+  assert.match(html, /class="admin-activity-filter-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="admin-activity-filter-grid"/)
   assert.doesNotMatch(html, /<select\b|type="date"|<form|<dialog|type="password"|Tambah|Ubah|Hapus/)
 
   const api = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { middlewareMode: true, ws: false, hmr: false }, appType: 'custom', define: { 'import.meta.env.VITE_DATA_SOURCE': '"api"' } })
   try {
     const { default: ApiPage } = await api.ssrLoadModule('/src/pages/AdminActivityLogPage.jsx')
     const apiHtml = renderToStaticMarkup(h(ApiPage))
-    assert.match(apiHtml, /RIWAYAT PERMANEN · TIDAK DAPAT DIHAPUS/)
-    assert.doesNotMatch(apiHtml, /APPEND-ONLY|append-only|PostgreSQL|contoh|simulasi|mock/i)
+    assert.doesNotMatch(apiHtml, /RIWAYAT PERMANEN|TIDAK DAPAT DIHAPUS|admin-activity-hero-badge|APPEND-ONLY|append-only|PostgreSQL|contoh|simulasi|mock/i)
   } finally { await api.close() }
 })

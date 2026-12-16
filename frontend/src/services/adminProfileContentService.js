@@ -118,7 +118,14 @@ function getMockState() {
       missions: source.missions.map((text, index) => ({ id: nextId(), text, order: index + 1 })),
       programs: source.programs.map((item, index) => ({ id: nextId(), title: item.title, description: item.description, order: index + 1, active: true })),
       history: source.profile.timeline.map((item, index) => ({ id: nextId(), year: item.year, era: item.era || '', placeName: item.name || item.mosqueName || '', title: item.title, description: item.description || '', order: index + 1 })),
-      officers: source.profile.members.map((item, index) => ({ id: nextId(), name: item.name, role: item.role, note: item.note || '', order: index + 1, active: true })),
+      officers: source.profile.members.map((item, index) => ({
+        id: nextId(),
+        name: item.name,
+        role: item.role,
+        note: item.note || '',
+        order: index + 1,
+        active: true,
+      })),
     }
   }
   return mockState

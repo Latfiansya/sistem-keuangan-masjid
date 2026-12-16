@@ -41,7 +41,7 @@ export const mockPublicContent = {
       { year: foundingYear, era: 'Era Perintisan', name: 'Mushola Al Qodar', title: 'Awal Mula — Inisiatif Pemuda Dusun', description: 'Berdiri sebagai mushola kecil di atas tanah wakaf warga, dibangun secara swadaya oleh pemuda dan masyarakat Sorolaten sebagai tempat ibadah harian.' },
       { year: 2000, era: 'Era Pengembangan', name: 'Masjid Al-Hidayah', title: 'Diperluas & Berganti Nama', description: 'Seiring pertumbuhan jamaah, mushola dipugar menjadi masjid jami’ dan diresmikan dengan nama baru untuk melayani ibadah Jumat serta kegiatan pembinaan umat.' },
     ],
-    managementPeriod: '2023–2025',
+    managementPeriod: '2023–2026',
     members: [
       { initials: 'JM', role: 'KETUA', name: 'Jiyamta, S.Pd' },
       { initials: 'TW', role: 'PELINDUNG', name: 'Tri Warjunadi', note: '( Kepala Dukuh )' },
@@ -51,8 +51,8 @@ export const mockPublicContent = {
       { initials: 'AP', role: 'WAKIL SEKRETARIS', name: 'Aditya Pratama Istawar' },
       { initials: 'AH', role: 'BENDAHARA', name: 'Ardi Hartono' },
     ],
-    contactTitle: 'Ingin berkontribusi sebagai jamaah aktif?',
-    contactDescription: 'Hubungi pengurus takmir untuk informasi keanggotaan, infaq, atau usulan kegiatan.',
+    contactTitle: 'Ingin Berkontribusi?',
+    contactDescription: 'Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq?',
   },
   programs: [
     { title: 'Masjid Inklusi', icon: 'heart', description: 'Lingkungan ibadah yang ramah anak, difabel, dan lansia, terintegrasi dengan fasilitas PAUD dan TPA.' },

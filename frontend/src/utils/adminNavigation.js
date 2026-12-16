@@ -21,7 +21,7 @@ export const adminNavigation = [
     label: 'Keuangan', items: [
       { label: 'Dashboard Keuangan', icon: LayoutDashboard, to: '/admin/dashboard' },
       { label: 'Laporan', title: 'Laporan Keuangan', icon: FileText, to: '/admin/laporan' },
-      { label: 'Kelola Dana', title: 'Kelola Dana Keuangan', icon: ArrowRightLeft, to: '/admin/kelola-dana' },
+      { label: 'Kelola Transaksi', icon: ArrowRightLeft, to: '/admin/kelola-dana' },
       { label: 'Kategori Dana', icon: Folder, to: '/admin/kategori-dana' },
       { label: 'Kwitansi', icon: Receipt, to: '/admin/kwitansi' },
       { label: 'Konfirmasi Infaq', icon: MessageCircleCheck, to: '/admin/konfirmasi-infaq', badgeKey: 'pendingInfaqCount' },
@@ -43,6 +43,16 @@ export const adminNavigation = [
       { label: 'Kode Akses Laporan', icon: KeyRound, to: '/admin/kode-akses-laporan' },
     ]
   },
+]
+
+// 5 rute utama yang tampil langsung di bottom navigation bar khusus mobile (<= 767px).
+// Khusus ikon panah ArrowRightLeft memakai strokeWidth 2.2 agar ketebalan visualnya setara ikon lain.
+export const adminMobileBottomNav = [
+  { label: 'Dashboard', icon: LayoutDashboard, to: '/admin/dashboard', strokeWidth: 1.9 },
+  { label: 'Transaksi', ariaLabel: 'Kelola Transaksi', icon: ArrowRightLeft, to: '/admin/kelola-dana', strokeWidth: 2.2 },
+  { label: 'Laporan', icon: FileText, to: '/admin/laporan', strokeWidth: 1.9 },
+  { label: 'Infaq', icon: MessageCircleCheck, to: '/admin/konfirmasi-infaq', badgeKey: 'pendingInfaqCount', strokeWidth: 1.9 },
+  { label: 'Kwitansi', icon: Receipt, to: '/admin/kwitansi', strokeWidth: 1.9 },
 ]
 
 // Menyembunyikan menu khusus Super Admin ketika login sebagai Admin biasa pada mode API.

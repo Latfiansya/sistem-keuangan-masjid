@@ -1,12 +1,12 @@
 import { receiptDateToIso } from '../utils/adminReceipt.js'
 import { DEFAULT_MAX_RECEIPT_PNG_BYTES, optimizeReceiptCanvasToPng } from '../utils/pngCompressor.js'
 
-const EXPORT_SHEET_WIDTH = 960
-const EXPORT_BORDER_RADIUS = 20
-const MAX_LOGO_RASTER_WIDTH = 360
-const MAX_LOGO_RASTER_HEIGHT = 120
+const EXPORT_SHEET_WIDTH = 1200
+const EXPORT_BORDER_RADIUS = 0
+const MAX_LOGO_RASTER_WIDTH = 300
+const MAX_LOGO_RASTER_HEIGHT = 300
 
-export const DEFAULT_RECEIPT_LOGO_SRC = `${import.meta.env?.BASE_URL || '/'}assets/masjid-logo.webp`
+export const DEFAULT_RECEIPT_LOGO_SRC = `${import.meta.env?.BASE_URL || '/'}assets/masjid-emblem-green.png`
 
 function waitAnimationFrame() {
   if (typeof requestAnimationFrame !== 'function') return Promise.resolve()
@@ -270,7 +270,13 @@ export async function createReceiptPng({ sheet, date, number = '', signal, deps 
 
   if (!deps.skipFonts) {
     await document.fonts.ready
-    const fonts = await document.fonts.load('600 16px "Plus Jakarta Sans"')
+    const loadedGroups = await Promise.all([
+      document.fonts.load('400 16px "Plus Jakarta Sans"'),
+      document.fonts.load('600 16px "Plus Jakarta Sans"'),
+      document.fonts.load('700 16px "Plus Jakarta Sans"'),
+      document.fonts.load('800 32px "Plus Jakarta Sans"'),
+    ])
+    const fonts = loadedGroups.flat()
     if (!fonts.length || fonts.some((font) => font.status !== 'loaded')) {
       throw new Error('Font kwitansi belum berhasil dimuat.')
     }
@@ -301,7 +307,7 @@ export async function createReceiptPng({ sheet, date, number = '', signal, deps 
           width,
           height,
           pixelRatio,
-          backgroundColor: null,
+          backgroundColor: '#ffffff',
           fontEmbedCSS,
           style: { margin: '0', boxShadow: 'none', transform: 'none' },
         })
@@ -319,7 +325,8 @@ export async function createReceiptPng({ sheet, date, number = '', signal, deps 
       },
       {
         radius: EXPORT_BORDER_RADIUS,
-        maxBytes: deps.maxBytes ?? DEFAULT_MAX_RECEIPT_PNG_BYTES,
+        scales: [1.0, 0.9, 0.85],
+        maxBytes: deps.maxBytes ?? Math.min(DEFAULT_MAX_RECEIPT_PNG_BYTES, 98_000),
         signal,
         createCanvas: deps.createCanvas,
         canvasToBlob: deps.canvasToBlob,

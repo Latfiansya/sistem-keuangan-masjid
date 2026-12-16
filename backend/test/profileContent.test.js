@@ -147,4 +147,32 @@ describe('Endpoint konten profil masjid (/api/admin/profile-content)', () => {
     assert.ok(sqlTexts.includes('SET @app_user_id = NULL'))
     assert.equal(sqlTexts.some((s) => /keu_masjid\.|RETURNING|set_config|\$\d/.test(s)), false)
   })
+
+  it('memvalidasi batas panjang keterangan pengurus maksimal 150 karakter tanpa encoding cardStyle', async () => {
+    const tooLongNote = await send('/officers', 'POST', { name: 'Budi', role: 'KETUA', note: 'a'.repeat(151) })
+    assert.equal(tooLongNote.status, 400)
+
+    const validNote = await send('/officers', 'POST', { name: 'Budi', role: 'KETUA', note: 'a'.repeat(150) })
+    assert.equal(validNote.status, 201)
+    const created = (await validNote.json()).data
+    assert.equal(created.note.length, 150)
+    assert.equal('cardStyle' in created, false)
+
+    const repoWithLegacyTag = createProfileContentRepository({
+      async query(sql) {
+        if (sql.includes('FROM m_pengurus')) {
+          return [[
+            { id: 1, nama: 'Jiyamta', jabatan: 'KETUA', keterangan: '[[card:white]]', urutan: 1, aktif: 1 },
+            { id: 2, nama: 'Tri', jabatan: 'PELINDUNG', keterangan: '[[card:lime]] ( Kepala Dukuh )', urutan: 2, aktif: 1 },
+            { id: 3, nama: 'Ardi', jabatan: 'BENDAHARA', keterangan: 'Kas Umum', urutan: 3, aktif: 1 },
+          ], []]
+        }
+        return [[], []]
+      },
+    })
+    const all = await repoWithLegacyTag.findAll()
+    assert.equal(all.officers[0].note, '')
+    assert.equal(all.officers[1].note, '( Kepala Dukuh )')
+    assert.equal(all.officers[2].note, 'Kas Umum')
+  })
 })

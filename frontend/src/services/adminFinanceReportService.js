@@ -119,26 +119,31 @@ export function filterAdminFinanceTransactions(report, { range = report.range, c
   return filterAndSearchTransactions(indexed, { range, categoryId, type, query, sortOrder })
 }
 
-export function buildAdminMonthlyRecap(report, range = report.coverage, sortOrder = 'asc') {
+export function buildAdminMonthlyRecap(report, range = report.coverage, sortOrder = 'asc', { categoryId = '' } = {}) {
   validateAdminFinanceRange(report, range)
   if (range.startDate > report.coverage.endDate || range.endDate < report.coverage.startDate) return []
+  const targetCategories = categoryId
+    ? report.categories.filter((category) => category.id === categoryId)
+    : report.categories
   const months = []
   let month = [range.startDate, report.coverage.startDate].sort().at(-1).slice(0, 7)
   const lastMonth = [range.endDate, report.coverage.endDate].sort()[0].slice(0, 7)
   while (month <= lastMonth) {
     const startDate = [range.startDate, report.coverage.startDate, `${month}-01`].sort().at(-1)
-    const categories = report.categories.map((category) => {
+    const monthEnd = [range.endDate, `${month}-31`].sort()[0]
+    const categories = targetCategories.map((category) => {
       const rows = report.transactions.filter((transaction) => transaction.categoryId === category.id)
       const prior = summarizeAdminFinanceTransactions(rows.filter((transaction) => transaction.date < startDate))
       const current = summarizeAdminFinanceTransactions(rows.filter((transaction) => transaction.date >= startDate && transaction.date <= range.endDate && transaction.date.startsWith(month)))
-      const monthEnd = [range.endDate, `${month}-31`].sort()[0]
       const openingBalance = report.historyOpeningBalances[category.id] + prior.income - prior.expense + sumCategoryTransfers(report.transfers, category.id, { to: dayBefore(startDate) })
       const transferNet = sumCategoryTransfers(report.transfers, category.id, { from: startDate, to: monthEnd })
       return { ...category, openingBalance, income: current.income, expense: current.expense, closingBalance: openingBalance + current.income - current.expense + transferNet, count: current.count }
     })
     const totals = categories.reduce((sum, category) => Object.fromEntries(Object.keys(sum).map((key) => [key, sum[key] + category[key]])), { openingBalance: 0, income: 0, expense: 0, closingBalance: 0, count: 0 })
-    const monthStart = [range.startDate, report.coverage.startDate, `${month}-01`].sort().at(-1)
-    const transfers = filterTransfersInRange(report.transfers, { startDate: monthStart, endDate: [range.endDate, `${month}-31`].sort()[0] })
+    const allMonthTransfers = filterTransfersInRange(report.transfers, { startDate, endDate: monthEnd })
+    const transfers = categoryId
+      ? allMonthTransfers.filter((item) => item.fromCategoryId === categoryId || item.toCategoryId === categoryId)
+      : allMonthTransfers
     months.push({ month, categories, totals, transfers })
     const [year, number] = month.split('-').map(Number)
     month = number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, '0')}`

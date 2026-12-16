@@ -51,7 +51,17 @@ export function resolveCategoryDbId(apiId) {
   return null
 }
 
-export function resolveCategoryColor(dbId, namaKategori = '') {
+export function normalizeCategoryColor(value) {
+  if (typeof value !== 'string') return null
+  const normalized = value.trim().toLowerCase()
+  return ALLOWED_CATEGORY_COLORS.includes(normalized) ? normalized : null
+}
+
+export function resolveCategoryColor(dbId, namaKategori = '', storedColor = null) {
+  const normalizedStored = normalizeCategoryColor(storedColor)
+  if (normalizedStored) {
+    return normalizedStored
+  }
   const numericId = Number(dbId)
   if (CORE_CATEGORY_COLORS.has(numericId)) {
     return CORE_CATEGORY_COLORS.get(numericId)

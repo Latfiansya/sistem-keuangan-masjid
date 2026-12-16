@@ -189,7 +189,32 @@ test('createPublicContentRepository memakai 1 koneksi client secara berurutan ta
   assert.equal(queriedSql.some((sql) => sql.includes('keu_masjid.')), false)
   assert.equal(content.heroDescription, 'Tagline Beranda')
   assert.equal(content.profile.introduction, 'Deskripsi Lengkap Profil')
+  assert.equal(content.profile.contactTitle, 'Ingin Berkontribusi?')
+  assert.equal(
+    content.profile.contactDescription,
+    'Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq?'
+  )
   assert.equal(content.statistics.find((item) => item.id === 'area')?.label, 'Luas Bangunan')
+
+  const repoWithLegacyOfficerTag = createPublicContentRepository({
+    async getConnection() {
+      return {
+        async query(sql) {
+          if (sql.includes('FROM m_pengurus')) {
+            return [[
+              { id: 1, nama: 'Jiyamta', jabatan: 'KETUA', keterangan: '[[card:white]]', urutan: 1 },
+              { id: 2, nama: 'Tri', jabatan: 'PELINDUNG', keterangan: '[[card:lime]] ( Kepala Dukuh )', urutan: 2 },
+            ], []]
+          }
+          return [[], []]
+        },
+        release() {},
+      }
+    },
+  })
+  const publicWithOfficers = await repoWithLegacyOfficerTag.findPublicContent()
+  assert.equal('note' in publicWithOfficers.profile.members[0], false)
+  assert.equal(publicWithOfficers.profile.members[1].note, '( Kepala Dukuh )')
 })
 
 test('GET /api/public/content menyertakan hingga 4 rekening terverifikasi, menyaring data tidak terverifikasi, dan fallback aman', async () => {
@@ -472,4 +497,63 @@ test('GET /api/public/content menyinkronkan toggle Paket C (D-21) TINYINT(1) 0/1
   assert.strictEqual(content.contact.donation.whatsappEnabled, true)
   assert.equal(content.contact.donation.contactWhatsapp, '6281252155394')
   assert.equal(content.contact.donation.donationNote, 'Simpan bukti transfer resmi.')
+})
+
+test('GET /api/public/content mendukung 2 nomor kontak pada contact.phones, menyaring entri tidak terverifikasi, dan menjaga Kontak 1 sebagai satu-satunya nomor WA konfirmasi infaq', async () => {
+  const repoTwoPhones = createPublicContentRepository({
+    async getConnection() {
+      return {
+        async query(sql) {
+          if (sql.includes('m_pengaturan_website')) {
+            return [[{
+              telepon: '0812-1111-2222',
+              keterangan_telepon: 'H. Ahmad (Ketua Takmir)',
+              telepon_2: '+62 813-9876-5432',
+              keterangan_telepon_2: 'Ibu Siti (Bendahara)',
+              konfirmasi_wa_aktif: 1,
+            }], []]
+          }
+          return [[], []]
+        },
+        release() {},
+      }
+    },
+  })
+  const twoPhonesContent = await createPublicContentService(repoTwoPhones).getPublicContent()
+  assert.deepEqual(twoPhonesContent.contact.phones, [
+    { verified: true, number: '0812-1111-2222', note: 'H. Ahmad (Ketua Takmir)' },
+    { verified: true, number: '+62 813-9876-5432', note: 'Ibu Siti (Bendahara)' },
+  ])
+  const phoneInfo = twoPhonesContent.contact.information.find((item) => item.id === 'phone')
+  assert.equal(phoneInfo.verified, true)
+  assert.equal(phoneInfo.value, '0812-1111-2222')
+  assert.equal(phoneInfo.note, 'H. Ahmad (Ketua Takmir)')
+  // Nomor tujuan WA konfirmasi infaq wajib tetap berasal dari Kontak 1 saja
+  assert.equal(twoPhonesContent.contact.donation.contactPhone, '0812-1111-2222')
+  assert.equal(twoPhonesContent.contact.donation.contactWhatsapp, '6281211112222')
+
+  // Sanitasi membuang entri phones yang belum verified
+  const sanitized = await createPublicContentService({
+    async findPublicContent() {
+      return {
+        name: 'Masjid Al-Hidayah',
+        contact: {
+          introduction: '',
+          phones: [
+            { verified: true, number: '081211112222', note: 'Utama' },
+            { verified: false, number: '089999999999', note: 'Bocoran' },
+          ],
+          information: [],
+          location: { verified: false, url: null },
+          donation: {
+            qris: { verified: false, imageSrc: null },
+            banks: [],
+            bank: { verified: false, name: null, number: null, recipient: null },
+            bank2: { verified: false, name: null, number: null, recipient: null },
+          },
+        },
+      }
+    },
+  }).getPublicContent()
+  assert.deepEqual(sanitized.contact.phones, [{ verified: true, number: '081211112222', note: 'Utama' }])
 })

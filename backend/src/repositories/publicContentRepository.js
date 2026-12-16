@@ -32,6 +32,12 @@ function buildInitials(name = '') {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase()
 }
 
+const OFFICER_CARD_PREFIX_PATTERN = /^\[\[card:[^\]]+\]\]\s*/i
+
+function stripOfficerCardPrefix(value) {
+  return typeof value === 'string' ? value.replace(OFFICER_CARD_PREFIX_PATTERN, '').trim() : ''
+}
+
 function isUnknownColumnError(error) {
   return error?.errno === 1054 || error?.code === 'ER_BAD_FIELD_ERROR'
 }
@@ -59,7 +65,8 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
             const [rows] = await conn.query(
               `SELECT id, laporan_publik_aktif, nomor_whatsapp, email_pengurus,
                       alamat_lengkap, link_gmaps, jam_operasional,
-                      telepon, keterangan_telepon, latitude, longitude, label_peta,
+                      telepon, keterangan_telepon, telepon_2, keterangan_telepon_2,
+                      latitude, longitude, label_peta,
                       qris_path, catatan_infaq, template_wa_konfirmasi,
                       qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif
                FROM m_pengaturan_website
@@ -74,15 +81,30 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
                 `SELECT id, laporan_publik_aktif, nomor_whatsapp, email_pengurus,
                         alamat_lengkap, link_gmaps, jam_operasional,
                         telepon, keterangan_telepon, latitude, longitude, label_peta,
-                        qris_path
+                        qris_path, catatan_infaq, template_wa_konfirmasi,
+                        qris_aktif, transfer_bank_aktif, konfirmasi_wa_aktif
                  FROM m_pengaturan_website
                  WHERE id = 1
                  LIMIT 1`
               )
               settingsResult = rows
-            } catch (fallbackError) {
-              if (!isUnknownColumnError(fallbackError)) throw fallbackError
-              settingsResult = []
+            } catch (secondaryError) {
+              if (!isUnknownColumnError(secondaryError)) throw secondaryError
+              try {
+                const [rows] = await conn.query(
+                  `SELECT id, laporan_publik_aktif, nomor_whatsapp, email_pengurus,
+                          alamat_lengkap, link_gmaps, jam_operasional,
+                          telepon, keterangan_telepon, latitude, longitude, label_peta,
+                          qris_path
+                   FROM m_pengaturan_website
+                   WHERE id = 1
+                   LIMIT 1`
+                )
+                settingsResult = rows
+              } catch (fallbackError) {
+                if (!isUnknownColumnError(fallbackError)) throw fallbackError
+                settingsResult = []
+              }
             }
           }
           const donationBankResult = await readDonationBankAccounts(conn, settingsResult[0] ?? null)
@@ -129,6 +151,16 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
       const phoneValue =
         settings?.telepon?.trim() || settings?.nomor_whatsapp?.trim() || ''
       const phoneNote = settings?.keterangan_telepon?.trim() || null
+      const phone2Value = settings?.telepon_2?.trim() || ''
+      const phoneNote2 = settings?.keterangan_telepon_2?.trim() || null
+      const phones = []
+      if (phoneValue) {
+        phones.push({ verified: true, number: phoneValue, note: phoneNote })
+      }
+      if (phone2Value) {
+        phones.push({ verified: true, number: phone2Value, note: phoneNote2 })
+      }
+      const primaryPhone = phones[0] ?? null
       const hoursValue = settings?.jam_operasional?.trim() || ''
       const rawMapsUrl = settings?.link_gmaps?.trim() || ''
       const mapsUrl = isValidGoogleMapsUrl(rawMapsUrl)
@@ -224,17 +256,21 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
             description: row.deskripsi || '',
           })),
           managementPeriod: profil?.periode_pengurus || '',
-          members: pengurusRows.map((row) => ({
-            initials: buildInitials(row.nama),
-            role: row.jabatan,
-            name: row.nama,
-            ...(row.keterangan ? { note: row.keterangan } : {}),
-          })),
-          contactTitle: 'Hubungi Takmir',
-          contactDescription: '',
+          members: pengurusRows.map((row) => {
+            const note = stripOfficerCardPrefix(row.keterangan)
+            return {
+              initials: buildInitials(row.nama),
+              role: row.jabatan,
+              name: row.nama,
+              ...(note ? { note } : {}),
+            }
+          }),
+          contactTitle: 'Ingin Berkontribusi?',
+          contactDescription: 'Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq?',
         },
         contact: {
           introduction: '',
+          phones,
           information: [
             {
               id: 'address',
@@ -245,9 +281,9 @@ export function createPublicContentRepository(db = getDefaultDatabasePool()) {
             {
               id: 'phone',
               label: 'Telepon / WhatsApp',
-              verified: Boolean(phoneValue),
-              value: phoneValue || null,
-              note: phoneValue ? phoneNote : null,
+              verified: Boolean(primaryPhone),
+              value: primaryPhone ? primaryPhone.number : null,
+              note: primaryPhone ? primaryPhone.note : null,
             },
             {
               id: 'hours',

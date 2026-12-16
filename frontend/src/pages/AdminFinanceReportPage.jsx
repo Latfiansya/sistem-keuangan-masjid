@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router'
-import { ArrowDown, ArrowDownCircle, ArrowDownRight, ArrowUp, ArrowUpCircle, ArrowUpRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, FileText, Pencil, Search, ShieldCheck, Trash2, Wallet } from 'lucide-react'
+import { ArrowDown, ArrowDownCircle, ArrowDownRight, ArrowUp, ArrowUpCircle, ArrowUpRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, FileText, Pencil, Search, ShieldCheck, SlidersHorizontal, Trash2, Wallet } from 'lucide-react'
 import { paginateAdminTransactions } from '../utils/adminPagination.js'
 import AdminBalanceSummary from '../components/AdminBalanceSummary.jsx'
 import AdminTransactionDeleteDialog from '../components/AdminTransactionDeleteDialog.jsx'
-import AdminTransactionForm from '../components/AdminTransactionForm.jsx'
 import CustomDatePicker from '../components/CustomDatePicker.jsx'
 import CustomSelect from '../components/CustomSelect.jsx'
 import { ADMIN_REPORT_MONTHS, buildAdminFinanceReport, buildAdminMonthlyRecap, getAdminFinanceMonthRange, getAdminFinancePreset, summarizeAdminFinanceTransactions, validateAdminFinanceRange } from '../services/adminFinanceReportService.js'
-import { formatReportDate, formatReportMonth, formatReportNumber, formatRupiah, formatTransferNote } from '../utils/reportFormatters.js'
+import { formatReportDate, formatReportMonth, formatReportNumber, formatReportShortDate, formatRupiah, formatTransferNote } from '../utils/reportFormatters.js'
 import { adminCategoryColorStyle } from '../utils/adminCategoryColors.js'
-import { buildDuplicateTransactionValues } from '../utils/quickTransactionPresets.js'
 import { buildTransactionSearchIndex, filterAndSearchTransactions } from '../utils/transactionSearch.js'
 import { dataSource } from '../utils/env.js'
 import './AdminTransactionPage.css'
@@ -32,7 +30,7 @@ function TransactionPanel({ type, transactions, categories, onEdit, onDelete }) 
       const category = categories.find((item) => item.id === transaction.categoryId)
       const color = category?.color || 'green'
       const label = category?.label || 'Kategori'
-      return <li key={transaction.id} data-transaction-id={transaction.id}><div><h4>{transaction.description}</h4><p><time dateTime={transaction.date}>{formatReportDate(transaction.date)}</time><span style={adminCategoryColorStyle(color)} className={`admin-report-category-label admin-report-category--${color}`}>• {label}</span></p></div><strong>{formatRupiah(transaction.amount)}</strong><TransactionActions transaction={transaction} onEdit={onEdit} onDelete={onDelete} /></li>
+      return <li key={transaction.id} data-transaction-id={transaction.id}><div><h4>{transaction.description}</h4><p><time dateTime={transaction.date}>{formatReportDate(transaction.date)}</time><span style={adminCategoryColorStyle(color)} className={`admin-report-category-label admin-report-category--${color}`}>{label}</span></p></div><strong>{formatRupiah(transaction.amount)}</strong><TransactionActions transaction={transaction} onEdit={onEdit} onDelete={onDelete} /></li>
     })}</ul> : <p className="admin-report-empty">Tidak ada transaksi {title.toLowerCase()} pada rentang ini.</p>}
   </section>
 }
@@ -43,7 +41,7 @@ const reportTabs = [
   { id: 'monthly', label: 'Rekap Bulanan', icon: FileText },
 ]
 
-function LedgerTable({ transactions, categories, type, page, pageSize, setPage, setPageSize, rememberView, onDuplicate }) {
+function LedgerTable({ transactions, categories, type, page, pageSize, setPage, setPageSize, rememberView }) {
   const pagination = paginateAdminTransactions(transactions, page, pageSize)
   const total = summarizeAdminFinanceTransactions(transactions)[type]
   return <div className="admin-panel admin-report-table-panel">
@@ -57,23 +55,13 @@ function LedgerTable({ transactions, categories, type, page, pageSize, setPage, 
           const color = category?.color || 'green'
           const label = category?.label || 'Kategori'
           return <tr key={transaction.id} data-transaction-id={transaction.id}>
-            <td><time dateTime={transaction.date}>{formatReportDate(transaction.date)}</time></td>
-            <td><span style={adminCategoryColorStyle(color)} className={`admin-report-category-label admin-report-category--${color}`}>• {label}</span></td>
+            <td><time dateTime={transaction.date} data-short-date={formatReportShortDate(transaction.date)}>{formatReportDate(transaction.date)}</time></td>
+            <td><span style={adminCategoryColorStyle(color)} className={`admin-report-category-label admin-report-category--${color}`}>{label}</span></td>
             <td>{transaction.description}</td>
             <td className={`admin-report-amount--${transaction.type}`}>{formatReportNumber(transaction.amount)}</td>
             <td>
               <div className="admin-report-ledger-row-actions">
-                <button
-                  type="button"
-                  className="admin-report-duplicate-btn"
-                  title="Duplikat (catat lagi transaksi serupa)"
-                  aria-label={`Duplikat ${transaction.description}`}
-                  onClick={(event) => onDuplicate(transaction, event.currentTarget)}
-                >
-                  <Copy size={14} aria-hidden="true" />
-                  <span>Duplikat</span>
-                </button>
-                <Link className="admin-report-detail-link" to={`/admin/laporan/transaksi/${encodeURIComponent(transaction.id)}`} onClick={rememberView}>Lihat Detail<ChevronRight size={15} aria-hidden="true" /></Link>
+                <Link className="admin-report-detail-link" to={`/admin/laporan/transaksi/${encodeURIComponent(transaction.id)}`} onClick={rememberView}><span className="admin-detail-prefix">Lihat </span>Detail<ChevronRight size={15} aria-hidden="true" /></Link>
               </div>
             </td>
           </tr>
@@ -85,30 +73,34 @@ function LedgerTable({ transactions, categories, type, page, pageSize, setPage, 
   </div>
 }
 
-function MonthlyRecap({ months }) {
+function MonthlyRecap({ months, isFilteredCategory = false }) {
   const transferNote = formatTransferNote(months.flatMap((item) => item.transfers || []))
+  const singleCategory = isFilteredCategory && months.every((item) => item.categories.length === 1)
   return <div className="admin-panel admin-report-table-panel">
     <p className="admin-table-hint">Geser tabel untuk melihat seluruh kolom.</p>
     <div className="admin-table-scroll" role="region" aria-label="Rekap bulanan, dapat digeser" tabIndex={0}>
-      <table className="admin-report-monthly-table">
+      <table className={`admin-report-monthly-table${singleCategory ? ' admin-report-monthly-table--single' : ''}`}>
         <caption className="sr-only">Saldo awal, pemasukan, pengeluaran dan saldo akhir setiap bulan dan kategori. Bulan parsial mengikuti rentang tanggal terpilih.</caption>
         <thead><tr>{['Bulan', 'Kategori', 'Saldo Awal (Rp)', 'Pemasukan (Rp)', 'Pengeluaran (Rp)', 'Saldo Akhir (Rp)'].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
         {months.length === 0 && <tbody><tr><td colSpan={6} className="admin-report-empty">Tidak ada transaksi untuk rentang ini.</td></tr></tbody>}
-        {months.map(({ month, categories, totals }) => <tbody key={month} data-month={month}>
-          {categories.map((category, index) => <tr key={category.id} data-category-id={category.id}>
-            {index === 0 && <th className="admin-report-month" rowSpan={categories.length + 1} scope="rowgroup"><span>{formatReportMonth(month).slice(0, 3).toUpperCase()}</span><div>{formatReportMonth(month).split(' ')[0]}<small>{month.slice(0, 4)}</small></div></th>}
-            <th scope="row"><span style={adminCategoryColorStyle(category.color)} className={`admin-report-category-label admin-report-category--${category.color}`}>• {category.label}</span></th>
-            <td>{formatReportNumber(category.openingBalance)}</td><td className="admin-report-amount--income">{formatReportNumber(category.income)}</td><td className="admin-report-amount--expense">{formatReportNumber(category.expense)}</td><td>{formatReportNumber(category.closingBalance)}</td>
-          </tr>)}
-          <tr className="admin-report-month-total" data-month-total={month}><th scope="row">TOTAL</th><td>{formatReportNumber(totals.openingBalance)}</td><td className="admin-report-amount--income">{formatReportNumber(totals.income)}</td><td className="admin-report-amount--expense">{formatReportNumber(totals.expense)}</td><td>{formatReportNumber(totals.closingBalance)}</td></tr>
-        </tbody>)}
+        {months.map(({ month, categories, totals }) => {
+          const showTotal = !(isFilteredCategory && categories.length === 1)
+          return <tbody key={month} data-month={month}>
+            {categories.map((category, index) => <tr key={category.id} data-category-id={category.id}>
+              {index === 0 && <th className="admin-report-month" rowSpan={categories.length + (showTotal ? 1 : 0)} scope="rowgroup"><span>{formatReportMonth(month).slice(0, 3).toUpperCase()}</span><div>{formatReportMonth(month).split(' ')[0]}<small>{month.slice(0, 4)}</small></div></th>}
+              <th scope="row"><span style={adminCategoryColorStyle(category.color)} className={`admin-report-category-label admin-report-category--${category.color}`}>{category.label}</span></th>
+              <td data-label="Awal"><span className="admin-num-val">{formatReportNumber(category.openingBalance)}</span></td><td data-label="Masuk" className="admin-report-amount--income"><span className="admin-num-val" data-prefix={category.income > 0 ? '+' : undefined}>{formatReportNumber(category.income)}</span></td><td data-label="Keluar" className="admin-report-amount--expense"><span className="admin-num-val" data-prefix={category.expense > 0 ? '−' : undefined}>{formatReportNumber(category.expense)}</span></td><td>{formatReportNumber(category.closingBalance)}</td>
+            </tr>)}
+            {showTotal && <tr className="admin-report-month-total" data-month-total={month}><th scope="row">TOTAL</th><td data-label="Awal"><span className="admin-num-val">{formatReportNumber(totals.openingBalance)}</span></td><td data-label="Masuk" className="admin-report-amount--income"><span className="admin-num-val" data-prefix={totals.income > 0 ? '+' : undefined}>{formatReportNumber(totals.income)}</span></td><td data-label="Keluar" className="admin-report-amount--expense"><span className="admin-num-val" data-prefix={totals.expense > 0 ? '−' : undefined}>{formatReportNumber(totals.expense)}</span></td><td>{formatReportNumber(totals.closingBalance)}</td></tr>}
+          </tbody>
+        })}
       </table>
     </div>
     {transferNote && <p className="admin-report-transfer-note">{transferNote}</p>}
   </div>
 }
 
-function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }) {
+function AdminFinanceReportContent({ report, deleteTransaction }) {
   const { hash, key, state } = useLocation()
   const { reportView, setReportView } = useOutletContext()
   const [range, setRange] = useState(() => reportView?.range ?? report.range)
@@ -118,6 +110,7 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
   const [activePreset, setActivePreset] = useState(() => reportView?.activePreset ?? null)
   const [selectedMonth, setSelectedMonth] = useState(() => reportView?.selectedMonth ?? (new Date().getMonth() + 1))
   const [monthMenuOpen, setMonthMenuOpen] = useState(false)
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [tabId, setTabId] = useState(() => reportView?.tabId ?? 'income')
   const [categoryFilter, setCategoryFilter] = useState(() => reportView?.categoryFilter ?? '')
   const [sortOrder, setSortOrder] = useState(() => reportView?.sortOrder ?? 'desc')
@@ -126,10 +119,8 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
   const [page, setPage] = useState(() => reportView?.page || 1)
   const [pageSize, setPageSize] = useState(() => reportView?.pageSize || 20)
   const [deletingTransaction, setDeletingTransaction] = useState(null)
-  const [duplicatingModal, setDuplicatingModal] = useState(null)
   const [actionMessage, setActionMessage] = useState('')
   const deleteReturnFocus = useRef(null)
-  const duplicateReturnFocus = useRef(null)
   const tabPanel = useRef(null)
   const reportNavigation = useRef(null)
   const monthPickerRef = useRef(null)
@@ -139,6 +130,13 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
   const monthLabel = periodLabel.split(' ')[0]
   const snapshotLabel = formatReportDate(report.updatedDate)
   const effectiveCategoryFilter = report.categories.some((item) => item.id === categoryFilter) ? categoryFilter : ''
+  const activeCategoryLabel = effectiveCategoryFilter
+    ? report.categories.find((item) => item.id === effectiveCategoryFilter)?.label || ''
+    : ''
+  const categoryOptions = useMemo(() => [
+    { value: '', label: 'Semua Kategori' },
+    ...report.categories.map((category) => ({ value: category.id, label: category.label })),
+  ], [report.categories])
   const indexedTransactions = useMemo(
     () => buildTransactionSearchIndex(report.transactions, report.categories),
     [report.transactions, report.categories]
@@ -160,8 +158,8 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
   )
   const ledgerSummary = useMemo(() => summarizeAdminFinanceTransactions(ledgerTransactions), [ledgerTransactions])
   const months = useMemo(
-    () => (tabId === 'monthly' ? buildAdminMonthlyRecap(report, historyRange, sortOrder) : []),
-    [tabId, report, historyRange, sortOrder]
+    () => (tabId === 'monthly' ? buildAdminMonthlyRecap(report, historyRange, sortOrder, { categoryId: effectiveCategoryFilter }) : []),
+    [tabId, report, historyRange, sortOrder, effectiveCategoryFilter]
   )
 
   useEffect(() => {
@@ -220,29 +218,6 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
     navigate(`/admin/laporan/transaksi/${encodeURIComponent(transaction.id)}/edit`)
   }
 
-  function requestDuplicateTransaction(transaction, triggerElement) {
-    duplicateReturnFocus.current = triggerElement
-    setActionMessage('')
-    setDuplicatingModal({
-      type: transaction.type,
-      initialValues: buildDuplicateTransactionValues(transaction),
-    })
-  }
-
-  async function saveDuplicateTransaction(values, type) {
-    if (typeof addTransaction !== 'function') return
-    const created = await addTransaction(values, type)
-    setDuplicatingModal(null)
-    const label = type === 'income' ? 'Pemasukan' : 'Pengeluaran'
-    setActionMessage(
-      dataSource === 'mock'
-        ? `${label} hasil duplikat ditambahkan ke simulasi sesi.`
-        : created?.receipt?.number
-          ? `${label} berhasil disimpan ke database dan Kwitansi No. ${created.receipt.number} telah diterbitkan.`
-          : `${label} berhasil disimpan ke database dan saldo diperbarui.`
-    )
-  }
-
   function requestDeleteTransaction(transaction, triggerElement) {
     deleteReturnFocus.current = triggerElement
     setDeletingTransaction(transaction)
@@ -269,23 +244,23 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
   function applyRange(event) {
     event.preventDefault()
     setMonthMenuOpen(false)
-    try { validateAdminFinanceRange(report, draftRange); setRange({ ...draftRange }); setHistoryRange({ ...draftRange }); setRangeError(''); setActivePreset(null); setPage(1) }
-    catch (cause) { setRangeError(cause.message) }
+    try { validateAdminFinanceRange(report, draftRange); setRange({ ...draftRange }); setHistoryRange({ ...draftRange }); setRangeError(''); setActivePreset(null); setPage(1); setMobileFiltersOpen(false) }
+    catch (cause) { setRangeError(cause.message); setMobileFiltersOpen(true) }
   }
 
   function applyPreset(preset) {
     const next = getAdminFinancePreset(preset)
-    setRange(next); setDraftRange(next); setHistoryRange(next); setRangeError(''); setActivePreset(preset); setPage(1); setMonthMenuOpen(false)
+    setRange(next); setDraftRange(next); setHistoryRange(next); setRangeError(''); setActivePreset(preset); setPage(1); setMonthMenuOpen(false); setMobileFiltersOpen(false)
   }
 
   function applyMonth(monthNumber) {
     const activeYear = resolveActiveYear(range)
     const next = getAdminFinanceMonthRange(monthNumber, activeYear)
     setSelectedMonth(monthNumber)
-    setRange(next); setDraftRange(next); setHistoryRange(next); setRangeError(''); setActivePreset('monthSelect'); setPage(1); setMonthMenuOpen(false)
+    setRange(next); setDraftRange(next); setHistoryRange(next); setRangeError(''); setActivePreset('monthSelect'); setPage(1); setMonthMenuOpen(false); setMobileFiltersOpen(false)
   }
 
-  function selectTab(id) { setTabId(id); setCategoryFilter(''); setQuery(''); setDebouncedQuery(''); setPage(1) }
+  function selectTab(id) { setTabId(id); setQuery(''); setDebouncedQuery(''); setPage(1) }
 
   function toggleSortOrder() {
     setSortOrder((previous) => (previous === 'desc' ? 'asc' : 'desc'))
@@ -305,6 +280,12 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
   }
 
   const noticeMessage = actionMessage || state?.message
+  const hasCustomRange =
+    activePreset === null &&
+    (range.startDate !== report.range.startDate || range.endDate !== report.range.endDate)
+  const hasActiveAdvancedFilter =
+    ['week', 'month', 'quarter'].includes(activePreset) || hasCustomRange
+  const advancedFiltersExpanded = mobileFiltersOpen || Boolean(rangeError)
 
   return <div className="admin-report">
     {noticeMessage && <p className="admin-report-notice" role="status">{noticeMessage}</p>}
@@ -318,10 +299,10 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
         </div>
       </div>
     </section>
-    <section className="admin-report-balance" aria-label="Total saldo seluruh dana"><p>TOTAL SALDO SELURUH DANA</p><span><i aria-hidden="true" />{periodLabel} · snapshot {snapshotLabel}</span><h2>{formatRupiah(report.totals.closingBalance)}</h2><dl>{[['openingBalance', 'Saldo Awal'], ['income', 'Pemasukan'], ['expense', 'Pengeluaran']].map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{formatRupiah(report.totals[key])}</dd></div>)}</dl></section>
-    <div className="admin-report-category-cards">{report.categories.map((category) => <button key={category.id} type="button" style={adminCategoryColorStyle(category.color)} className={`admin-report-category-card admin-report-category--${category.color}`} onClick={() => { selectTab('monthly'); tabPanel.current?.scrollIntoView({ block: 'start' }) }} aria-label={`Lihat rincian ${category.label}`}><span><Wallet size={21} aria-hidden="true" /></span><small>{category.label}</small><strong>{formatRupiah(category.closingBalance)}</strong></button>)}</div>
-    <section className="admin-report-detail" aria-labelledby="admin-report-detail-title"><div className="admin-report-detail-heading"><div><h2 id="admin-report-detail-title">Detail Laporan</h2><p>Rincian pemasukan dan pengeluaran untuk rentang terpilih.</p></div><div className="admin-report-presets"><div className="admin-report-month-picker" ref={monthPickerRef}><span id="admin-report-month-label" className="admin-report-month-label">Pilih bulan</span><div className="admin-report-month-dropdown"><button ref={monthTriggerRef} type="button" className={`admin-report-month-trigger${activePreset === 'monthSelect' ? ' is-active' : ''}`} aria-labelledby="admin-report-month-label admin-report-month-value" aria-haspopup="listbox" aria-expanded={monthMenuOpen} aria-controls="admin-report-month-listbox" onClick={() => setMonthMenuOpen((open) => !open)}><CalendarDays size={14} aria-hidden="true" /><span id="admin-report-month-value">{ADMIN_REPORT_MONTHS[selectedMonth - 1]}</span><ChevronDown size={14} aria-hidden="true" className={monthMenuOpen ? 'is-open' : undefined} /></button>{monthMenuOpen && <ul id="admin-report-month-listbox" role="listbox" aria-labelledby="admin-report-month-label" className="admin-report-month-menu">{ADMIN_REPORT_MONTHS.map((label, index) => { const monthNumber = index + 1; return <li key={label}><button type="button" role="option" aria-selected={selectedMonth === monthNumber} className={selectedMonth === monthNumber ? 'is-selected' : undefined} onClick={() => applyMonth(monthNumber)}>{label}</button></li> })}</ul>}</div></div>{[['week', '1 minggu terakhir'], ['month', '1 bulan terakhir'], ['quarter', '3 bulan terakhir']].map(([id, label]) => <button key={id} type="button" aria-pressed={activePreset === id} onClick={() => applyPreset(id)}>{label}</button>)}</div></div>
-      <form className="admin-report-filters" noValidate onSubmit={applyRange} aria-label="Filter tanggal transaksi"><span><CalendarDays size={16} aria-hidden="true" />Rentang transaksi:</span>{[['startDate', 'Dari tanggal'], ['endDate', 'Sampai tanggal']].map(([key, label]) => <div key={key} className="admin-report-filter-field"><label htmlFor={`admin-report-filter-${key}`}>{label}</label><CustomDatePicker id={`admin-report-filter-${key}`} name={key} required compact ariaLabel={label} value={draftRange[key]} ariaInvalid={Boolean(rangeError)} ariaDescribedBy={rangeError ? 'admin-report-range-error' : undefined} onChange={(nextDate) => { setDraftRange((previous) => ({ ...previous, [key]: nextDate })); setRangeError(''); setActivePreset(null); setMonthMenuOpen(false); setPage(1) }} /></div>)}<button type="submit" className="admin-report-filters-submit">Terapkan</button><p>{transactions.length} dari {report.transactions.length} transaksi</p></form>
+    <section className="admin-report-balance" aria-label="Total saldo seluruh dana"><p>TOTAL SALDO SELURUH DANA</p><span><i aria-hidden="true" />{periodLabel} · Snapshot {snapshotLabel}</span><h2>{formatRupiah(report.totals.closingBalance)}</h2><dl>{[['openingBalance', 'Saldo Awal'], ['income', 'Pemasukan'], ['expense', 'Pengeluaran']].map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{formatRupiah(report.totals[key])}</dd></div>)}</dl></section>
+    <div className="admin-report-category-cards">{report.categories.map((category) => <button key={category.id} type="button" style={adminCategoryColorStyle(category.color)} className={`admin-report-category-card admin-report-category--${category.color}`} onClick={() => { setCategoryFilter(category.id); selectTab('monthly'); tabPanel.current?.scrollIntoView({ block: 'start' }) }} aria-label={`Lihat rincian ${category.label}`}><span><Wallet size={21} aria-hidden="true" /></span><small>{category.label}</small><strong>{formatRupiah(category.closingBalance)}</strong></button>)}</div>
+    <section className="admin-report-detail" aria-labelledby="admin-report-detail-title"><div className="admin-report-detail-heading"><div><h2 id="admin-report-detail-title">Detail Laporan</h2><p>Rincian pemasukan dan pengeluaran untuk rentang terpilih.</p></div><div className="admin-report-presets"><div className="admin-report-filter-primary"><div className="admin-report-month-picker" ref={monthPickerRef}><span id="admin-report-month-label" className="admin-report-month-label">Pilih bulan</span><div className="admin-report-month-dropdown"><button ref={monthTriggerRef} type="button" className={`admin-report-month-trigger${activePreset === 'monthSelect' ? ' is-active' : ''}`} aria-labelledby="admin-report-month-label admin-report-month-value" aria-haspopup="listbox" aria-expanded={monthMenuOpen} aria-controls="admin-report-month-listbox" onClick={() => setMonthMenuOpen((open) => !open)}><CalendarDays size={14} aria-hidden="true" /><span id="admin-report-month-value">{ADMIN_REPORT_MONTHS[selectedMonth - 1]}</span><ChevronDown size={14} aria-hidden="true" className={monthMenuOpen ? 'is-open' : undefined} /></button>{monthMenuOpen && <ul id="admin-report-month-listbox" role="listbox" aria-labelledby="admin-report-month-label" className="admin-report-month-menu">{ADMIN_REPORT_MONTHS.map((label, index) => { const monthNumber = index + 1; return <li key={label}><button type="button" role="option" aria-selected={selectedMonth === monthNumber} className={selectedMonth === monthNumber ? 'is-selected' : undefined} onClick={() => applyMonth(monthNumber)}>{label}</button></li> })}</ul>}</div></div><button type="button" className={`admin-report-filter-toggle${hasActiveAdvancedFilter ? ' has-active-filter' : ''}`} aria-expanded={advancedFiltersExpanded} aria-controls="admin-report-advanced-filters" onClick={() => { setMonthMenuOpen(false); setMobileFiltersOpen((open) => !open) }}><SlidersHorizontal size={14} aria-hidden="true" /><span>Filter</span>{hasActiveAdvancedFilter && <span className="admin-report-filter-dot" aria-label="Filter lanjutan aktif" />}</button></div><div id="admin-report-advanced-filters" className={`admin-report-preset-group${advancedFiltersExpanded ? ' is-open' : ''}`}>{[['week', '1 minggu terakhir'], ['month', '1 bulan terakhir'], ['quarter', '3 bulan terakhir']].map(([id, label]) => <button key={id} type="button" aria-pressed={activePreset === id} onClick={() => applyPreset(id)}>{label}</button>)}</div></div></div>
+      <form className={`admin-report-filters${advancedFiltersExpanded ? ' is-open' : ''}`} noValidate onSubmit={applyRange} aria-label="Filter tanggal transaksi"><span><CalendarDays size={16} aria-hidden="true" />Rentang transaksi:</span>{[['startDate', 'Dari tanggal'], ['endDate', 'Sampai tanggal']].map(([key, label]) => <div key={key} className="admin-report-filter-field"><label htmlFor={`admin-report-filter-${key}`}>{label}</label><CustomDatePicker id={`admin-report-filter-${key}`} name={key} required compact ariaLabel={label} value={draftRange[key]} ariaInvalid={Boolean(rangeError)} ariaDescribedBy={rangeError ? 'admin-report-range-error' : undefined} onChange={(nextDate) => { setDraftRange((previous) => ({ ...previous, [key]: nextDate })); setRangeError(''); setActivePreset(null); setMonthMenuOpen(false); setPage(1) }} /></div>)}<button type="submit" className="admin-report-filters-submit">Terapkan</button><p>{transactions.length} dari {report.transactions.length} transaksi</p></form>
       {rangeError && <p className="admin-report-error" id="admin-report-range-error" role="alert">{rangeError}</p>}
       <aside className="admin-report-notice"><ShieldCheck size={18} aria-hidden="true" /><p>{dataSource === 'mock' ? <>Data mock khusus review · {report.historicalTransactionCount} transaksi historis mock, {report.transactions.length} transaksi aktif; bukan riwayat resmi. Ringkasan saldo tetap snapshot {snapshotLabel}. Filter tanggal juga membatasi ketiga tampilan laporan di bawah.{report.sessionChangeCount > 0 && <> Ada perubahan sesi: tabel, total filter, dan rekap memakai data aktif. Saldo snapshot tetap memakai baseline; ekspor dokumen menggunakan transaksi aktif.</>}</> : <>Menampilkan {transactions.length} dari {report.transactions.length} transaksi tercatat. Filter tanggal juga berlaku untuk rincian transaksi, buku kas, dan rekap bulanan di bawah.</>}</p></aside>
       <div className="admin-report-transaction-panels"><TransactionPanel type="income" transactions={transactions} categories={report.categories} onEdit={editTransactionItem} onDelete={requestDeleteTransaction} /><TransactionPanel type="expense" transactions={transactions} categories={report.categories} onEdit={editTransactionItem} onDelete={requestDeleteTransaction} /></div>
@@ -333,10 +314,22 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
       <div className="admin-report-ledger-heading">
         <div>
           <h2>{selectedTab.label}{tabId === 'monthly' ? ` ${historyRange.startDate.slice(0, 4)}` : ''}</h2>
-          <p>{tabId === 'income' ? 'Semua pemasukan dana masjid' : tabId === 'expense' ? 'Semua pengeluaran dana masjid' : 'Ringkasan saldo & aliran kas setiap bulan dan kategori'}<br />{formatReportDate(historyRange.startDate)}–{formatReportDate(historyRange.endDate)}</p>
+          <p>{tabId === 'income' ? 'Semua pemasukan dana masjid' : tabId === 'expense' ? 'Semua pengeluaran dana masjid' : `Ringkasan saldo & aliran kas setiap bulan${activeCategoryLabel ? ` · Kategori: ${activeCategoryLabel}` : ' dan kategori'}`}<br />{formatReportDate(historyRange.startDate)}–{formatReportDate(historyRange.endDate)}</p>
         </div>
         {tabId === 'monthly' && (
           <div className="admin-report-monthly-controls">
+            <div className="admin-report-category-filter admin-report-monthly-category-filter">
+              <CustomSelect
+                id="admin-report-category-filter"
+                name="categoryFilter"
+                compact
+                value={effectiveCategoryFilter}
+                ariaLabel="Filter kategori dana"
+                placeholder="Semua Kategori"
+                options={categoryOptions}
+                onChange={(nextCategory) => { setCategoryFilter(nextCategory); setPage(1) }}
+              />
+            </div>
             <button
               type="button"
               className="admin-report-sort-toggle"
@@ -350,7 +343,7 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
           </div>
         )}
       </div>
-      {tabId === 'monthly' ? <MonthlyRecap months={months} /> : <>
+      {tabId === 'monthly' ? <MonthlyRecap months={months} isFilteredCategory={Boolean(effectiveCategoryFilter)} /> : <>
         <div className="admin-report-ledger-tools">
           <article className="admin-report-ledger-total"><span>TOTAL {tabId === 'income' ? 'PEMASUKAN' : 'PENGELUARAN'}</span><strong>{formatRupiah(ledgerSummary[tabId])}</strong><small>Sesuai filter</small><selectedTab.icon size={72} aria-hidden="true" /></article>
           <article className="admin-report-ledger-count"><span>JUMLAH TRANSAKSI</span><strong>{ledgerTransactions.length}</strong><small>Hasil filter</small></article>
@@ -364,10 +357,7 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
                   value={effectiveCategoryFilter}
                   ariaLabel="Filter kategori dana"
                   placeholder="Semua Kategori"
-                  options={[
-                    { value: '', label: 'Semua Kategori' },
-                    ...report.categories.map((category) => ({ value: category.id, label: category.label })),
-                  ]}
+                  options={categoryOptions}
                   onChange={(nextCategory) => { setCategoryFilter(nextCategory); setPage(1) }}
                 />
               </div>
@@ -396,29 +386,17 @@ function AdminFinanceReportContent({ report, addTransaction, deleteTransaction }
           </div>
         </div>
         <p className="admin-report-ledger-hint"><ShieldCheck size={14} aria-hidden="true" />Lihat Detail untuk melihat transaksi. Ubah dan hapus tersedia di halaman detail.</p>
-        <LedgerTable transactions={ledgerTransactions} categories={report.categories} type={tabId} page={page} pageSize={pageSize} setPage={setPage} setPageSize={setPageSize} rememberView={rememberView} onDuplicate={requestDuplicateTransaction} />
+        <LedgerTable transactions={ledgerTransactions} categories={report.categories} type={tabId} page={page} pageSize={pageSize} setPage={setPage} setPageSize={setPageSize} rememberView={rememberView} />
         <p className="sr-only" role="status">{ledgerTransactions.length} transaksi {selectedTab.label}.</p>
       </>}
     </section>
     {deletingTransaction && <AdminTransactionDeleteDialog transaction={deletingTransaction} category={report.categories.find((item) => item.id === deletingTransaction.categoryId)} onClose={() => setDeletingTransaction(null)} onDelete={confirmDeleteTransaction} returnFocusRef={deleteReturnFocus} />}
-    {duplicatingModal && (
-      <AdminTransactionForm
-        type={duplicatingModal.type}
-        categories={report.categories}
-        transactions={report.transactions}
-        initialValues={duplicatingModal.initialValues}
-        isDuplicate
-        onSave={saveDuplicateTransaction}
-        onClose={() => setDuplicatingModal(null)}
-        returnFocusRef={duplicateReturnFocus}
-      />
-    )}
   </div>
 }
 
 export default function AdminFinanceReportPage() {
-  const { dashboard, error, addTransaction, deleteTransaction } = useOutletContext()
+  const { dashboard, error, deleteTransaction } = useOutletContext()
   if (error) return <p className="admin-dashboard-state" role="alert">{error}</p>
   if (!dashboard) return <p className="admin-dashboard-state" role="status">Memuat laporan keuangan admin…</p>
-  return <AdminFinanceReportContent report={buildAdminFinanceReport(dashboard)} addTransaction={addTransaction} deleteTransaction={deleteTransaction} />
+  return <AdminFinanceReportContent report={buildAdminFinanceReport(dashboard)} deleteTransaction={deleteTransaction} />
 }

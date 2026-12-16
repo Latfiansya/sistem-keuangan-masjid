@@ -16,7 +16,7 @@ export default function AdminFundsPage() {
   const requestedType = ['income', 'expense'].includes(state?.openTransaction) ? state.openTransaction : null
   const { dashboard, error, addTransaction, reloadWorkspace } = useOutletContext()
   const [transactionType, setTransactionType] = useState(requestedType)
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(() => (typeof state?.message === 'string' ? state.message : ''))
   const incomeButton = useRef(null)
   const expenseButton = useRef(null)
   const transferButton = useRef(null)
@@ -50,9 +50,10 @@ export default function AdminFundsPage() {
   }
 
   useEffect(() => {
-    if (!requestedType) return
+    if (!requestedType && !state?.message) return
     const nextState = { ...state }
     delete nextState.openTransaction
+    delete nextState.message
     navigate({ pathname, search, hash }, { replace: true, state: Object.keys(nextState).length ? nextState : null })
   }, [requestedType, state, navigate, pathname, search, hash])
   const activeTransactions = useMemo(
@@ -74,28 +75,27 @@ export default function AdminFundsPage() {
         : `${type === 'income' ? 'Pemasukan' : 'Pengeluaran'} berhasil disimpan ke database dan saldo diperbarui.`)
   }
   if (error) return <p className="admin-dashboard-state" role="alert">{error}</p>
-  if (!dashboard) return <p className="admin-dashboard-state" role="status">Memuat data kelola dana…</p>
+  if (!dashboard) return <p className="admin-dashboard-state" role="status">Memuat data transaksi…</p>
 
   return (
     <div className="admin-funds">
       <section className="admin-funds-hero" aria-labelledby="admin-funds-title">
-        <span className="admin-funds-badge"><ArrowRightLeft size={15} aria-hidden="true" />MANAJEMEN TRANSAKSI</span>
-        <h2 id="admin-funds-title">Kelola Dana Keuangan</h2>
+        <h2 id="admin-funds-title">KELOLA<br />TRANSAKSI</h2>
         <p>{dataSource === 'mock' ? <>Catat transaksi dana masjid dalam sesi mock.<br />Tambahan sesi belum mengubah laporan snapshot.</> : <>Catat pemasukan, pengeluaran, dan transfer antar kategori dana masjid.</>}</p>
       </section>
       <section className="admin-panel admin-funds-controls" aria-labelledby="admin-funds-controls-title">
-        <div className="admin-funds-controls-heading"><h2 id="admin-funds-controls-title">Kelola Transaksi</h2><p>{dataSource === 'mock' ? 'Catat pemasukan, pengeluaran, atau transfer antar kategori dalam sesi mock' : 'Catat pemasukan, pengeluaran, atau transfer dana antar kategori'}</p></div>
+        <div className="admin-funds-controls-heading"><h2 id="admin-funds-controls-title">Catat Transaksi</h2><p>{dataSource === 'mock' ? 'Catat pemasukan, pengeluaran, atau transfer antar kategori dalam sesi mock' : 'Catat pemasukan, pengeluaran, atau transfer dana antar kategori'}</p></div>
         <div className="admin-funds-controls-body">
           <div className="admin-funds-buttons">
             <button ref={incomeButton} type="button" onClick={() => openForm('income')}><ArrowDownCircle size={18} aria-hidden="true" />Pemasukan</button>
             <button ref={expenseButton} type="button" onClick={() => openForm('expense')}><ArrowUpCircle size={18} aria-hidden="true" />Pengeluaran</button>
-            <button ref={transferButton} type="button" className="admin-funds-transfer" disabled={dashboard.categories.length < 2} title={dashboard.categories.length < 2 ? 'Transfer membutuhkan minimal dua kategori dana' : 'Pindahkan saldo antar kategori dana'} onClick={(event) => openTransferDialog('add', null, event)}><ArrowRightLeft size={18} aria-hidden="true" />Transfer Dana</button>
+            <button ref={transferButton} type="button" className="admin-funds-transfer" disabled={dashboard.categories.length < 2} title={dashboard.categories.length < 2 ? 'Transfer membutuhkan minimal dua kategori dana' : 'Pindahkan saldo antar kategori dana'} onClick={(event) => openTransferDialog('add', null, event)}><ArrowRightLeft size={18} strokeWidth={2.2} aria-hidden="true" />Transfer Dana</button>
           </div>
           {(message || dataSource === 'mock') && <p role="status">{message || 'Simulasi sesi admin · Belum tersimpan ke server.'}</p>}
         </div>
       </section>
       <AdminRecentTransactions hasSessionChanges={Boolean(Object.keys(dashboard.transactionChanges || {}).length || dashboard.deletedTransactionIds?.length)} onViewAll={() => navigate('/admin/laporan#kas-masuk')} transactions={getAdminRecentTransactions(dashboard)} categories={dashboard.categories} />
-      <AdminTransferHistory transfers={transfers} error={transferError} onDelete={(transfer, event) => openTransferDialog('delete', transfer, event)} />
+      <AdminTransferHistory transfers={transfers} error={transferError} />
       {transferDialog && <AdminTransferDialog {...transferDialog} categories={dashboard.categories} onDone={handleTransferDone} onClose={() => setTransferDialog(null)} returnFocusRef={transferReturnFocus} />}
       {transactionType && (
         <AdminTransactionForm

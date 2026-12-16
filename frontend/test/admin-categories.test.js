@@ -57,6 +57,8 @@ test('kategori menangani loading/error dan menampilkan tiga kategori dengan tuju
   assert.match(html, /Kotak Jum&#x27;at Berkah/)
   assert.match(html, /Kotak Pembangunan &amp; Pemeliharaan/)
   assert.match(html, /Saldo Awal \(Rp\)/)
+  assert.match(html, /<thead><tr><th scope="col">Kategori<\/th><th scope="col">Aksi<\/th><\/tr><\/thead>/)
+  assert.doesNotMatch(html, /<th scope="col">No<\/th>/)
   assert.doesNotMatch(html, /<form|<input|<dialog|<a\b/)
 })
 
@@ -157,5 +159,18 @@ test('mode API menolak operasi mock kategori tanpa fallback atau endpoint baru',
     const state = await getAdminDashboard()
     assert.throws(() => service.saveMockAdminCategory(state, { name: 'Baru', color: 'red' }), /sesi mock/)
     assert.throws(() => service.deleteMockAdminCategory(state, 'mosque'), /sesi mock/)
+    const { default: ApiCategoryDialog } = await api.ssrLoadModule('/src/components/AdminCategoryDialog.jsx')
+    const dialogHtml = renderToStaticMarkup(h(ApiCategoryDialog, {
+      mode: 'add',
+      category: null,
+      dashboard: state,
+      onSave: () => {},
+      onDelete: () => {},
+      onClose: () => {},
+      returnFocusRef: { current: null },
+      fallbackFocusRef: { current: null },
+    }))
+    assert.match(dialogHtml, /<legend>Pilih warna kategori<\/legend>/)
+    assert.doesNotMatch(dialogHtml, /Warna tampilan kategori diatur otomatis oleh sistem/)
   } finally { await api.close() }
 })

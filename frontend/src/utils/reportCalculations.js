@@ -16,22 +16,6 @@ export function getMonthRange(month) {
   return { startDate: `${month}-01`, endDate: new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10) }
 }
 
-export function getPresetRange(preset, anchorEndDate = DEFAULT_REPORT_RANGE.endDate) {
-  const endDate = /^\d{4}-\d{2}-\d{2}$/.test(anchorEndDate || '')
-    ? anchorEndDate
-    : DEFAULT_REPORT_RANGE.endDate
-  if (preset === '1m') return { startDate: `${endDate.slice(0, 7)}-01`, endDate }
-  if (preset === '3m') {
-    const [year, month] = endDate.slice(0, 7).split('-').map(Number)
-    const start = new Date(Date.UTC(year, month - 3, 1))
-    return { startDate: start.toISOString().slice(0, 10), endDate }
-  }
-  if (preset !== '1w') throw new Error('Pilihan periode tidak valid.')
-  const start = new Date(`${endDate}T00:00:00Z`)
-  start.setUTCDate(start.getUTCDate() - 6)
-  return { startDate: start.toISOString().slice(0, 10), endDate }
-}
-
 export function calculateReport(data, range = DEFAULT_REPORT_RANGE) {
   validateReportRange(range)
   const metadata = { name: data.name, coverage: { ...data.coverage }, months: [...data.months], range: { ...range } }

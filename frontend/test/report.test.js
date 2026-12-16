@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
-import { calculateReport, DEFAULT_REPORT_RANGE, getMonthRange, getPresetRange } from '../src/utils/reportCalculations.js'
+import { calculateReport, DEFAULT_REPORT_RANGE, getMonthRange } from '../src/utils/reportCalculations.js'
 import { formatReportPeriod, formatRupiah } from '../src/utils/reportFormatters.js'
 import { mockReport } from '../src/mocks/report.js'
 
@@ -65,14 +65,11 @@ test('tanggal kosong, tidak valid dan terbalik ditolak tanpa menormalkan tanggal
   }
 })
 
-test('preset berpatokan akhir April dan periode tidak lengkap tidak menghasilkan saldo nol', () => {
-  assert.deepEqual(getPresetRange('1w'), { startDate: '2026-04-24', endDate: '2026-04-30' })
-  assert.deepEqual(getPresetRange('1m'), DEFAULT_REPORT_RANGE)
-  assert.deepEqual(getPresetRange('1w', '2026-10-31'), { startDate: '2026-10-25', endDate: '2026-10-31' })
-  assert.deepEqual(getPresetRange('1m', '2026-10-31'), { startDate: '2026-10-01', endDate: '2026-10-31' })
-  assert.deepEqual(getPresetRange('3m', '2026-10-31'), { startDate: '2026-08-01', endDate: '2026-10-31' })
+test('getMonthRange menghasilkan rentang kalender penuh dan periode tidak lengkap tidak menghasilkan saldo nol', () => {
+  assert.deepEqual(getMonthRange('2026-04'), DEFAULT_REPORT_RANGE)
   assert.deepEqual(getMonthRange('2026-03'), { startDate: '2026-03-01', endDate: '2026-03-31' })
-  for (const range of [getPresetRange('3m'), getMonthRange('2026-03'), { startDate: '2026-04-01', endDate: '2026-05-01' }]) {
+  assert.deepEqual(getMonthRange('2026-02'), { startDate: '2026-02-01', endDate: '2026-02-28' })
+  for (const range of [getMonthRange('2026-03'), { startDate: '2026-04-01', endDate: '2026-05-01' }]) {
     const report = calculateReport(mockReport, range)
     assert.equal(report.status, 'unavailable')
     assert.equal(report.summary, null)
@@ -110,7 +107,7 @@ test('filter dan perubahan hasil service tidak memutasi mock atau hasil berikutn
 })
 
 test('komponen tabel dan ringkasan konsisten dengan hasil filter serta menangani daftar kosong', () => {
-  for (const range of [DEFAULT_REPORT_RANGE, getPresetRange('1w'), { startDate: '2026-04-04', endDate: '2026-04-04' }]) {
+  for (const range of [DEFAULT_REPORT_RANGE, { startDate: '2026-04-24', endDate: '2026-04-30' }, { startDate: '2026-04-04', endDate: '2026-04-04' }]) {
     const report = calculateReport(mockReport, range)
     const summary = renderToStaticMarkup(h(BalanceSummary, { summary: report.summary, period: formatReportPeriod(range) }))
     for (const type of ['income', 'expense']) {
@@ -160,11 +157,11 @@ test('API laporan memanggil /api/public/finance/report, menormalisasi months dan
   } finally { globalThis.fetch = originalFetch; await apiServer.close() }
 })
 
-test('filter rentang kustom pada FinancialReportPage selalu tampil dengan CustomDatePicker tersinkron', () => {
+test('filter FinancialReportPage hanya menampilkan Pilih Bulan tanpa preset dan rentang tanggal', () => {
   const html = renderToStaticMarkup(h(MemoryRouter, null, h(FinancialReportPage)))
-  assert.match(html, /name="startDate" value="2026-04-01"/)
-  assert.match(html, /name="endDate" value="2026-04-30"/)
-  assert.match(html, /aria-label="Tanggal awal"[^>]*>.*01\/04\/2026/)
-  assert.match(html, /aria-label="Tanggal akhir"[^>]*>.*30\/04\/2026/)
-  assert.doesNotMatch(html, /Pilih Tanggal|<select\b|type="date"/)
+  assert.match(html, /Pilih Bulan:/)
+  assert.match(html, /id="financial-month-select"/)
+  assert.match(html, /name="reportMonth" value="2026-04"/)
+  assert.match(html, /aria-label="Pilih bulan laporan"/)
+  assert.doesNotMatch(html, /1 minggu terakhir|1 bulan terakhir|3 bulan terakhir|Rentang Tanggal|Tanggal Awal|Tanggal Akhir|Terapkan|<select\b|type="date"/)
 })

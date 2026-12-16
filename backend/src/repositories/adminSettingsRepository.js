@@ -72,6 +72,8 @@ function formatWebsiteSettings(row) {
     mapsUrl: row?.link_gmaps || '',
     phone: row?.telepon || '',
     phoneNote: row?.keterangan_telepon || '',
+    phone2: row?.telepon_2 || '',
+    phoneNote2: row?.keterangan_telepon_2 || '',
     hours: row?.jam_operasional || '',
     mapLabel: row?.label_peta || '',
     publicReportEnabled: row ? toBool(row.laporan_publik_aktif) : true,
@@ -79,7 +81,7 @@ function formatWebsiteSettings(row) {
 }
 
 const WEBSITE_SETTINGS_COLUMNS = `laporan_publik_aktif, nomor_whatsapp, email_pengurus, alamat_lengkap, link_gmaps,
-                telepon, keterangan_telepon, jam_operasional, label_peta`
+                telepon, keterangan_telepon, telepon_2, keterangan_telepon_2, jam_operasional, label_peta`
 
 // Data access layer profil masjid, agenda, donasi, dan pengaturan website pengurus menggunakan MariaDB/MySQL.
 export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
@@ -518,9 +520,9 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
             await conn.query(
               `INSERT INTO m_pengaturan_website (
                  id, nomor_whatsapp, email_pengurus, alamat_lengkap, link_gmaps, laporan_publik_aktif,
-                 telepon, keterangan_telepon, jam_operasional, label_peta, created_by
+                 telepon, keterangan_telepon, telepon_2, keterangan_telepon_2, jam_operasional, label_peta, created_by
                )
-               VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON DUPLICATE KEY UPDATE
                  nomor_whatsapp = VALUES(nomor_whatsapp),
                  email_pengurus = VALUES(email_pengurus),
@@ -529,6 +531,8 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
                  laporan_publik_aktif = VALUES(laporan_publik_aktif),
                  telepon = VALUES(telepon),
                  keterangan_telepon = VALUES(keterangan_telepon),
+                 telepon_2 = VALUES(telepon_2),
+                 keterangan_telepon_2 = VALUES(keterangan_telepon_2),
                  jam_operasional = VALUES(jam_operasional),
                  label_peta = VALUES(label_peta),
                  updated_at = CURRENT_TIMESTAMP,
@@ -539,8 +543,10 @@ export function createAdminSettingsRepository(db = getDefaultDatabasePool()) {
                 nextSettings.address || null,
                 nextSettings.mapsUrl || null,
                 nextSettings.publicReportEnabled ? 1 : 0,
-                nextSettings.phone || null,
-                nextSettings.phoneNote || null,
+                String(nextSettings.phone ?? '').trim() || null,
+                String(nextSettings.phoneNote ?? '').trim() || null,
+                String(nextSettings.phone2 ?? '').trim() || null,
+                String(nextSettings.phoneNote2 ?? '').trim() || null,
                 nextSettings.hours || null,
                 nextSettings.mapLabel || null,
                 userId,

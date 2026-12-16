@@ -41,7 +41,14 @@ export default function AdminWebsiteSettingsPage() {
   function handleChange(event) {
     const { name, type, value, checked } = event.target
     setValues((previous) => ({ ...previous, [name]: type === 'checkbox' ? checked : value }))
-    setErrors((previous) => ({ ...previous, [name]: '' }))
+    setErrors((previous) => {
+      const next = { ...previous, [name]: '' }
+      if (name === 'phone2' || name === 'phoneNote2') {
+        next.phone2 = ''
+        next.phoneNote2 = ''
+      }
+      return next
+    })
     setSaved(false)
     setSubmitError('')
     setCancelMessage('')
@@ -106,7 +113,7 @@ export default function AdminWebsiteSettingsPage() {
     }
   }
 
-  const trackedFields = ['phone', 'phoneNote', 'hours', 'address', 'mapsUrl', 'mapLabel']
+  const trackedFields = ['phone', 'phoneNote', 'phone2', 'phoneNote2', 'hours', 'address', 'mapsUrl', 'mapLabel']
   const hasChanges = Boolean(
     values && initialValues && (
       trackedFields.some((field) => String(values[field] ?? '') !== String(initialValues[field] ?? '')) ||
@@ -123,16 +130,42 @@ export default function AdminWebsiteSettingsPage() {
       {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !values ? <p className="admin-dashboard-state" role="status">Memuat kontak dan pengaturan website…</p> : (
         <form id="admin-settings-form" className="admin-panel admin-settings-form" noValidate onSubmit={handleSubmit} aria-label="Formulir kontak dan pengaturan website" aria-describedby={dataSource === 'mock' ? 'admin-settings-note' : undefined} aria-busy={saving}>
           <h3><Phone size={18} aria-hidden="true" />Informasi Kontak</h3>
-          <div className="admin-settings-grid">
-            <div className="admin-settings-field">
-              <label htmlFor="admin-settings-phone">Nomor Telepon</label>
-              <input id="admin-settings-phone" name="phone" type="tel" autoComplete="tel" maxLength={20} placeholder="Contoh: 081234567890" value={values.phone ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'admin-settings-phone-error' : undefined} />
-              {errors.phone && <p id="admin-settings-phone-error" className="admin-settings-error" role="alert">{errors.phone}</p>}
-            </div>
-            <div className="admin-settings-field">
-              <label htmlFor="admin-settings-phoneNote">Nama Kontak</label>
-              <input id="admin-settings-phoneNote" name="phoneNote" maxLength={100} placeholder="Contoh: Sekretariat Takmir / H. Ahmad" value={values.phoneNote ?? ''} disabled={saving} onChange={handleChange} />
-            </div>
+          <div className="admin-settings-contact-blocks">
+            <fieldset className="admin-settings-contact-block">
+              <div className="admin-settings-contact-head">
+                <legend>Kontak 1 <span className="admin-settings-contact-badge admin-settings-contact-badge--primary">Utama</span></legend>
+                <p className="admin-settings-note">Nomor utama ini juga digunakan sebagai tujuan WhatsApp untuk fitur Konfirmasi Infaq.</p>
+              </div>
+              <div className="admin-settings-grid">
+                <div className="admin-settings-field">
+                  <label htmlFor="admin-settings-phone">Nomor Telepon</label>
+                  <input id="admin-settings-phone" name="phone" type="tel" autoComplete="tel" maxLength={20} placeholder="Contoh: 081234567890" value={values.phone ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'admin-settings-phone-error' : undefined} />
+                  {errors.phone && <p id="admin-settings-phone-error" className="admin-settings-error" role="alert">{errors.phone}</p>}
+                </div>
+                <div className="admin-settings-field">
+                  <label htmlFor="admin-settings-phoneNote">Nama Kontak</label>
+                  <input id="admin-settings-phoneNote" name="phoneNote" maxLength={100} placeholder="Contoh: Sekretariat Takmir / H. Ahmad" value={values.phoneNote ?? ''} disabled={saving} onChange={handleChange} />
+                </div>
+              </div>
+            </fieldset>
+            <fieldset className="admin-settings-contact-block">
+              <div className="admin-settings-contact-head">
+                <legend>Kontak 2 <span className="admin-settings-contact-badge">Opsional</span></legend>
+                <p className="admin-settings-note">Nomor kontak tambahan pengurus yang ditampilkan di halaman Kontak publik.</p>
+              </div>
+              <div className="admin-settings-grid">
+                <div className="admin-settings-field">
+                  <label htmlFor="admin-settings-phone2">Nomor Telepon 2</label>
+                  <input id="admin-settings-phone2" name="phone2" type="tel" autoComplete="tel" maxLength={20} placeholder="Contoh: 081398765432" value={values.phone2 ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.phone2)} aria-describedby={errors.phone2 ? 'admin-settings-phone2-error' : undefined} />
+                  {errors.phone2 && <p id="admin-settings-phone2-error" className="admin-settings-error" role="alert">{errors.phone2}</p>}
+                </div>
+                <div className="admin-settings-field">
+                  <label htmlFor="admin-settings-phoneNote2">Nama Kontak 2</label>
+                  <input id="admin-settings-phoneNote2" name="phoneNote2" maxLength={100} placeholder="Contoh: Bendahara / Ibu Siti" value={values.phoneNote2 ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.phoneNote2)} aria-describedby={errors.phoneNote2 ? 'admin-settings-phoneNote2-error' : undefined} />
+                  {errors.phoneNote2 && <p id="admin-settings-phoneNote2-error" className="admin-settings-error" role="alert">{errors.phoneNote2}</p>}
+                </div>
+              </div>
+            </fieldset>
           </div>
           <div className="admin-settings-field">
             <label htmlFor="admin-settings-hours">Jam Operasional</label>

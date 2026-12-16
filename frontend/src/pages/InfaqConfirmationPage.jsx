@@ -136,8 +136,8 @@ export default function InfaqConfirmationPage() {
     <div className="infaq-confirm-page">
       <div className="page-container infaq-confirm-container">
         <Link className="infaq-confirm-back" to="/kontak">
-          <ArrowLeft size={18} aria-hidden="true" />
-          Kembali ke Halaman Kontak
+          <ArrowLeft size={16} aria-hidden="true" />
+          Kembali ke Kontak
         </Link>
 
         <header className="contact-header infaq-confirm-header">

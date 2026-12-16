@@ -86,7 +86,7 @@ test('validasi jenis pengeluaran memakai pesan dinamis, dan mode mock tidak mema
   } finally { await server.close() }
 })
 
-test('halaman Kwitansi mode API menampilkan panel riwayat dan tetap menunggu kwitansi sebelum unduh', async () => {
+test('halaman Kwitansi mode API langsung menampilkan panel riwayat tanpa pratinjau draf permanen', async () => {
   const server = await createTestServer('api')
   try {
     const { default: App } = await server.ssrLoadModule('/src/App.jsx')
@@ -94,7 +94,6 @@ test('halaman Kwitansi mode API menampilkan panel riwayat dan tetap menunggu kwi
     assert.match(html, /<h1>Kwitansi<\/h1>/)
     assert.match(html, /Riwayat Kwitansi/)
     assert.match(html, /Memuat riwayat kwitansi/)
-    assert.match(html, /Belum diterbitkan/)
-    assert.match(html, /disabled=""[^>]*aria-describedby="admin-receipt-download-note"/)
+    assert.doesNotMatch(html, /admin-receipt-document|Belum diterbitkan|admin-receipt-download-note/)
   } finally { await server.close() }
 })

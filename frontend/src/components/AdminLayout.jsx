@@ -8,7 +8,7 @@ import { getAdminFinanceReport } from '../services/adminFinanceReportService.js'
 import { getAdminTransfers } from '../services/adminTransferService.js'
 import { listAdminInfaqConfirmations } from '../services/infaqConfirmationService.js'
 import { addMockAdminTransaction, createApiAdminTransaction, deleteApiAdminTransaction, deleteMockAdminTransaction, editMockAdminTransaction, updateApiAdminTransaction } from '../services/adminTransactionService.js'
-import { adminNavigation, getVisibleAdminNavigation } from '../utils/adminNavigation.js'
+import { adminMobileBottomNav, adminNavigation, getVisibleAdminNavigation } from '../utils/adminNavigation.js'
 import { dataSource } from '../utils/env.js'
 import AdminHeaderActions from './AdminHeaderActions.jsx'
 import './AdminLayout.css'
@@ -25,8 +25,20 @@ export default function AdminLayout() {
   const { pathname } = useLocation()
   const transactionPage = pathname.startsWith('/admin/laporan/transaksi/')
   const downloadPage = pathname.startsWith('/admin/laporan/unduh')
-  const currentPage = adminNavigation.flatMap((group) => group.items).find((item) => item.to === (transactionPage || downloadPage ? '/admin/laporan' : pathname.replace(/\/$/, '')))
-  const title = transactionPage ? 'Transaksi' : downloadPage ? (pathname.includes('/pratinjau') ? 'Pratinjau & Unduh Laporan' : 'Pengaturan Unduhan') : currentPage?.title || currentPage?.label || 'Dashboard Keuangan'
+  const transferPage = pathname.startsWith('/admin/kelola-dana/transfer/')
+  const matchedNavPath = transactionPage || downloadPage
+    ? '/admin/laporan'
+    : transferPage
+      ? '/admin/kelola-dana'
+      : pathname.replace(/\/$/, '')
+  const currentPage = adminNavigation.flatMap((group) => group.items).find((item) => item.to === matchedNavPath)
+  const title = transactionPage
+    ? 'Transaksi'
+    : transferPage
+      ? 'Detail Transfer Dana'
+      : downloadPage
+        ? (pathname.includes('/pratinjau') ? 'Pratinjau & Unduh Laporan' : 'Pengaturan Unduhan')
+        : currentPage?.title || currentPage?.label || 'Dashboard Keuangan'
   const [dashboard, setDashboard] = useState(null)
   const [error, setError] = useState('')
   const [reportView, setReportView] = useState(null)
@@ -178,7 +190,14 @@ export default function AdminLayout() {
   return (
     <div className="admin-shell">
       <a className="admin-skip-link" href="#admin-content">Lewati navigasi</a>
-      {menuOpen && <button type="button" className="admin-sidebar-backdrop" aria-label="Tutup menu admin" tabIndex={-1} onClick={() => setMenuOpen(false)} />}
+      <button
+        type="button"
+        className={`admin-sidebar-backdrop${menuOpen ? ' admin-sidebar-backdrop--open' : ''}`}
+        aria-label="Tutup menu admin"
+        aria-hidden={!menuOpen}
+        tabIndex={-1}
+        onClick={() => setMenuOpen(false)}
+      />
       <aside id="admin-navigation" ref={navigationPanel} className={`admin-sidebar${menuOpen ? ' admin-sidebar--open' : ''}`} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== menuButton.current) setMenuOpen(false) }}>
         <div className="admin-sidebar-brand"><img src={`${import.meta.env.BASE_URL}assets/masjid-logo.webp`} alt="Masjid Al-Hidayah" width="640" height="191" /></div>
         <nav className="admin-navigation" aria-label="Navigasi admin">
@@ -243,6 +262,30 @@ export default function AdminLayout() {
           <Outlet context={{ dashboard, error, saveCategory, deleteCategory, addTransaction, editTransaction, deleteTransaction, reloadWorkspace, pendingInfaqCount, setPendingInfaqCount, reportView, setReportView, reportDownload, setReportDownload, donationDraft, setDonationDraft }} />
         </main>
       </div>
+      <nav className="admin-bottom-nav" aria-label="Navigasi cepat admin">
+        {adminMobileBottomNav.map(({ label, ariaLabel, icon: Icon, to, badgeKey, strokeWidth = 1.9 }) => {
+          const badgeCount = badgeKey === 'pendingInfaqCount' ? pendingInfaqCount : 0
+          return (
+            <NavLink
+              key={to}
+              to={to}
+              aria-label={ariaLabel}
+              className="admin-bottom-nav-item"
+              onClick={() => setMenuOpen(false)}
+            >
+              <span className="admin-bottom-nav-icon">
+                <Icon size={20} strokeWidth={strokeWidth} aria-hidden="true" />
+                {badgeCount > 0 && (
+                  <span className="admin-bottom-nav-badge" aria-label={`${badgeCount} menunggu verifikasi`}>
+                    {badgeCount > 99 ? '99+' : badgeCount}
+                  </span>
+                )}
+              </span>
+              <span className="admin-bottom-nav-label">{label}</span>
+            </NavLink>
+          )
+        })}
+      </nav>
     </div>
   )
 }

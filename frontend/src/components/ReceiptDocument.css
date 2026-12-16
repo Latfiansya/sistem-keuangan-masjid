@@ -1,34 +1,404 @@
-/* Kartu kwitansi padat dengan lengkungan bersih; sudut luar transparan saat ekspor. */
-.admin-receipt-document { min-width: 0; overflow: hidden; border: 1px solid #e1e9f4; border-radius: 20px; background: #fff; color: #34465f; font-family: "Plus Jakarta Sans", Arial, sans-serif; box-shadow: 0 8px 24px #345d8310; }
-.admin-receipt-banner { display: flex; align-items: center; justify-content: center; min-height: 76px; padding: 14px 24px; border-bottom: 3px solid #eab308; background: linear-gradient(100deg, #023f0d 0%, #066617 48%, #159432 100%); color: #fff; }
-.admin-receipt-banner > div { display: flex; align-items: center; justify-content: center; gap: 16px; max-width: 100%; min-width: 0; }
-.admin-receipt-logo { display: block; flex-shrink: 0; width: auto; height: 36px; max-width: 136px; object-fit: contain; }
-.admin-receipt-banner-divider { flex-shrink: 0; width: 1.5px; height: 30px; background: #ffffff52; }
-.admin-receipt-banner h3 { margin: 0; font-size: clamp(18px, 2.4vw, 26px); font-weight: 800; line-height: 1.15; letter-spacing: 2.2px; white-space: nowrap; }
-.admin-receipt-body { padding: 16px 32px 14px; }
-.admin-receipt-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
-.admin-receipt-kind-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.4; }
-.admin-receipt-kind-pill--income { border: 1px solid #9bd8ae; color: #0b6b27; background: #edf9f1; }
-.admin-receipt-kind-pill--expense { border: 1px solid #f7b5be; color: #b51f35; background: #fff1f3; }
-.admin-receipt-draft { width: fit-content; margin: 0; padding: 3px 10px; border: 1px solid #ebcf80; border-radius: 999px; color: #815600; background: #fff8e0; font-size: 11px; font-weight: 700; line-height: 1.4; }
-.admin-receipt-cancelled { width: fit-content; margin: 0; padding: 3px 10px; border: 1px solid #ffc6cf; border-radius: 999px; color: #b81b35; background: #fff3f5; font-size: 11px; font-weight: 700; line-height: 1.4; }
-.admin-receipt-body dl { display: grid; margin: 0; }
-.admin-receipt-body dl > div { display: grid; grid-template-columns: 190px 10px minmax(0, 1fr); align-items: baseline; column-gap: 8px; padding: 6px 0; border-bottom: 1px solid #e7edf6; font-size: 14px; line-height: 1.45; }
-.admin-receipt-body dt { color: #006b00; font-weight: 600; }
-.admin-receipt-colon { color: #006b00; font-weight: 700; text-align: center; }
-.admin-receipt-body dd { min-width: 0; margin: 0; font-weight: 650; overflow-wrap: anywhere; }
-.admin-receipt-bottom { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; font-size: 13px; line-height: 1.5; }
-.admin-receipt-bottom p { margin: 0; }
-.admin-receipt-bottom p:first-child { max-width: 72%; padding: 6px 14px; border: 1px solid #006b00; border-radius: 12px; overflow-wrap: anywhere; }
-.admin-receipt-bottom span { margin-right: 4px; color: #758aa5; }
-.admin-receipt-bottom strong { color: #006b00; font-weight: 700; }
-.admin-receipt-bottom p:last-child { padding-block: 4px; white-space: nowrap; }
-.admin-receipt-generated { display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; margin: 14px auto 0; padding: 4px 14px; border-radius: 8px; color: #006b00; background: #e5f1e5; font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+/* Desain kwitansi lanskap 1200 x 410 px (rasio ~2.93:1) sesuai referensi mitra. */
+.admin-receipt-document {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  width: 1200px;
+  height: 410px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #ffffff;
+  color: #111827;
+  font-family: "Plus Jakarta Sans", Arial, sans-serif;
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+}
 
-/* Kanvas ekspor tersembunyi (960px, sudut luar transparan tanpa bayangan). */
-.admin-receipt-export { position: fixed; left: -20000px; top: 0; width: 960px; background: transparent; pointer-events: none; }
-.admin-receipt-export .admin-receipt-document { width: 960px; border: 0; border-radius: 20px; box-shadow: none; }
-.admin-receipt-export .admin-receipt-banner { min-height: 76px; padding: 14px 32px; }
-.admin-receipt-export .admin-receipt-logo { height: 38px; max-width: 144px; }
-.admin-receipt-export .admin-receipt-banner h3 { font-size: 26px; letter-spacing: 2.4px; }
-.admin-receipt-export .admin-receipt-body { padding: 18px 34px 16px; }
+.admin-receipt-document *,
+.admin-receipt-document *::before,
+.admin-receipt-document *::after {
+  box-sizing: border-box;
+}
+
+.admin-receipt-main {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.admin-receipt-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.admin-receipt-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 28px 36px 14px;
+}
+
+.admin-receipt-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  min-width: 0;
+}
+
+.admin-receipt-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.admin-receipt-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.admin-receipt-logo {
+  display: block;
+  flex-shrink: 0;
+  width: 54px;
+  height: 77px;
+  object-fit: contain;
+}
+
+.admin-receipt-wordmark {
+  display: flex;
+  flex-direction: column;
+  color: #006b00;
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+
+.admin-receipt-amount-box {
+  min-width: 312px;
+  max-width: 456px;
+  margin-top: 18px;
+  padding: 13px 22px 14px;
+  border: 1.5px solid #006b00;
+  border-radius: 0;
+  background: #d2f83c;
+  color: #006b00;
+}
+
+.admin-receipt-amount-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.admin-receipt-amount-value {
+  margin: 4px 0 0;
+  color: #006b00;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.admin-receipt-currency { margin-right: 2px; }
+.admin-receipt-amount-value--xl .admin-receipt-currency { font-size: 27px; }
+.admin-receipt-amount-value--xl .admin-receipt-digits { font-size: 40px; }
+.admin-receipt-amount-value--lg .admin-receipt-currency { font-size: 23px; }
+.admin-receipt-amount-value--lg .admin-receipt-digits { font-size: 34px; }
+.admin-receipt-amount-value--md .admin-receipt-currency { font-size: 20px; }
+.admin-receipt-amount-value--md .admin-receipt-digits { font-size: 28px; }
+
+.admin-receipt-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-bottom: 2px;
+  text-align: right;
+}
+
+.admin-receipt-badges {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.admin-receipt-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 16px;
+  border-radius: 0;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 3px 3px 0 #006b00;
+}
+
+.admin-receipt-kind-badge--income {
+  background: #f57c00;
+}
+
+.admin-receipt-kind-badge--expense {
+  background: #c62828;
+}
+
+.admin-receipt-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 0;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.admin-receipt-status-badge--draft {
+  border: 1.5px solid #d58b00;
+  color: #815600;
+  background: #fff8e0;
+}
+
+.admin-receipt-status-badge--cancelled {
+  border: 1.5px solid #991b1b;
+  color: #ffffff;
+  background: #991b1b;
+}
+
+.admin-receipt-party-label {
+  display: block;
+  margin-top: 16px;
+  color: #006b00;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.admin-receipt-party-name {
+  margin: 4px 0 0;
+  max-width: 560px;
+  color: #006b00;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.admin-receipt-party-name--xl { font-size: 33px; }
+.admin-receipt-party-name--lg { font-size: 27px; }
+.admin-receipt-party-name--md { font-size: 22px; }
+.admin-receipt-party-name--sm { font-size: 17.5px; }
+
+.admin-receipt-document--cancelled .admin-receipt-amount-value {
+  text-decoration: none;
+  opacity: 0.72;
+}
+
+.admin-receipt-info-band {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr 1fr;
+  gap: 24px;
+  margin: 22px 0 0;
+  padding: 11px 0 12px;
+  border-top: 1.5px solid #006b00;
+  border-bottom: 1.5px solid #006b00;
+}
+
+.admin-receipt-info-band > div {
+  min-width: 0;
+}
+
+.admin-receipt-info-band dt {
+  margin: 0 0 4px;
+  color: #006b00;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.admin-receipt-info-band dd {
+  margin: 0;
+  color: #111827;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.28;
+  overflow-wrap: break-word;
+}
+
+.admin-receipt-purpose-value {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.admin-receipt-meta-band {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr 1fr;
+  gap: 24px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.admin-receipt-meta-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  color: #111827;
+  font-size: 13px;
+  line-height: 1.38;
+}
+
+.admin-receipt-meta-item svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #006b00;
+}
+
+.admin-receipt-meta-item > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.admin-receipt-meta-words > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.admin-receipt-meta-label {
+  color: #1f2937;
+  font-weight: 500;
+}
+
+.admin-receipt-meta-words strong {
+  color: #111827;
+  font-weight: 700;
+}
+
+.admin-receipt-meta-date {
+  align-items: center;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.admin-receipt-meta-date svg {
+  margin-top: 0;
+}
+
+.admin-receipt-meta-green {
+  color: #006b00;
+  font-weight: 700;
+}
+
+.admin-receipt-meta-digital {
+  align-items: center;
+  color: #006b00;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.32;
+}
+
+.admin-receipt-meta-digital svg {
+  margin-top: 0;
+}
+
+.admin-receipt-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: auto;
+  padding-top: 10px;
+  color: #006b00;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.admin-receipt-footer svg {
+  flex-shrink: 0;
+}
+
+.admin-receipt-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 100%;
+  overflow: hidden;
+  background: #006b00;
+  color: #ffffff;
+}
+
+.admin-receipt-strip-text {
+  flex-shrink: 0;
+  margin: 0;
+  color: #ffffff;
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  transform: rotate(90deg);
+}
+
+/* Kanvas ekspor tersembunyi (1200 x 410 px, persegi tajam tanpa bayangan). */
+.admin-receipt-export {
+  position: fixed;
+  left: -20000px;
+  top: 0;
+  width: 1200px;
+  height: 410px;
+  background: #ffffff;
+  pointer-events: none;
+}
+
+.admin-receipt-export .admin-receipt-document {
+  width: 1200px;
+  height: 410px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}

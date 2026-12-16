@@ -110,28 +110,31 @@ function AgendaDialog({ mode, item, draftAgenda, onStage, onClose, returnFocusRe
               <input id="admin-agenda-name" name="name" maxLength={150} value={values.name} onChange={(event) => change('name', event.target.value)} aria-invalid={Boolean(errors.name)} />
               {errors.name && <p className="admin-crud-error" role="alert">{errors.name}</p>}
             </div>
-            <div className="admin-crud-field">
-              <label htmlFor="admin-agenda-frequency">Frekuensi *</label>
-              <CustomSelect
-                id="admin-agenda-frequency"
-                name="frequency"
-                value={values.frequency}
-                options={FREQUENCY_OPTIONS}
-                ariaLabel="Frekuensi agenda"
-                ariaInvalid={Boolean(errors.frequency)}
-                onChange={(nextValue) => change('frequency', nextValue)}
-              />
-              {errors.frequency && <p className="admin-crud-error" role="alert">{errors.frequency}</p>}
+            <div className="admin-crud-row">
+              <div className="admin-crud-field">
+                <label htmlFor="admin-agenda-frequency">Frekuensi *</label>
+                <CustomSelect
+                  id="admin-agenda-frequency"
+                  name="frequency"
+                  compact
+                  value={values.frequency}
+                  options={FREQUENCY_OPTIONS}
+                  ariaLabel="Frekuensi agenda"
+                  ariaInvalid={Boolean(errors.frequency)}
+                  onChange={(nextValue) => change('frequency', nextValue)}
+                />
+                {errors.frequency && <p className="admin-crud-error" role="alert">{errors.frequency}</p>}
+              </div>
+              <div className="admin-crud-field">
+                <label htmlFor="admin-agenda-order">Urutan Tampil</label>
+                <input id="admin-agenda-order" name="order" type="number" min={0} max={32767} value={values.order} onChange={(event) => change('order', Number(event.target.value))} aria-invalid={Boolean(errors.order)} />
+                {errors.order && <p className="admin-crud-error" role="alert">{errors.order}</p>}
+              </div>
             </div>
             <div className="admin-crud-field">
               <label htmlFor="admin-agenda-schedule">Jadwal / Waktu Pelaksanaan *</label>
               <input id="admin-agenda-schedule" name="schedule" maxLength={150} placeholder="Contoh: Rabu Malam atau Bulan Ramadhan" value={values.schedule} onChange={(event) => change('schedule', event.target.value)} aria-invalid={Boolean(errors.schedule)} />
               {errors.schedule && <p className="admin-crud-error" role="alert">{errors.schedule}</p>}
-            </div>
-            <div className="admin-crud-field">
-              <label htmlFor="admin-agenda-order">Urutan Tampil</label>
-              <input id="admin-agenda-order" name="order" type="number" min={0} max={32767} value={values.order} onChange={(event) => change('order', Number(event.target.value))} aria-invalid={Boolean(errors.order)} />
-              {errors.order && <p className="admin-crud-error" role="alert">{errors.order}</p>}
             </div>
             <label className="admin-crud-checkbox" htmlFor="admin-agenda-active">
               <input id="admin-agenda-active" name="active" type="checkbox" checked={values.active} onChange={(event) => change('active', event.target.checked)} />

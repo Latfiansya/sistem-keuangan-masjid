@@ -10,8 +10,8 @@ export default function ReportFormatPicker({ report, pages, format, onFormatChan
       <div className="report-export-period"><div><CalendarDays aria-hidden="true" /><span><small>Periode laporan</small><strong>{formatReportRange(report.range)}</strong></span></div><p>{report.transactions.filter((item) => item.type === 'income').length} transaksi masuk · {report.transactions.filter((item) => item.type === 'expense').length} transaksi keluar · {count} lembar</p></div>
       <fieldset className="report-format-options"><legend>Format unduhan</legend><div className="report-format-grid">
         {[
-          { id: 'pdf', Icon: FileText, description: 'Satu dokumen untuk dibaca, diarsipkan, atau dicetak. Semua halaman tersimpan dalam satu berkas.', detail: `1 dokumen PDF · ${count} halaman` },
-          { id: 'png', Icon: Images, description: count > 1 ? 'Gambar terpisah untuk setiap halaman laporan, dikemas dalam satu berkas ZIP.' : 'Satu gambar PNG untuk satu halaman laporan. Praktis untuk dibagikan sebagai foto.', detail: `${count} gambar PNG · ${count > 1 ? 'dalam 1 ZIP' : 'unduh langsung'}` },
+          { id: 'pdf', Icon: FileText, description: 'Satu dokumen untuk dibaca, diarsipkan, atau dicetak. Semua halaman tersimpan dalam satu berkas.', detail: `1 Dokumen PDF · ${count} Halaman` },
+          { id: 'png', Icon: Images, description: count > 1 ? 'Gambar terpisah untuk setiap halaman laporan, dikemas dalam satu berkas ZIP.' : 'Satu gambar PNG untuk satu halaman laporan. Praktis untuk dibagikan sebagai foto.', detail: count > 1 ? `${count} Gambar PNG dalam ZIP` : '1 Gambar PNG · 1 Halaman' },
         ].map(({ id, Icon, description, detail }) => <label key={id} className={`report-format-card${format === id ? ' is-selected' : ''}`}>
           <div className="report-format-title"><span><Icon aria-hidden="true" /></span><strong>{id.toUpperCase()}</strong><input type="radio" name="report-format" value={id} checked={format === id} onChange={() => onFormatChange(id)} aria-label={id.toUpperCase()} /></div>
           <p>{description}</p><span className="report-format-detail"><Layers aria-hidden="true" />{detail}</span>

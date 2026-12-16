@@ -188,4 +188,116 @@ test('menu dan halaman /admin/konfirmasi-infaq tersedia untuk Admin dan Super Ad
   assert.equal(anonBuilt.purpose, 'Infaq dari Hamba Allah')
   assert.equal(anonBuilt.date, '19/11/2026')
   assert.equal(buildFallbackReceiptFromInfaqItem({ id: '1' }), null)
+
+  // Uji pola Master-Detail (InfaqListRow & InfaqDetailDialog) serta banner padat (InfaqActionResultBanner).
+  const { BannerOverflowMenu, InfaqActionResultBanner, InfaqDetailDialog, InfaqListRow } = await server.ssrLoadModule('/src/pages/AdminInfaqConfirmationPage.jsx')
+
+  const waitingItem = {
+    id: '10',
+    kodeReferensi: 'INF-20261214-01',
+    status: 'menunggu',
+    donorName: 'Bapak Hasan',
+    isAnonymous: false,
+    whatsappNumber: '6281234567890',
+    claimedAmount: 10000,
+    verifiedAmount: null,
+    paymentMethod: 'QRIS',
+    createdAt: '2026-12-14T03:06:00',
+    note: 'Untuk kas masjid',
+  }
+  const verifiedItem = {
+    ...waitingItem,
+    id: '11',
+    kodeReferensi: 'INF-20261214-02',
+    status: 'terverifikasi',
+    donorName: 'Hamba Allah',
+    isAnonymous: true,
+    verifiedAmount: 250000,
+    categoryLabel: 'Kas Masjid',
+    receiptId: '55',
+    receiptNumber: '012',
+    transactionId: '90',
+    whatsappReplyUrl: 'https://wa.me/6281234567890?text=ok',
+  }
+
+  const rowHtml = renderToStaticMarkup(h(InfaqListRow, { item: waitingItem, onSelect: () => {} }))
+  assert.match(rowHtml, /Bapak Hasan/)
+  assert.match(rowHtml, /QRIS/)
+  assert.match(rowHtml, /Rp 10\.000/)
+  assert.match(rowHtml, /admin-infaq-status-icon--waiting[^>]*role="img"[^>]*aria-label="Menunggu"/)
+  // Kode referensi INF-..., nomor WA, dan tombol aksi disembunyikan dari teks daftar utama (hanya data-infaq-code).
+  assert.doesNotMatch(rowHtml, />INF-20261214-01<|6281234567890|Verifikasi &amp; Catat|Belum Terverifikasi|Unduh Kwitansi/)
+
+  const waitingDetailHtml = renderToStaticMarkup(h(MemoryRouter, null, h(InfaqDetailDialog, {
+    item: waitingItem,
+    onVerify: () => {},
+    onUnverify: () => {},
+    onClose: () => {},
+  })))
+  assert.match(waitingDetailHtml, /Detail Konfirmasi Infaq/)
+  assert.match(waitingDetailHtml, /INF-20261214-01/)
+  assert.match(waitingDetailHtml, /6281234567890/)
+  assert.match(waitingDetailHtml, /Untuk kas masjid/)
+  assert.match(waitingDetailHtml, /Verifikasi &amp; Catat/)
+  assert.match(waitingDetailHtml, /Belum Terverifikasi/)
+
+  const verifiedDetailHtml = renderToStaticMarkup(h(MemoryRouter, null, h(InfaqDetailDialog, {
+    item: verifiedItem,
+    supportsShare: true,
+    onDownload: () => {},
+    onShare: () => {},
+    onClose: () => {},
+  })))
+  assert.match(verifiedDetailHtml, /Hamba Allah \(Anonim\)/)
+  assert.match(verifiedDetailHtml, /Kas Masjid/)
+  assert.match(verifiedDetailHtml, /012/)
+  assert.match(verifiedDetailHtml, /Unduh Kwitansi<\/span>/)
+  assert.doesNotMatch(verifiedDetailHtml, /Unduh Kwitansi PNG/)
+  assert.match(verifiedDetailHtml, /Kirim WA/)
+  assert.match(verifiedDetailHtml, /Bagikan/)
+  assert.match(verifiedDetailHtml, /Buka Kwitansi<\/span>/)
+  assert.doesNotMatch(verifiedDetailHtml, /Buka di Menu Kwitansi/)
+  assert.match(verifiedDetailHtml, /Detail Transaksi/)
+
+  const bannerHtml = renderToStaticMarkup(h(MemoryRouter, null, h(InfaqActionResultBanner, {
+    actionResult: {
+      kind: 'verified',
+      kodeReferensi: 'INF-20261214-02',
+      donorName: 'Hamba Allah',
+      amount: 250000,
+      receiptId: '55',
+      receiptNumber: '012',
+      whatsappUrl: 'https://wa.me/6281234567890?text=ok',
+      whatsappMessage: 'Terima kasih',
+    },
+    supportsShare: true,
+    exportingKey: '',
+    copiedBanner: false,
+    onDownload: () => {},
+    onShare: () => {},
+    onCopy: () => {},
+    onClose: () => {},
+  })))
+  assert.match(bannerHtml, /Terverifikasi · Rp 250\.000/)
+  assert.match(bannerHtml, /Unduh PNG/)
+  assert.match(bannerHtml, /Kirim WA/)
+  assert.match(bannerHtml, /admin-infaq-banner-overflow-trigger/)
+
+  const emptyOverflowHtml = renderToStaticMarkup(h(MemoryRouter, null, h(BannerOverflowMenu, {
+    actionResult: { kind: 'verified', kodeReferensi: 'INF-20261214-03', receiptId: null, whatsappMessage: '' },
+    supportsShare: false,
+  })))
+  assert.equal(emptyOverflowHtml, '')
+
+  const { default: AdminInfaqConfirmationPage } = await server.ssrLoadModule('/src/pages/AdminInfaqConfirmationPage.jsx')
+  const pageHtml = renderToStaticMarkup(h(
+    MemoryRouter,
+    { initialEntries: ['/admin/konfirmasi-infaq'] },
+    h(Routes, null, h(Route, {
+      element: h(Outlet, { context: { dashboard: { categories: [] }, reloadWorkspace() {}, setPendingInfaqCount() {} } }),
+    }, h(Route, { path: '*', element: h(AdminInfaqConfirmationPage) })))
+  ))
+  assert.match(pageHtml, /<h2>Konfirmasi Infaq<\/h2>/)
+  assert.doesNotMatch(pageHtml, /Muat Ulang/)
+  assert.doesNotMatch(pageHtml, /<select\b|type="(date|time|month)"|<datalist\b/)
 })

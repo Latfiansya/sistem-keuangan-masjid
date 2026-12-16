@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 
 const createTestServer = (mode) => createServer({
   root: fileURLToPath(new URL('../', import.meta.url)),
@@ -80,4 +83,93 @@ test('mode API memanggil /api/admin/transfers dengan payload sesuai kontrak', as
     globalThis.fetch = async () => new Response(JSON.stringify({ success: true, data: {} }), { status: 200 })
     await assert.rejects(apiService.getAdminTransfers(), /tidak sesuai kontrak/)
   } finally { globalThis.fetch = originalFetch; await api.close() }
+})
+
+test('dialog Transfer Dana memakai CustomSelect kategori, urutan Nominal sebelum Tanggal, toggle keterangan opsional, tanpa select native dan boilerplate DB', async () => {
+  const { AdminTransferDialog } = await server.ssrLoadModule('/src/components/AdminTransfer.jsx')
+  const html = renderToStaticMarkup(h(AdminTransferDialog, {
+    mode: 'add',
+    transfer: null,
+    categories,
+    onDone: () => {},
+    onClose: () => {},
+    returnFocusRef: { current: null },
+  }))
+  assert.match(html, /class="admin-crud-dialog admin-transfer-dialog"/)
+  assert.equal((html.match(/role="combobox"/g) || []).length, 2)
+  assert.equal((html.match(/role="radiogroup"/g) || []).length, 0)
+  assert.match(html, /name="fromCategoryId"/)
+  assert.match(html, /name="toCategoryId"/)
+  assert.ok(html.indexOf('id="admin-transfer-amount"') < html.indexOf('id="admin-transfer-date"'))
+  assert.match(html, /Tambah keterangan \(opsional\)/)
+  assert.doesNotMatch(html, /<select\b|type="date"|Transfer langsung tersimpan ke database|id="admin-transfer-note"/)
+})
+
+test('AdminTransferHistory menampilkan tautan Lihat Detail tanpa tombol Hapus langsung dan route Detail Transfer Dana merender loading dengan tautan kembali', async () => {
+  const { AdminTransferHistory } = await server.ssrLoadModule('/src/components/AdminTransfer.jsx')
+  const { default: AdminTransferDetailPage } = await server.ssrLoadModule('/src/pages/AdminTransferDetailPage.jsx')
+
+  const listHtml = renderToStaticMarkup(
+    h(MemoryRouter, null, h(AdminTransferHistory, {
+      transfers: [
+        {
+          id: 'trf-1',
+          fromCategoryId: 'mosque',
+          toCategoryId: 'friday',
+          fromCategoryLabel: 'Kas Masjid',
+          toCategoryLabel: "Kotak Jum'at Berkah",
+          amount: 250000,
+          date: '2026-10-20',
+          note: 'Dana Jumat',
+        },
+      ],
+      error: '',
+    }))
+  )
+  assert.match(listHtml, /href="\/admin\/kelola-dana\/transfer\/trf-1"/)
+  assert.match(listHtml, /Lihat Detail/)
+  assert.doesNotMatch(listHtml, /admin-transfer-delete|Hapus transfer/)
+
+  const detailLoadingHtml = renderToStaticMarkup(
+    h(
+      MemoryRouter,
+      { initialEntries: ['/admin/kelola-dana/transfer/trf-1'] },
+      h(
+        Routes,
+        null,
+        h(
+          Route,
+          { element: h(Outlet, { context: { dashboard: { categories }, error: '', reloadWorkspace: async () => {} } }) },
+          h(Route, { path: '/admin/kelola-dana/transfer/:id', element: h(AdminTransferDetailPage) })
+        )
+      )
+    )
+  )
+  assert.match(detailLoadingHtml, /Kembali ke Kelola Transaksi/)
+  assert.match(detailLoadingHtml, /Memuat detail transfer dana/)
+})
+
+test('dialog hapus Transfer Dana mewajibkan ketik HAPUS dan menonaktifkan tombol Hapus Transfer sebelum konfirmasi cocok', async () => {
+  const { AdminTransferDialog } = await server.ssrLoadModule('/src/components/AdminTransfer.jsx')
+  const deleteHtml = renderToStaticMarkup(h(AdminTransferDialog, {
+    mode: 'delete',
+    transfer: {
+      id: 'trf-1',
+      fromCategoryId: 'mosque',
+      toCategoryId: 'friday',
+      fromCategoryLabel: 'Kas Masjid',
+      toCategoryLabel: "Kotak Jum'at Berkah",
+      amount: 250000,
+      date: '2026-10-20',
+      note: 'Dana Jumat',
+    },
+    categories,
+    onDone: () => {},
+    onClose: () => {},
+    returnFocusRef: { current: null },
+  }))
+  assert.match(deleteHtml, /Ketik HAPUS untuk konfirmasi/)
+  assert.match(deleteHtml, /id="admin-transfer-delete-confirmation"[^>]*autoComplete="off"|id="admin-transfer-delete-confirmation"[^>]*autocomplete="off"/)
+  assert.match(deleteHtml, /placeholder="HAPUS"/)
+  assert.match(deleteHtml, /<button type="submit" class="admin-crud-delete-confirm" disabled="">Hapus Transfer<\/button>/)
 })

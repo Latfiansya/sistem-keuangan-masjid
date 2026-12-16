@@ -27,3 +27,7 @@ credentials*.json
 tmp/
 _migrasi_mysql_tmp/
 
+# Screenshot lokal untuk keperluan pelaporan & referensi desain
+screenshots/
+design-references/
+

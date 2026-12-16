@@ -56,12 +56,26 @@ export function createFinanceReportRepository(db = getDefaultDatabasePool()) {
            FROM t_transaksi
            ORDER BY month_key ASC`
         )
-        const [categoriesResult] = await conn.query(
-          `SELECT id, nama_kategori, saldo_awal
-           FROM m_kategori_dana
-           WHERE aktif = 1
-           ORDER BY id ASC`
-        )
+        let categoriesResult
+        try {
+          ;[categoriesResult] = await conn.query(
+            `SELECT id, nama_kategori, warna, saldo_awal
+             FROM m_kategori_dana
+             WHERE aktif = 1
+             ORDER BY id ASC`
+          )
+        } catch (error) {
+          const isBadWarna =
+            (error?.errno === 1054 || error?.code === 'ER_BAD_FIELD_ERROR') &&
+            `${error?.sqlMessage || ''} ${error?.message || ''}`.toLowerCase().includes('warna')
+          if (!isBadWarna) throw error
+          ;[categoriesResult] = await conn.query(
+            `SELECT id, nama_kategori, saldo_awal
+             FROM m_kategori_dana
+             WHERE aktif = 1
+             ORDER BY id ASC`
+          )
+        }
         return {
           profilRows: profilResult,
           rangeRows: rangeResult,
@@ -89,7 +103,7 @@ export function createFinanceReportRepository(db = getDefaultDatabasePool()) {
           dbId: Number(row.id),
           id: mapCategoryApiId(row.id),
           label: row.nama_kategori,
-          color: resolveCategoryColor(row.id, row.nama_kategori),
+          color: resolveCategoryColor(row.id, row.nama_kategori, row.warna),
           openingBalance: toRupiahInteger(row.saldo_awal, 'Saldo awal kategori'),
         })),
       }

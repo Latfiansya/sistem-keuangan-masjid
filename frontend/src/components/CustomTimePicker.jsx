@@ -1,5 +1,4 @@
 import { useMemo } from 'react'
-import { Clock } from 'lucide-react'
 import CustomSelect from './CustomSelect.jsx'
 import { normalizeTimeString, OPERATING_TIME_OPTIONS } from '../utils/operatingHours.js'
 
@@ -14,6 +13,7 @@ export default function CustomTimePicker({
   ariaDescribedBy,
   onChange,
   compact = false,
+  className = '',
 }) {
   const normalizedValue = normalizeTimeString(value)
 
@@ -39,7 +39,7 @@ export default function CustomTimePicker({
       ariaDescribedBy={ariaDescribedBy}
       onChange={onChange}
       compact={compact}
-      leadingIcon={<Clock size={15} />}
+      className={className}
     />
   )
 }

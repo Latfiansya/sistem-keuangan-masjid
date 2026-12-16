@@ -1,35 +1,40 @@
 .admin-funds { display: grid; gap: 24px; }
-.admin-funds-hero { min-height: 196px; padding: 28px 40px; border-radius: 24px; color: white; background: var(--admin-finance-hero-overlay), url("/assets/masjid-background.webp") center 47% / cover no-repeat; box-shadow: 0 8px 18px #17476c14; }
-.admin-funds-badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border: 1px solid #d2cb474d; border-radius: 999px; color: #ecdf74; background: #d2c33029; font-size: 12px; font-weight: 700; line-height: 1.5; letter-spacing: 1px; }
-.admin-funds-hero h2 { margin: 12px 0 8px; font-size: 36px; font-weight: 750; line-height: 1.2; letter-spacing: -.8px; }
+.admin-funds-hero { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; min-height: var(--admin-finance-hero-compact-min-height, 216px); padding: 36px 40px; border-radius: 24px; color: white; background: var(--admin-finance-hero-overlay), url("/assets/masjid-background.webp") center 47% / cover no-repeat; box-shadow: 0 8px 18px #17476c14; }
+.admin-funds-hero h2 { margin: 0 0 8px; font-size: clamp(38px, 2.9vw, 50px); font-weight: 800; line-height: 1.03; letter-spacing: -.8px; text-transform: uppercase; }
 .admin-funds-hero p { margin: 0; color: #b8d6bf; font-size: 16px; line-height: 1.5; }
 .admin-funds-controls { box-shadow: 0 6px 20px #345d8308; }
 .admin-funds-controls-heading { padding: 16px 24px 14px; border-bottom: 1px solid #f1f5f9; }
 .admin-funds-controls-heading h2 { font-size: 20px; }
 .admin-funds-controls-heading p { margin: 2px 0 0; color: #8b9fbf; font-size: 13px; line-height: 1.5; }
 .admin-funds-controls-body { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 24px; padding: 24px; }
-.admin-funds-controls-body > p { margin: 0 0 0 auto; color: #61768e; font-size: 12px; line-height: 1.5; }
+.admin-funds-controls-body > p { margin: 0 0 0 auto; padding: 8px 14px; border: 1px solid #d5e8dc; border-radius: 10px; background: #f2fbf5; color: #196b38; font-size: 12px; font-weight: 500; line-height: 1.4; }
 .admin-funds-buttons { display: flex; flex-wrap: wrap; gap: 12px; }
-.admin-funds-buttons button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 12px 20px; border: 0; border-radius: 14px; color: #fff; background: #148642; box-shadow: 0 4px 8px #203d2526; font-size: 16px; font-weight: 650; line-height: 1.5; }
-.admin-funds-buttons button + button { background: #ca003a; }
-.admin-funds-buttons .admin-funds-transfer { background: #1f6fb2; }
+.admin-funds-buttons button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 12px 20px; border: 0; border-radius: 14px; color: #fff; background: #148642; box-shadow: 0 4px 8px #203d2526; font-size: 16px; font-weight: 650; line-height: 1.5; cursor: pointer; }
+.admin-funds-buttons button:nth-child(2):not(.admin-funds-transfer) { background: #ca003a; }
+.admin-funds-buttons button.admin-funds-transfer { background: #1f6fb2; }
 .admin-funds-buttons button:disabled { opacity: .65; cursor: not-allowed; }
+.admin-funds-buttons button:nth-child(1):hover:not(:disabled) { background: #0d7135; }
+.admin-funds-buttons button:nth-child(2):not(.admin-funds-transfer):hover:not(:disabled) { background: #ac0032; }
+.admin-funds-buttons button.admin-funds-transfer:hover:not(:disabled),
+.admin-funds-buttons button.admin-funds-transfer:active:not(:disabled) { background: #16568c; }
 @media (max-width: 1023px) {
   .admin-funds-hero { padding: 28px 32px; }
   .admin-funds-hero h2 { font-size: 32px; }
   .admin-funds-controls-body > p { margin-left: 0; }
 }
-@media (max-width: 479px) {
-  .admin-funds { gap: 20px; }
-  .admin-funds-hero { padding: 28px 24px; background-position: center, 65% center; }
-  .admin-funds-hero h2 { font-size: 30px; letter-spacing: -.4px; }
-  .admin-funds-hero p { font-size: 14px; }
-  .admin-funds-hero p br { display: none; }
-  .admin-funds-badge { padding: 4px 10px; font-size: 10px; }
-  .admin-funds-controls-heading, .admin-funds-controls-body { padding: 20px; }
-  .admin-funds-buttons { display: grid; grid-template-columns: 1fr; width: 100%; }
+@media (max-width: 767px) {
+  .admin-funds { gap: 12px; }
+  .admin-funds-hero { min-height: var(--admin-finance-hero-compact-min-height, 154px); padding: 18px 16px; border-radius: 18px; background-position: center, 65% center; }
+  .admin-funds-hero h2 { margin: 0; font-size: 24px; line-height: 1.08; letter-spacing: -.4px; }
+  .admin-funds-hero p { display: none; }
+  .admin-funds-controls-heading { padding: 12px 14px 10px; }
+  .admin-funds-controls-heading h2 { font-size: 16.5px; }
+  .admin-funds-controls-heading p { font-size: 12px; }
+  .admin-funds-controls-body { gap: 8px; padding: 12px 14px; }
+  .admin-funds-controls-body > p { width: 100%; padding: 7px 12px; font-size: 11.5px; }
+  .admin-funds-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .admin-funds-buttons button { min-height: 38px; padding: 8px 10px; gap: 6px; border-radius: 11px; font-size: 13.5px; }
+  .admin-funds-buttons button svg { width: 16px; height: 16px; }
+  .admin-funds-buttons .admin-funds-transfer { grid-column: 1 / -1; }
 }
 
-.admin-funds-buttons button { cursor: pointer; }
-.admin-funds-buttons button:hover { background: #0d7135; }
-.admin-funds-buttons button + button:hover { background: #ac0032; }

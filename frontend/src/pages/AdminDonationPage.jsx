@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useOutletContext } from 'react-router'
-import { ChevronRight, CircleAlert, Eye, EyeOff, HandHeart, ImageUp, Info, Landmark, MessageCircle, Monitor, Plus, ScanLine, Trash2, Upload } from 'lucide-react'
+import { CircleAlert, Eye, EyeOff, HandHeart, ImageUp, Info, Landmark, MessageCircle, Monitor, Pencil, Plus, ScanLine, Trash2, Upload } from 'lucide-react'
 import {
   adminDonationQrisAccept,
   getAdminDonationReadiness,
@@ -17,11 +18,44 @@ import {
 } from '../services/adminDonationService.js'
 import { removeAdminFile, uploadAdminFile } from '../services/adminFileService.js'
 import { dataSource } from '../utils/env.js'
+import { useFloatingPopover } from '../utils/useFloatingPopover.js'
 import './AdminWebsiteSettingsPage.css'
 import './AdminDonationPage.css'
 
-function StatusBadge({ complete, label }) {
-  return <span className={`admin-donation-badge${complete ? ' admin-donation-badge--ready' : ''}`}>{label || (complete ? 'Lengkap' : 'Belum lengkap')}</span>
+function StatusBadge({ tone = 'warning', label }) {
+  return <span className={`admin-donation-badge admin-donation-badge--${tone}`}>{label}</span>
+}
+
+function getDonationCardBadges(readiness, bankSlots) {
+  if (!readiness) {
+    return {
+      qris: { tone: 'warning', label: 'QRIS Belum Diunggah' },
+      bank: { tone: 'warning', label: 'Belum Ada Rekening' },
+      whatsapp: { tone: 'inactive', label: 'Nonaktif' },
+    }
+  }
+  const qris = !readiness.qris.complete
+    ? { tone: 'warning', label: 'QRIS Belum Diunggah' }
+    : readiness.qris.enabled
+      ? { tone: 'ready', label: 'QRIS Aktif' }
+      : { tone: 'inactive', label: 'QRIS Nonaktif' }
+
+  const hasAnyBankInput = bankSlots.some((slot) =>
+    Boolean(slot.bankName.trim() || slot.accountNumber.trim() || slot.accountName.trim())
+  )
+  const bank = readiness.bank.complete
+    ? readiness.bank.enabled
+      ? { tone: 'ready', label: `${readiness.bank.accountCount} Rekening Aktif` }
+      : { tone: 'inactive', label: `${readiness.bank.accountCount} Rekening Nonaktif` }
+    : hasAnyBankInput
+      ? { tone: 'warning', label: 'Rekening Belum Siap' }
+      : { tone: 'warning', label: 'Belum Ada Rekening' }
+
+  const whatsapp = readiness.whatsapp.enabled
+    ? { tone: 'ready', label: 'Aktif' }
+    : { tone: 'inactive', label: 'Nonaktif' }
+
+  return { qris, bank, whatsapp }
 }
 
 function VisibilityToggle({ id, title, description, method, checked, onChange }) {
@@ -63,12 +97,26 @@ export default function AdminDonationPage() {
   const [imageError, setImageError] = useState('')
   const [imageBusy, setImageBusy] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [qrisMenuOpen, setQrisMenuOpen] = useState(false)
   const imageRequest = useRef(0)
   const picker = useRef(null)
   const qrisImage = useRef(null)
   const userQrisImage = useRef(null)
   const imageFile = values?.qrisFile
   const isBlobFile = typeof Blob !== 'undefined' && imageFile instanceof Blob
+  const closeQrisMenu = useCallback(() => setQrisMenuOpen(false), [])
+  const {
+    triggerRef: qrisMenuTriggerRef,
+    popoverRef: qrisMenuPopoverRef,
+    style: qrisMenuStyle,
+    portalTarget: qrisMenuPortalTarget,
+  } = useFloatingPopover({
+    open: qrisMenuOpen,
+    onClose: closeQrisMenu,
+    estimatedHeight: imageFile ? 96 : 52,
+    minWidth: 168,
+    matchTriggerWidth: false,
+  })
 
   useEffect(() => {
     if (donationDraft) return
@@ -168,6 +216,46 @@ export default function AdminDonationPage() {
     change('qrisFile', null)
   }
 
+  function openQrisPicker() {
+    closeQrisMenu()
+    picker.current?.click()
+  }
+
+  function removeImageFromMenu() {
+    closeQrisMenu()
+    removeImage()
+  }
+
+  const qrisMenuPopover = qrisMenuOpen && qrisMenuPortalTarget ? createPortal(
+    <div
+      ref={qrisMenuPopoverRef}
+      id="admin-donation-qris-menu"
+      role="menu"
+      aria-label="Aksi gambar QRIS"
+      className="custom-popover admin-donation-qris-menu"
+      style={qrisMenuStyle || { visibility: 'hidden' }}
+    >
+      {values?.qrisFile ? (
+        <>
+          <button type="button" role="menuitem" className="admin-donation-qris-menu-item" onClick={openQrisPicker} disabled={imageBusy || saving}>
+            <Upload size={15} aria-hidden="true" />
+            Ganti QRIS
+          </button>
+          <button type="button" role="menuitem" className="admin-donation-qris-menu-item admin-donation-qris-menu-item--danger" onClick={removeImageFromMenu} disabled={saving}>
+            <Trash2 size={15} aria-hidden="true" />
+            Hapus
+          </button>
+        </>
+      ) : (
+        <button type="button" role="menuitem" className="admin-donation-qris-menu-item" onClick={openQrisPicker} disabled={imageBusy || saving}>
+          <Upload size={15} aria-hidden="true" />
+          Unggah QRIS
+        </button>
+      )}
+    </div>,
+    qrisMenuPortalTarget
+  ) : null
+
   async function save(event) {
     event.preventDefault()
     if (imageBusy || saving) return
@@ -232,6 +320,7 @@ export default function AdminDonationPage() {
   const activeWhatsappNumber = values ? resolveEffectiveDonationWhatsapp(values) : ''
   const bankSlots = values ? getDonationBankSlots(values) : []
   const bankSlotsFull = bankSlots.length >= MAX_DONATION_BANKS
+  const cardBadges = getDonationCardBadges(readiness, bankSlots)
   function field(name, label, placeholder, help, maxLength, multiline = false, inputMode) {
     const attributes = { id: `admin-donation-${name}`, name, value: values[name] ?? '', onChange: (event) => change(name, event.target.value), onBlur: () => setErrors((previous) => ({ ...previous, [name]: validation[name] || '' })), maxLength, placeholder, disabled: saving, 'aria-invalid': Boolean(errors[name]), 'aria-describedby': [help && `admin-donation-${name}-help`, errors[name] && `admin-donation-${name}-error`].filter(Boolean).join(' ') || undefined }
     const rows = name === 'messageTemplate' ? 8 : (name === 'verifiedMessageTemplate' || name === 'unverifiedMessageTemplate' ? 5 : 3)
@@ -255,14 +344,13 @@ export default function AdminDonationPage() {
   }
 
   return <div className="admin-donation">
-    <nav className="admin-donation-breadcrumb" aria-label="Breadcrumb"><span>Konten Website</span><ChevronRight size={14} aria-hidden="true" /><Link to="/admin/kontak-pengaturan">Kontak</Link><ChevronRight size={14} aria-hidden="true" /><span aria-current="page">Infaq</span></nav>
-    <header className="admin-donation-heading"><div><h2>Pengaturan Infaq</h2><p>Kelola metode dan informasi infaq yang tampil pada halaman Kontak Masjid Al-Hidayah.</p></div><span className={`admin-donation-badge${readiness?.paymentReadyCount ? ' admin-donation-badge--ready' : ''}`}>{readiness?.paymentReadyCount ? `Aktif · ${readiness.paymentReadyCount} metode infaq` : 'Belum ada metode infaq aktif'}</span></header>
+    <header className="admin-donation-heading"><div><h2>Pengaturan Infaq</h2><p>Kelola metode dan informasi infaq yang tampil pada halaman Kontak Masjid Al-Hidayah.</p></div><span className={`admin-donation-badge${readiness?.paymentReadyCount ? ' admin-donation-badge--ready' : ' admin-donation-badge--inactive'}`}>{readiness?.paymentReadyCount ? `${readiness.paymentReadyCount} Metode Infaq Aktif` : 'Belum Ada Metode Infaq Aktif'}</span></header>
     {error ? <p className="admin-dashboard-state" role="alert">{error}</p> : !values ? <p className="admin-dashboard-state" role="status">Memuat pengaturan infaq…</p> : <>
       {readiness.paymentReadyCount === 0 && <aside className="admin-donation-warning"><Info size={18} aria-hidden="true" /><div><strong>Metode infaq belum ditampilkan pada pratinjau user</strong><p>Unggah QRIS atau lengkapi rekening, lalu nyalakan metode yang ingin ditampilkan. Pengaturan yang belum lengkap tetap dapat disimpan sebagai draf.</p></div></aside>}
       <form noValidate onSubmit={save} aria-label="Formulir pengaturan infaq" aria-busy={imageBusy || saving}>
         <div className="admin-donation-columns"><div className="admin-donation-configuration">
-          <section className="admin-panel admin-donation-card" aria-labelledby="admin-donation-qris-title"><header><span className="admin-donation-icon"><ScanLine size={20} aria-hidden="true" /></span><div><h3 id="admin-donation-qris-title">Pindai QRIS</h3><p>Pindai kode QRIS untuk infaq cepat dan aman.</p></div><StatusBadge complete={readiness.qris.complete} /></header><div className="admin-donation-card-body"><div className="admin-donation-qris-upload"><div className="admin-donation-qris-image">{values.qrisFile ? <img ref={qrisImage} alt="Pratinjau QRIS" onError={() => { if (!isBlobFile) setImageError(`File gambar QRIS (${values.qrisFile}) belum tersedia di folder publik frontend.`) }} /> : <><ImageUp size={25} aria-hidden="true" /><strong>Belum ada gambar QRIS</strong><small>Pratinjau muncul setelah unggah</small></>}</div><div><h4>Gambar QRIS infaq</h4><p className="admin-donation-help" id="admin-donation-qris-help">Unggah QRIS resmi masjid yang jelas dan tidak terpotong. PNG atau JPG, maksimal 2 MB.</p><input ref={picker} id="admin-donation-qris-file" className="sr-only" tabIndex={-1} type="file" accept={adminDonationQrisAccept} onChange={chooseImage} aria-label="Pilih satu gambar QRIS PNG atau JPG" aria-describedby="admin-donation-qris-help" /><div className="admin-donation-upload-buttons"><button type="button" className="admin-donation-primary" onClick={() => picker.current.click()} disabled={imageBusy || saving}><Upload size={14} aria-hidden="true" />Unggah QRIS</button><button type="button" onClick={() => picker.current.click()} disabled={!values.qrisFile || imageBusy || saving}>Ganti</button><button type="button" onClick={removeImage} disabled={!values.qrisFile || saving}>Hapus</button></div><p className="admin-donation-help">Ganti dan hapus tersedia setelah gambar diunggah. {dataSource === 'mock' ? 'Mode simulasi: gambar baru hanya pratinjau lokal.' : 'Gambar baru diunggah ke server saat Simpan Perubahan.'}</p>{imageBusy && <p className="admin-donation-help" role="status">Memeriksa gambar QRIS…</p>}{imageError && <p className="admin-settings-error" role="alert">{imageError}</p>}</div></div><VisibilityToggle id="admin-donation-qrisEnabled" title="Tampilkan QRIS kepada user" description={readiness.qris.complete ? 'QRIS tersedia.' : 'Unggah gambar QRIS terlebih dahulu untuk mengaktifkan metode ini.'} method={readiness.qris} checked={values.qrisEnabled} onChange={(value) => change('qrisEnabled', value)} /></div></section>
-          <section className="admin-panel admin-donation-card" aria-labelledby="admin-donation-bank-title"><header><span className="admin-donation-icon"><Landmark size={20} aria-hidden="true" /></span><div><h3 id="admin-donation-bank-title">Transfer Bank</h3><p>Transfer ke rekening resmi untuk infaq Anda (1–{MAX_DONATION_BANKS} rekening).</p></div><StatusBadge complete={readiness.bank.complete} label={readiness.bank.complete ? `Lengkap · ${readiness.bank.accountCount} rekening` : 'Belum lengkap'} /></header><div className="admin-donation-card-body">
+          <section className="admin-panel admin-donation-card" aria-labelledby="admin-donation-qris-title"><header><span className="admin-donation-icon"><ScanLine size={20} aria-hidden="true" /></span><div><h3 id="admin-donation-qris-title">Pindai QRIS</h3><p>Pindai kode QRIS untuk infaq cepat dan aman.</p></div><StatusBadge {...cardBadges.qris} /></header><div className="admin-donation-card-body"><div className="admin-donation-qris-upload"><div className="admin-donation-qris-image"><button ref={qrisMenuTriggerRef} type="button" className="admin-donation-qris-edit-fab" aria-label="Ubah gambar QRIS" aria-haspopup="menu" aria-expanded={qrisMenuOpen} aria-controls={qrisMenuOpen ? 'admin-donation-qris-menu' : undefined} disabled={imageBusy || saving} onClick={() => setQrisMenuOpen((open) => !open)}><Pencil size={15} aria-hidden="true" /></button>{values.qrisFile ? <img ref={qrisImage} alt="Pratinjau QRIS" onError={() => { if (!isBlobFile) setImageError(`File gambar QRIS (${values.qrisFile}) belum tersedia di folder publik frontend.`) }} /> : <><ImageUp size={25} aria-hidden="true" /><strong>Belum ada gambar QRIS</strong><small>Pratinjau muncul setelah unggah</small></>}</div>{qrisMenuPopover}<div><h4>Gambar QRIS infaq</h4><p className="admin-donation-help" id="admin-donation-qris-help">Unggah QRIS resmi masjid yang jelas dan tidak terpotong. PNG atau JPG, maksimal 2 MB.</p><input ref={picker} id="admin-donation-qris-file" className="sr-only" tabIndex={-1} type="file" accept={adminDonationQrisAccept} onChange={chooseImage} aria-label="Pilih satu gambar QRIS PNG atau JPG" aria-describedby="admin-donation-qris-help" /><div className="admin-donation-upload-buttons"><button type="button" className="admin-donation-primary" onClick={() => picker.current.click()} disabled={imageBusy || saving}><Upload size={14} aria-hidden="true" />{values.qrisFile ? 'Ganti QRIS' : 'Unggah QRIS'}</button>{values.qrisFile && <button type="button" className="admin-donation-qris-remove" onClick={removeImage} disabled={saving}><Trash2 size={14} aria-hidden="true" />Hapus</button>}</div><p className="admin-donation-help">{values.qrisFile ? 'Ganti dengan gambar lain atau hapus QRIS yang aktif.' : 'Pilih gambar QRIS dari perangkat Anda.'} {dataSource === 'mock' ? 'Mode simulasi: gambar baru hanya pratinjau lokal.' : 'Perubahan gambar diterapkan ke server saat Simpan Perubahan.'}</p>{imageBusy && <p className="admin-donation-help" role="status">Memeriksa gambar QRIS…</p>}{imageError && <p className="admin-settings-error" role="alert">{imageError}</p>}</div></div><VisibilityToggle id="admin-donation-qrisEnabled" title="Tampilkan QRIS kepada user" description={readiness.qris.complete ? 'QRIS tersedia.' : 'Unggah gambar QRIS terlebih dahulu untuk mengaktifkan metode ini.'} method={readiness.qris} checked={values.qrisEnabled} onChange={(value) => change('qrisEnabled', value)} /></div></section>
+          <section className="admin-panel admin-donation-card" aria-labelledby="admin-donation-bank-title"><header><span className="admin-donation-icon"><Landmark size={20} aria-hidden="true" /></span><div><h3 id="admin-donation-bank-title">Transfer Bank</h3><p>Transfer ke rekening resmi untuk infaq Anda (1–{MAX_DONATION_BANKS} rekening).</p></div><StatusBadge {...cardBadges.bank} /></header><div className="admin-donation-card-body">
             {bankSlots.map((slot, index) => {
               const hasAnyInput = Boolean(slot.bankName.trim() || slot.accountNumber.trim() || slot.accountName.trim())
               const canDelete = bankSlots.length > 1 || hasAnyInput
@@ -332,7 +420,7 @@ export default function AdminDonationPage() {
                 <h3 id="admin-donation-whatsapp-title">Konfirmasi Infaq (WhatsApp)</h3>
                 <p>Nomor WhatsApp konfirmasi mengikuti Nomor Telepon pada menu Kontak &amp; Pengaturan.</p>
               </div>
-              <StatusBadge complete={readiness.whatsapp.complete} />
+              <StatusBadge {...cardBadges.whatsapp} />
             </header>
             <div className="admin-donation-card-body admin-donation-whatsapp-fields">
               <div className="admin-donation-whatsapp-source">

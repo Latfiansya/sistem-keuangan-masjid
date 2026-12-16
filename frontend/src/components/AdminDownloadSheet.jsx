@@ -18,9 +18,9 @@ export default function AdminDownloadSheet({ document, page, pageCount, measurin
     ? `SIMULASI / MOCK · Belum tersimpan ke server${document.sessionChangeCount > 0 ? ` · ${document.sessionChangeCount} perubahan sesi diperhitungkan` : ''}. ${document.note}${transferNote ? ` ${transferNote}` : ''}`
     : [document.note, transferNote].filter(Boolean).join(' ')
   return <article className={`admin-download-sheet${measuring ? ' admin-download-sheet--measure' : ''}`} data-section={page.sectionId} aria-label={`Halaman ${page.number} ${page.title}`}>
-    <header className="admin-download-sheet-header"><img src={`${import.meta.env.BASE_URL}assets/masjid-logo.webp`} alt="" width="142" height="43" /><div><strong>MASJID AL-HIDAYAH SOROLATEN</strong><h3>Laporan Keuangan</h3><p>{formatReportPeriod(document.range)}</p></div></header>
+    <header className="admin-download-sheet-header"><img src={`${import.meta.env.BASE_URL}assets/masjid-logo.webp`} alt="" width="142" height="43" /><div><strong>MASJID AL-HIDAYAH SOROLATEN</strong><h3>Laporan Keuangan</h3><p>{formatReportPeriod(document.range)}{document.categoryLabel ? ` · Kategori: ${document.categoryLabel}` : ''}</p></div></header>
     <div className="admin-download-sheet-content">
-      <div className={`admin-download-section-title admin-download-section-title--${page.sectionId}`}><h4>{page.title}</h4><span>{transactionCount} transaksi periode · seluruh kategori</span></div>
+      <div className={`admin-download-section-title admin-download-section-title--${page.sectionId}`}><h4>{page.title}</h4><span>{transactionCount} transaksi periode · {document.categoryLabel || 'seluruh kategori'}</span></div>
       <AdminDownloadTotals document={document} />
       {sheetNote && <p className="admin-download-sheet-note">{sheetNote}</p>}
       <table className={ledger ? 'admin-download-ledger' : 'admin-download-balances'}>

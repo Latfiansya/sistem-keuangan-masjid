@@ -31,7 +31,7 @@ function renderPage(Page, context) {
 
 test('Profil mengikuti periode final, tujuh pengurus dan linimasa sumber', async () => {
   const content = await getPublicContent()
-  assert.equal(content.profile.managementPeriod, '2023–2025')
+  assert.equal(content.profile.managementPeriod, '2023–2026')
   assert.deepEqual(content.profile.timeline.map((event) => event.year), [1980, 2000])
   assert.deepEqual(content.profile.members.map((member) => member.name), [
     'Jiyamta, S.Pd', 'Tri Warjunadi', 'Sugiharto, S.KM, MPH', 'Drs.Puji Suharjoko',
@@ -39,9 +39,33 @@ test('Profil mengikuti periode final, tujuh pengurus dan linimasa sumber', async
   ])
   const html = renderPage(ProfilePage, { content, error: '' })
   assert.equal((html.match(/class="profile-member"/g) || []).length, 7)
+  assert.doesNotMatch(html, /profile-member--white|profile-member--lime/)
+  assert.match(html, /STRUKTUR PENGURUS/)
+  assert.match(html, /<h2 id="management-heading">Takmir Masjid Al-Hidayah<\/h2>/)
+  assert.doesNotMatch(html, /Takmir Masjid Al-Hidayah 2023–2026/)
+  assert.doesNotMatch(html, /STRUKTUR ORGANISASI|profile-member-avatar/)
+  assert.match(html, /class="profile-management"[^>]*><div class="page-container">/)
   assert.equal((html.match(/class="profile-timeline-row"/g) || []).length, 2)
   assert.equal((html.match(/<h1\b/g) || []).length, 1)
   assert.ok(html.includes('href="/kontak"'))
+  assert.match(html, /<h2 id="profile-contact-heading">Ingin Berkontribusi\?<\/h2>/)
+  assert.match(html, /Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq\?/)
+  assert.doesNotMatch(html, /Pengurus takmir siap membantu Anda/)
+
+  // Mode API mengirim contactTitle/contactDescription kosong & note ber-prefix [[card:...]] tetap bersih.
+  const apiLike = structuredClone(content)
+  apiLike.profile.contactTitle = ''
+  apiLike.profile.contactDescription = ''
+  apiLike.profile.members = [
+    { role: 'KETUA', name: 'A', note: '[[card:white]]' },
+    { role: 'BENDAHARA', name: 'B', note: '[[card:lime]] ( Kepala Dukuh )' },
+  ]
+  const apiHtml = renderPage(ProfilePage, { content: apiLike, error: '' })
+  assert.match(apiHtml, /<h2 id="profile-contact-heading">Ingin Berkontribusi\?<\/h2>/)
+  assert.match(apiHtml, /Punya pertanyaan seputar agenda kegiatan, layanan masjid, atau penyaluran infaq\?/)
+  assert.doesNotMatch(apiHtml, /\[\[card:|Pengurus takmir siap membantu Anda/)
+  assert.match(apiHtml, /\( Kepala Dukuh \)/)
+  assert.equal((apiHtml.match(/class="profile-member"/g) || []).length, 2)
 })
 
 test('statistik dan visi-misi Beranda/Profil konsisten serta salinan terisolasi', async () => {

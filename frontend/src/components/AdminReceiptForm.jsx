@@ -93,25 +93,71 @@ export default function AdminReceiptForm({ receipt, mode = 'create', apiMode = f
   return <dialog ref={dialogRef} className="admin-receipt-dialog" aria-labelledby="admin-receipt-form-title" aria-describedby="admin-receipt-form-note" onKeyDown={handleKeyDown} onCancel={(event) => { event.preventDefault(); if (!submitting) onClose() }}>
     <header><h2 id="admin-receipt-form-title">{editing ? `Ubah Kwitansi ${receipt.number}` : 'Buat Kwitansi'}</h2><button type="button" aria-label={editing ? 'Tutup ubah kwitansi' : 'Tutup buat kwitansi'} disabled={submitting} onClick={onClose}><X size={20} aria-hidden="true" /></button></header>
     <form noValidate onSubmit={handleSubmit} aria-busy={submitting}>
-      <div className="admin-receipt-field">
-        <label htmlFor="admin-receipt-type">Jenis Kwitansi<span aria-hidden="true">*</span></label>
-        <CustomSelect
-          id="admin-receipt-type"
-          name="type"
-          required
-          value={values.type || 'pemasukan'}
-          placeholder="Pilih Jenis Kwitansi"
-          disabled={submitting}
-          ariaLabel="Jenis Kwitansi"
-          ariaInvalid={Boolean(errors.type)}
-          ariaDescribedBy={describedBy('type')}
-          options={receiptTypes}
-          onChange={(nextType) => {
-            setValues((previous) => ({ ...previous, type: nextType }))
-            setErrors((previous) => ({ ...previous, type: '', form: '' }))
-          }}
-        />
-        {error('type')}
+      <div className="admin-receipt-row">
+        <div className="admin-receipt-field">
+          <label htmlFor="admin-receipt-type">Jenis Kwitansi<span aria-hidden="true">*</span></label>
+          <CustomSelect
+            id="admin-receipt-type"
+            name="type"
+            required
+            compact
+            value={values.type || 'pemasukan'}
+            placeholder="Pilih Jenis Kwitansi"
+            disabled={submitting}
+            ariaLabel="Jenis Kwitansi"
+            ariaInvalid={Boolean(errors.type)}
+            ariaDescribedBy={describedBy('type')}
+            options={receiptTypes}
+            onChange={(nextType) => {
+              setValues((previous) => ({ ...previous, type: nextType }))
+              setErrors((previous) => ({ ...previous, type: '', form: '' }))
+            }}
+          />
+          {error('type')}
+        </div>
+        <div className="admin-receipt-field">
+          <label htmlFor="admin-receipt-method">Metode Pembayaran<span aria-hidden="true">*</span></label>
+          <CustomSelect
+            id="admin-receipt-method"
+            name="method"
+            required
+            compact
+            value={values.method}
+            placeholder="Pilih Metode"
+            disabled={submitting}
+            ariaLabel="Metode Pembayaran"
+            ariaInvalid={Boolean(errors.method)}
+            ariaDescribedBy={describedBy('method')}
+            options={receiptMethods.map((method) => ({ value: method, label: method }))}
+            onChange={(nextMethod) => {
+              setValues((previous) => ({ ...previous, method: nextMethod }))
+              setErrors((previous) => ({ ...previous, method: '', form: '' }))
+            }}
+          />
+          {error('method')}
+        </div>
+      </div>
+      <div className="admin-receipt-row">
+        <div className="admin-receipt-field"><label htmlFor="admin-receipt-amount">Nominal<span aria-hidden="true">*</span></label><AdminRupiahInput id="admin-receipt-amount" name="amount" required value={values.amount} disabled={submitting} onChange={handleChange} aria-invalid={Boolean(errors.amount)} aria-describedby={describedBy('amount')} />{error('amount')}</div>
+        <div className="admin-receipt-field">
+          <label htmlFor="admin-receipt-date">Tanggal<span aria-hidden="true">*</span></label>
+          <CustomDatePicker
+            id="admin-receipt-date"
+            name="date"
+            required
+            compact
+            value={receiptDateToIso(values.date)}
+            disabled={submitting}
+            ariaLabel="Tanggal kwitansi"
+            ariaInvalid={Boolean(errors.date)}
+            ariaDescribedBy={describedBy('date')}
+            onChange={(nextIso) => {
+              setValues((previous) => ({ ...previous, date: receiptDateFromIso(nextIso) }))
+              setErrors((previous) => ({ ...previous, date: '', form: '' }))
+            }}
+          />
+          {error('date')}
+        </div>
       </div>
       {field(
         'payer',
@@ -119,51 +165,12 @@ export default function AdminReceiptForm({ receipt, mode = 'create', apiMode = f
         isExpense ? 'Contoh: Panitia Pembangunan / Toko Material' : 'Contoh: H. Ahmad Fauzi',
         receiptTextLimits.payer
       )}
-      <div className="admin-receipt-field"><label htmlFor="admin-receipt-amount">Nominal<span aria-hidden="true">*</span></label><AdminRupiahInput id="admin-receipt-amount" name="amount" required value={values.amount} disabled={submitting} onChange={handleChange} aria-invalid={Boolean(errors.amount)} aria-describedby={describedBy('amount')} />{error('amount')}</div>
       {field(
         'purpose',
         isExpense ? 'Untuk Keperluan' : 'Untuk Pembayaran',
         isExpense ? 'Contoh: Pencairan dana proposal kegiatan' : 'Contoh: Infaq pembangunan masjid',
         receiptTextLimits.purpose
       )}
-      <div className="admin-receipt-field">
-        <label htmlFor="admin-receipt-method">Metode Pembayaran<span aria-hidden="true">*</span></label>
-        <CustomSelect
-          id="admin-receipt-method"
-          name="method"
-          required
-          value={values.method}
-          placeholder="Pilih Metode Pembayaran"
-          disabled={submitting}
-          ariaLabel="Metode Pembayaran"
-          ariaInvalid={Boolean(errors.method)}
-          ariaDescribedBy={describedBy('method')}
-          options={receiptMethods.map((method) => ({ value: method, label: method }))}
-          onChange={(nextMethod) => {
-            setValues((previous) => ({ ...previous, method: nextMethod }))
-            setErrors((previous) => ({ ...previous, method: '', form: '' }))
-          }}
-        />
-        {error('method')}
-      </div>
-      <div className="admin-receipt-field">
-        <label htmlFor="admin-receipt-date">Tanggal<span aria-hidden="true">*</span></label>
-        <CustomDatePicker
-          id="admin-receipt-date"
-          name="date"
-          required
-          value={receiptDateToIso(values.date)}
-          disabled={submitting}
-          ariaLabel="Tanggal kwitansi"
-          ariaInvalid={Boolean(errors.date)}
-          ariaDescribedBy={describedBy('date')}
-          onChange={(nextIso) => {
-            setValues((previous) => ({ ...previous, date: receiptDateFromIso(nextIso) }))
-            setErrors((previous) => ({ ...previous, date: '', form: '' }))
-          }}
-        />
-        {error('date')}
-      </div>
       <p id="admin-receipt-form-note" className="admin-receipt-note">{formNote}</p>
       {error('form')}
       <footer><button type="button" disabled={submitting} onClick={onClose}>Batal</button><button type="submit" className="admin-receipt-confirm" disabled={submitting}>{submitting ? 'Menyimpan…' : editing ? 'Simpan Perubahan' : 'Simpan Kwitansi'}</button></footer>

@@ -175,3 +175,41 @@ test('peta lokasi menampilkan embed Google Maps, label peta, dan tombol action-b
   assert.match(html, /class="contact-map-label"[^>]*>.*Masjid Al-Hidayah Sorolaten/)
   assert.match(html, /<a class="action-button action-button--solid" href="https:\/\/www\.google\.com\/maps\/place\/Masjid\+Al-Hidayah\/@-7\.775123,110\.295456,17z"/)
 })
+
+test('card Telepon / WhatsApp tetap 1 card untuk 1 atau 2 kontak dengan sanitasi href tel: dan tanpa duplikasi item.value', async () => {
+  const base = await getPublicContent()
+
+  // 1) Hanya 1 kontak terisi: tetap 3 card info, 1 item kontak tanpa duplikasi, tautan tel: tersanitasi
+  const onePhone = structuredClone(base)
+  onePhone.contact.phones = [{ verified: true, number: '(0274) 765-432', note: 'Sekretariat Takmir' }]
+  onePhone.contact.information[1] = { id: 'phone', label: 'Telepon / WhatsApp', verified: true, value: '(0274) 765-432', note: 'Sekretariat Takmir' }
+  const htmlOne = renderPage({ content: onePhone, error: '' })
+  assert.equal((htmlOne.match(/class="contact-information-row"/g) || []).length, 3)
+  assert.equal((htmlOne.match(/class="contact-phone-item"/g) || []).length, 1)
+  assert.equal((htmlOne.match(/\(0274\) 765-432/g) || []).length, 1)
+  assert.match(htmlOne, /href="tel:0274765432"/)
+  assert.ok(htmlOne.includes('Sekretariat Takmir'))
+
+  // 2) 2 kontak terisi: tetap 1 card Telepon / WhatsApp (total 3 card), 2 item berurutan, + di awal dipertahankan pada tel:
+  const twoPhones = structuredClone(base)
+  twoPhones.contact.phones = [
+    { verified: true, number: '0812-1111-2222', note: 'H. Ahmad (Ketua)' },
+    { verified: true, number: '+62 813-9876-5432', note: 'Ibu Siti (Bendahara)' },
+  ]
+  twoPhones.contact.information[1] = { id: 'phone', label: 'Telepon / WhatsApp', verified: true, value: '0812-1111-2222', note: 'H. Ahmad (Ketua)' }
+  const htmlTwo = renderPage({ content: twoPhones, error: '' })
+  assert.equal((htmlTwo.match(/class="contact-information-row"/g) || []).length, 3)
+  assert.equal((htmlTwo.match(/class="contact-phone-item"/g) || []).length, 2)
+  assert.equal((htmlTwo.match(/0812-1111-2222/g) || []).length, 1)
+  assert.match(htmlTwo, /href="tel:081211112222"/)
+  assert.match(htmlTwo, /href="tel:\+6281398765432"/)
+  assert.ok(htmlTwo.includes('H. Ahmad (Ketua)'))
+  assert.ok(htmlTwo.includes('Ibu Siti (Bendahara)'))
+
+  // 3) Keduanya kosong (phones = []): tetap placeholder aman tanpa href tel:
+  const emptyPhones = structuredClone(base)
+  emptyPhones.contact.phones = []
+  const htmlEmpty = renderPage({ content: emptyPhones, error: '' })
+  assert.equal((htmlEmpty.match(/class="contact-information-row"/g) || []).length, 3)
+  assert.doesNotMatch(htmlEmpty, /href="tel:|contact-phone-item/)
+})

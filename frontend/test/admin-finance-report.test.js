@@ -163,6 +163,11 @@ test('judul detail statis Detail Laporan serta urutan kontrol Pilih bulan sebelu
   })
   assert.doesNotMatch(htmlPresetActive, /admin-report-month-trigger is-active/)
   assert.match(htmlPresetActive, /aria-pressed="true">1 minggu terakhir/)
+  // Tombol toggle Filter mobile menampilkan indikator aktif saat preset/rentang kustom aktif
+  assert.match(html, /class="admin-report-filter-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="admin-report-advanced-filters"/)
+  assert.doesNotMatch(html, /admin-report-filter-dot/)
+  assert.match(htmlPresetActive, /class="admin-report-filter-toggle has-active-filter"/)
+  assert.match(htmlPresetActive, /class="admin-report-filter-dot"/)
 })
 
 test('route/menu benar, loading/error, tiga jenis laporan saja dan aksi mutasi nonaktif', async () => {
@@ -186,10 +191,21 @@ test('route/menu benar, loading/error, tiga jenis laporan saja dan aksi mutasi n
   assert.match(html, /bukan riwayat resmi.*Ringkasan saldo tetap snapshot/)
   assert.equal((html.match(/aria-label="Ubah [^"]+"/g) || []).length, 13)
   assert.equal((html.match(/aria-label="Hapus [^"]+"/g) || []).length, 13)
-  assert.equal((html.match(/aria-label="Duplikat [^"]+"/g) || []).length, 20)
+  assert.equal((html.match(/aria-label="Duplikat [^"]+"/g) || []).length, 0)
+  assert.match(html, /Tambah Pemasukan/)
+  assert.match(html, /Tambah Pengeluaran/)
   assert.match(html, /admin-report-pagination-compact[^>]*>Hal 1 \/ 8<\/span>/)
   assert.match(html, /admin-report-pagination-ellipsis[^>]*>…<\/span>/)
+  assert.match(html, /data-short-date="[^"]+"/)
+  assert.match(html, /class="admin-detail-prefix">Lihat <\/span>Detail/)
   assert.equal(html.includes('(belum tersedia)'), false)
+  const monthlyHtml = renderPage(Page, { dashboard: await getAdminDashboard(), error: '', reportView: { tabId: 'monthly' } })
+  assert.match(monthlyHtml, /class="admin-report-monthly-table"[\s\S]*data-label="Awal"[\s\S]*data-label="Masuk"[\s\S]*data-label="Keluar"/)
+  assert.match(monthlyHtml, /admin-report-monthly-category-filter[\s\S]*Semua Kategori/)
+  const filteredMonthlyHtml = renderPage(Page, { dashboard: await getAdminDashboard(), error: '', reportView: { tabId: 'monthly', categoryFilter: 'mosque' } })
+  assert.match(filteredMonthlyHtml, /admin-report-monthly-table--single/)
+  assert.match(filteredMonthlyHtml, /Kategori: Kas Masjid/)
+  assert.doesNotMatch(filteredMonthlyHtml, /data-category-id="friday"|data-month-total=/)
 })
 
 test('tabel resume laporan identik dengan Dashboard dan ID heading tidak ganda', async () => {
@@ -248,6 +264,11 @@ test('rekap bulanan dihitung dari seluruh transaksi, membawa saldo dan mendukung
   assert.equal(months[0].totals.openingBalance, 7069500)
   assert.deepEqual(months.at(-1).totals, { ...report.totals, count: 13 })
   assert.throws(() => buildAdminMonthlyRecap(report, { startDate: '', endDate: report.updatedDate }))
+  const mosqueMonths = buildAdminMonthlyRecap(report, report.coverage, 'asc', { categoryId: 'mosque' })
+  assert.equal(mosqueMonths.length, 10)
+  assert.ok(mosqueMonths.every((item) => item.categories.length === 1 && item.categories[0].id === 'mosque'))
+  assert.equal(mosqueMonths.at(-1).totals.closingBalance, report.categories.find((c) => c.id === 'mosque').closingBalance)
+  assert.equal(mosqueMonths.at(-1).totals.income, report.categories.find((c) => c.id === 'mosque').income)
   assert.deepEqual(report, before)
 })
 

@@ -1,9 +1,9 @@
 import { Link } from 'react-router'
 
-export default function Button({ to, variant = 'solid', disabled = false, children, ...props }) {
-  const className = `action-button action-button--${variant}`
+export default function Button({ to, variant = 'solid', disabled = false, className = '', children, ...props }) {
+  const classes = `action-button action-button--${variant}${className ? ` ${className}` : ''}`
   if (to && !disabled) {
-    return <Link {...props} to={to} className={className}>{children}</Link>
+    return <Link {...props} to={to} className={classes}>{children}</Link>
   }
-  return <button {...props} type="button" className={className} disabled={disabled}>{children}</button>
+  return <button {...props} type="button" className={classes} disabled={disabled}>{children}</button>
 }

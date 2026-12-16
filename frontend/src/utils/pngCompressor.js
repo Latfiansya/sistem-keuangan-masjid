@@ -105,7 +105,10 @@ export async function optimizeReceiptCanvasToPng(
     try {
       rawCanvas = await renderAtScale(pixelRatio)
       signal?.throwIfAborted?.()
-      clippedCanvas = clipCanvasRoundedRect(rawCanvas, radius * pixelRatio, createCanvas)
+      const shouldClip = Number(radius) > 0
+      clippedCanvas = shouldClip
+        ? clipCanvasRoundedRect(rawCanvas, radius * pixelRatio, createCanvas)
+        : rawCanvas
 
       for (const levels of quantizeLevels) {
         signal?.throwIfAborted?.()
@@ -135,7 +138,7 @@ export async function optimizeReceiptCanvasToPng(
         }
       }
     } finally {
-      releaseCanvas(clippedCanvas)
+      if (clippedCanvas && clippedCanvas !== rawCanvas) releaseCanvas(clippedCanvas)
       releaseCanvas(rawCanvas)
     }
   }

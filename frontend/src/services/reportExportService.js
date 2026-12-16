@@ -66,7 +66,7 @@ export async function createReportSheetsExport({ sheets, filename, format, signa
       canvas = await toCanvas(sheet, {
         width: layout.width, height: layout.height,
         pixelRatio: 2, backgroundColor: '#ffffff', fontEmbedCSS,
-        style: { transform: 'none', transformOrigin: 'top left', margin: '0', boxShadow: 'none' },
+        style: { position: 'relative', top: '0', left: '0', transform: 'none', transformOrigin: 'top left', margin: '0', boxShadow: 'none' },
       })
     } catch (cause) { throw new Error('Lembar laporan gagal dirender. Pastikan font dan aset tersedia.', { cause }) }
     try {

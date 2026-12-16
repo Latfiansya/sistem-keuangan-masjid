@@ -23,6 +23,7 @@ import AdminReceiptPage from './pages/AdminReceiptPage.jsx'
 import AdminInfaqConfirmationPage from './pages/AdminInfaqConfirmationPage.jsx'
 import AdminFinanceReportPage from './pages/AdminFinanceReportPage.jsx'
 import AdminTransactionPage from './pages/AdminTransactionPage.jsx'
+import AdminTransferDetailPage from './pages/AdminTransferDetailPage.jsx'
 import AdminDonationPage from './pages/AdminDonationPage.jsx'
 import AdminReportDownloadPage from './pages/AdminReportDownloadPage.jsx'
 
@@ -42,6 +43,7 @@ export default function App() {
       <Route path="admin" element={<AdminLayout />}>
         <Route path="dashboard" element={<AdminDashboardPage />} />
         <Route path="kelola-dana" element={<AdminFundsPage />} />
+        <Route path="kelola-dana/transfer/:id" element={<AdminTransferDetailPage />} />
         <Route path="kategori-dana" element={<AdminCategoriesPage />} />
         <Route path="profil-masjid" element={<AdminProfilePage />} />
         <Route path="konten-profil" element={<AdminProfileContentPage />} />

@@ -23,11 +23,22 @@
 @media (max-width: 1023px) {
   .admin-agenda-add { min-height: 44px; }
 }
-@media (max-width: 479px) {
-  .admin-agenda { gap: 20px; }
-  .admin-agenda-heading { align-items: flex-start; flex-direction: column; gap: 18px; }
-  .admin-agenda-heading h2 { font-size: 28px; }
-  .admin-agenda-add { width: 100%; }
-  .admin-agenda-card { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 12px; }
-  .admin-agenda-actions { grid-column: 2; justify-content: flex-end; }
+@media (max-width: 767px) {
+  .admin-agenda, .admin-agenda-list { gap: 12px; }
+  .admin-agenda-heading { min-height: auto; flex-direction: row; align-items: center; gap: 10px; }
+  .admin-agenda-heading h2 { font-size: 20px; }
+  .admin-agenda-heading p { display: none; }
+  .admin-agenda-add { width: auto; min-height: 36px; padding: 7px 11px; border-radius: 10px; font-size: 12.5px; gap: 5px; }
+  .admin-agenda-add svg { width: 14px; height: 14px; }
+  .admin-agenda-group ul { gap: 8px; }
+  .admin-agenda-card { display: flex; align-items: center; gap: 10px; min-height: 0; padding: 11px 12px; border-radius: 14px; }
+  .admin-agenda-icon { width: 32px; height: 32px; border-radius: 10px; }
+  .admin-agenda-icon svg { width: 16px; height: 16px; }
+  .admin-agenda-copy h4 { font-size: 13.5px; line-height: 1.35; gap: 6px; }
+  .admin-agenda-details { gap: 2px 10px; margin-top: 2px; font-size: 12px; }
+  .admin-agenda-details svg { width: 13px; height: 13px; margin-top: 2px; }
+  .admin-agenda-actions { gap: 5px; }
+  .admin-agenda-actions button { width: 32px; height: 32px; border: 1px solid #e2eaf3; border-radius: 8px; background: #f8fafd; }
+  .admin-agenda-actions button + button { border-color: #fbd0d6; background: #fff6f7; }
+  .admin-agenda-actions button svg { width: 14px; height: 14px; }
 }

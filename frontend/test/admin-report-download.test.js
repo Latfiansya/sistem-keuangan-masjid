@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { mockAdminDashboard } from '../src/mocks/adminDashboard.js'
 import { buildAdminFinanceReport } from '../src/services/adminFinanceReportService.js'
-import { adminReportTypes, getAdminDownloadDefaults, validateAdminDownloadSettings, ADMIN_REPORT_PAGE, buildAdminDownloadDocument, getAdminDownloadDefaultRange, getAdminDownloadMonthRange, paginateAdminDownload, getAdminDownloadFilename, validateAdminDownloadSheets, createAdminReportDownload } from '../src/services/adminReportDownloadService.js'
+import { adminReportOrientations, adminReportTypes, getAdminDownloadDefaults, validateAdminDownloadSettings, ADMIN_REPORT_PAGE, buildAdminDownloadDocument, buildAdminLandscapeReport, getAdminDownloadDefaultRange, getAdminDownloadMonthRange, paginateAdminDownload, getAdminDownloadFilename, validateAdminDownloadSheets, createAdminReportDownload } from '../src/services/adminReportDownloadService.js'
 import { createReportSheetsExport } from '../src/services/reportExportService.js'
 
 const build = (dashboard = structuredClone(mockAdminDashboard)) => buildAdminFinanceReport(dashboard)
@@ -114,9 +114,11 @@ test('pengaturan memakai tiga jenis, format tunggal dan mode periode eksklusif; 
   const report = build()
   const defaults = getAdminDownloadDefaults(report)
   assert.deepEqual(adminReportTypes.map(type=>type.id), ['income','expense','monthly'])
-  assert.deepEqual(defaults, { range: october, periodMode: 'months', preset: 'week', types: ['monthly'], format: 'pdf' })
+  assert.deepEqual(adminReportOrientations.map(item=>item.id), ['portrait','landscape'])
+  assert.deepEqual(defaults, { range: october, periodMode: 'months', preset: 'week', types: ['monthly'], categoryId: '', orientation: 'portrait', format: 'pdf' })
   assert.doesNotThrow(()=>validateAdminDownloadSettings(defaults))
-  for(const patch of [{format:'zip'},{format:''},{types:[]},{types:['summary']},{periodMode:'unknown'},{range:{startDate:'',endDate:'2026-10-15'}},{range:{startDate:'2026-10-16',endDate:'2026-10-15'}}]) assert.throws(()=>validateAdminDownloadSettings({...defaults,...patch}))
+  assert.doesNotThrow(()=>validateAdminDownloadSettings({...defaults, orientation: 'landscape', types: [], categoryId: 'mosque'}))
+  for(const patch of [{format:'zip'},{format:''},{types:[]},{types:['summary']},{orientation:'square'},{categoryId:123},{periodMode:'unknown'},{range:{startDate:'',endDate:'2026-10-15'}},{range:{startDate:'2026-10-16',endDate:'2026-10-15'}}]) assert.throws(()=>validateAdminDownloadSettings({...defaults,...patch}))
   const range={startDate:'2026-10-15',endDate:'2026-10-15'}
   const doc=buildAdminDownloadDocument(report,range,['income','expense','monthly'])
   const rows=report.transactions.filter(row=>row.date==='2026-10-15')
@@ -172,12 +174,45 @@ test('mode API menghasilkan nama file dan lembar cetak bersih tanpa kata mock/si
     ))
 
     const dashHtml = renderOutlet(ApiDashboardPage)
-    assert.match(dashHtml, /Terakhir Update:/)
+    assert.doesNotMatch(dashHtml, /Terakhir Update:/)
     assert.doesNotMatch(dashHtml, /Data contoh|simulasi|mock|PostgreSQL/i)
 
     const reportHtml = renderOutlet(ApiFinanceReportPage)
     assert.match(reportHtml, /Detail Laporan/)
+    assert.match(reportHtml, /Snapshot /)
+    assert.doesNotMatch(reportHtml, /Terakhir Update:/)
     assert.doesNotMatch(reportHtml, /mock|simulasi|bukan data resmi|bukan riwayat resmi|PostgreSQL|APPEND-ONLY/i)
+
+    const { default: ApiDownloadPage } = await api.ssrLoadModule('/src/pages/AdminReportDownloadPage.jsx')
+    const downloadHtml = renderToStaticMarkup(h(
+      MemoryRouter,
+      { initialEntries: ['/admin/laporan/unduh'] },
+      h(Routes, null, h(Route, { element: h(Outlet, { context: { dashboard: apiDashboard, error: '', reportDownload: null, setReportDownload() {} } }) }, h(Route, { path: '*', element: h(ApiDownloadPage) })))
+    ))
+    assert.match(downloadHtml, /Kembali ke Laporan/)
+    assert.match(downloadHtml, /Kategori Dana[\s\S]*Semua Kategori/)
+    assert.match(downloadHtml, /Tata Letak \/ Orientasi[\s\S]*Potret[\s\S]*Lanskap/)
+    assert.doesNotMatch(downloadHtml, /aria-label="Breadcrumb"|admin-download-breadcrumb/)
+
+    const filteredDoc = apiDownload.buildAdminDownloadDocument(report, october, ['monthly'], { categoryId: 'mosque' })
+    assert.equal(filteredDoc.categoryId, 'mosque')
+    assert.equal(filteredDoc.categoryLabel, 'Kas Masjid')
+    assert.equal(filteredDoc.categories.length, 1)
+    assert.equal(filteredDoc.sections[0].rows.length, 1)
+    assert.ok(filteredDoc.transactions.every((item) => item.categoryId === 'mosque'))
+    assert.equal(apiDownload.getAdminDownloadFilename(filteredDoc, 'pdf', 1), 'laporan-keuangan-monthly-kas-masjid-2026-10-01--2026-10-31.pdf')
+    const filteredSheetHtml = renderToStaticMarkup(h(ApiSheet, { document: filteredDoc, page: { sectionId: 'monthly', title: 'Rekap Bulanan', rows: filteredDoc.sections[0].rows, number: 1 }, pageCount: 1 }))
+    assert.match(filteredSheetHtml, /Kategori: Kas Masjid/)
+    assert.doesNotMatch(filteredSheetHtml, /seluruh kategori/)
+
+    const landscapeDoc = apiDownload.buildAdminDownloadDocument(report, october, [], { categoryId: 'friday', orientation: 'landscape' })
+    assert.deepEqual(landscapeDoc.sections, [])
+    assert.equal(apiDownload.getAdminDownloadFilename(landscapeDoc, 'png', 2, { orientation: 'landscape' }), 'laporan-keuangan-lanskap-kotak-jum-at-berkah-2026-10-01--2026-10-31.zip')
+    const landscapeReport = buildAdminLandscapeReport(landscapeDoc)
+    assert.equal(landscapeReport.status, 'ready')
+    assert.equal(landscapeReport.categoryLabel, "Kotak Jum'at Berkah")
+    assert.equal(landscapeReport.summary.rows.length, 1)
+    assert.throws(() => apiDownload.buildAdminDownloadDocument(report, october, ['monthly'], { categoryId: 'tidak-ada' }), /Kategori dana/)
   } finally {
     await api.close()
   }
