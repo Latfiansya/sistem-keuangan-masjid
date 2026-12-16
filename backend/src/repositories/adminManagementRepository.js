@@ -112,6 +112,28 @@ export function createAdminManagementRepository(db = getDefaultDatabasePool()) {
       return rows[0] ? formatAccountRow(rows[0]) : null
     },
 
+    // Khusus verifikasi sesi autentikasi (memuat hash password untuk mencocokkan klaim versi JWT; tidak pernah diekspos ke API).
+    async findAccountAuthStateById(id) {
+      if (!/^\d+$/.test(String(id))) return null
+      const [rows] = await db.query(
+        `SELECT id, nama, email, password, role, status
+         FROM m_pengguna
+         WHERE id = ?
+         LIMIT 1`,
+        [Number(id)]
+      )
+      const row = rows[0]
+      if (!row) return null
+      return {
+        id: String(row.id),
+        name: row.nama,
+        email: row.email,
+        role: row.role,
+        active: row.status === 'Aktif',
+        passwordHash: row.password,
+      }
+    },
+
     async insertAccount({ name, email, passwordHash, role, active }, auditUserId = null) {
       try {
         const userId = await resolveUserId(db, auditUserId)

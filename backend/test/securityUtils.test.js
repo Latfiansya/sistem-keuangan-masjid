@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import { describe, it } from 'node:test'
 import { createRateLimiter } from '../src/middlewares/rateLimiter.js'
 import {
@@ -49,10 +50,10 @@ describe('Utilitas Keamanan, Validasi, Token, Lokasi Maps, dan Rate Limiter', ()
     assert.equal(hasControlChars('Ada ESC\u001b[31m', false), true)
   })
 
-  it('detectImageMime mengenali magic bytes PNG, JPEG, WebP serta menolak buffer pendek atau format asing', () => {
-    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d])
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01])
-    const webp = Buffer.from('RIFF\x24\x00\x00\x00WEBPVP8 ', 'latin1')
+  it('detectImageMime mengenali struktur valid PNG, JPEG, WebP serta menolak buffer pendek atau format asing', () => {
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+    const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=', 'base64')
+    const webp = Buffer.from('UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=', 'base64')
     const gif = Buffer.from('GIF89a0000000000', 'ascii')
 
     assert.equal(detectImageMime(png), 'image/png')
@@ -105,20 +106,27 @@ describe('Utilitas Keamanan, Validasi, Token, Lokasi Maps, dan Rate Limiter', ()
       60_000
     )
     assert.ok(Date.parse(expiresAt) > Date.now())
-    assert.deepEqual(verifyAdminToken(token, TEST_SECRET), {
-      id: '7',
-      name: 'Admin',
-      email: 'admin@masjid.id',
-      role: 'Admin',
-    })
+    const verified = verifyAdminToken(token, TEST_SECRET)
+    assert.equal(verified?.id, '7')
+    assert.equal(verified?.name, 'Admin')
+    assert.equal(verified?.email, 'admin@masjid.id')
+    assert.equal(verified?.role, 'Admin')
+    assert.equal(typeof verified?.jti, 'string')
+    assert.ok(verified.jti.length > 0)
+    assert.equal(typeof verified?.ver, 'string')
+    assert.equal(typeof verified?.exp, 'number')
 
-    // Token rusak, signature dimodifikasi, expired, dan secret pendek
+    // Token rusak, signature dimodifikasi, expired, TTL tidak valid, dan secret pendek
     const parts = token.split('.')
     assert.equal(verifyAdminToken(`${parts[0]}.${parts[1]}.signatureSalah`, TEST_SECRET), null)
     assert.equal(verifyAdminToken('hanya.duabagian', TEST_SECRET), null)
     assert.equal(verifyAdminToken(token, 'pendek'), null)
-    const expired = signAdminToken({ id: 7, name: 'A', email: 'a@b.c', role: 'Admin' }, TEST_SECRET, -1000)
-    assert.equal(verifyAdminToken(expired.token, TEST_SECRET), null)
+    assert.throws(() => signAdminToken({ id: 7, name: 'A', email: 'a@b.c', role: 'Admin' }, TEST_SECRET, -1000), /24 jam/)
+    const b64u = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url')
+    const expHeader = b64u({ alg: 'HS256', typ: 'JWT' })
+    const expPayload = b64u({ sub: '7', name: 'A', email: 'a@b.c', role: 'Admin', jti: 'exp-1', exp: Math.floor(Date.now() / 1000) - 10 })
+    const expSig = crypto.createHmac('sha256', TEST_SECRET).update(`${expHeader}.${expPayload}`).digest('base64url')
+    assert.equal(verifyAdminToken(`${expHeader}.${expPayload}.${expSig}`, TEST_SECRET), null)
 
     // parseCookies & extractAdminToken (Bearer lebih diutamakan daripada cookie)
     assert.deepEqual(parseCookies('a=1; nama=Masjid%20Al-Hidayah; rusak=%E0%A4%A; tanpaSamaDengan; =kosong'), {

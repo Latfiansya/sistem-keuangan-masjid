@@ -1,5 +1,6 @@
 import { defaultAdminFinanceRepository } from '../repositories/adminFinanceRepository.js'
 import { createHttpError } from '../utils/httpError.js'
+import { assertSafeText } from '../utils/inputSecurity.js'
 
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 const MAX_RANGE_DAYS = 366
@@ -124,6 +125,7 @@ function validateTransactionPayload(payload, categories, fixedType) {
     if (value.length > limit || hasControlChars(value, allowMultiline)) {
       throw createHttpError(400, 'BAD_REQUEST', `${label} tidak valid atau melebihi ${limit} karakter.`)
     }
+    assertSafeText(value, label)
   }
 
   const amount = parseTransactionAmount(payload.amount)
@@ -160,6 +162,7 @@ function validateTransactionPayload(payload, categories, fixedType) {
     if (rawParty.trim().length > 150 || hasControlChars(rawParty, false)) {
       throw createHttpError(400, 'BAD_REQUEST', `${partyLabel} tidak valid atau melebihi 150 karakter.`)
     }
+    assertSafeText(rawParty, partyLabel)
     receiptPayer = rawParty.trim() || (type === 'expense' ? 'Penerima' : 'Hamba Allah')
   }
 
@@ -227,6 +230,7 @@ export function createAdminFinanceService(repository = defaultAdminFinanceReposi
           'Gunakan nama maksimal 100 karakter tanpa karakter kontrol.'
         )
       }
+      assertSafeText(rawName, 'Nama kategori')
 
       const categories = await repository.findCategories()
       if (categories.some((item) => cleanCategoryName(item.label).toLowerCase() === label.toLowerCase())) {
@@ -277,6 +281,7 @@ export function createAdminFinanceService(repository = defaultAdminFinanceReposi
           'Gunakan nama maksimal 100 karakter tanpa karakter kontrol.'
         )
       }
+      assertSafeText(rawName, 'Nama kategori')
 
       const categories = await repository.findCategories()
       if (

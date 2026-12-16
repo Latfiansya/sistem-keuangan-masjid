@@ -144,7 +144,8 @@ export default function AdminWebsiteSettingsPage() {
                 </div>
                 <div className="admin-settings-field">
                   <label htmlFor="admin-settings-phoneNote">Nama Kontak</label>
-                  <input id="admin-settings-phoneNote" name="phoneNote" maxLength={100} placeholder="Contoh: Sekretariat Takmir / H. Ahmad" value={values.phoneNote ?? ''} disabled={saving} onChange={handleChange} />
+                  <input id="admin-settings-phoneNote" name="phoneNote" maxLength={100} placeholder="Contoh: Sekretariat Takmir / H. Ahmad" value={values.phoneNote ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.phoneNote)} aria-describedby={errors.phoneNote ? 'admin-settings-phoneNote-error' : undefined} />
+                  {errors.phoneNote && <p id="admin-settings-phoneNote-error" className="admin-settings-error" role="alert">{errors.phoneNote}</p>}
                 </div>
               </div>
             </fieldset>
@@ -181,7 +182,8 @@ export default function AdminWebsiteSettingsPage() {
           </div>
           <div className="admin-settings-field">
             <label htmlFor="admin-settings-address">Alamat Lengkap</label>
-            <textarea id="admin-settings-address" name="address" rows={3} maxLength={500} autoComplete="street-address" value={values.address} disabled={saving} onChange={handleChange} />
+            <textarea id="admin-settings-address" name="address" rows={3} maxLength={500} autoComplete="street-address" value={values.address} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.address)} aria-describedby={errors.address ? 'admin-settings-address-error' : undefined} />
+            {errors.address && <p id="admin-settings-address-error" className="admin-settings-error" role="alert">{errors.address}</p>}
           </div>
           <div className="admin-settings-field">
             <label htmlFor="admin-settings-mapsUrl">Link Google Maps</label>
@@ -191,7 +193,8 @@ export default function AdminWebsiteSettingsPage() {
           </div>
           <div className="admin-settings-field">
             <label htmlFor="admin-settings-mapLabel">Label Peta</label>
-            <input id="admin-settings-mapLabel" name="mapLabel" maxLength={100} placeholder="Contoh: Sorolaten, Sidokarto" value={values.mapLabel ?? ''} disabled={saving} onChange={handleChange} />
+            <input id="admin-settings-mapLabel" name="mapLabel" maxLength={100} placeholder="Contoh: Sorolaten, Sidokarto" value={values.mapLabel ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.mapLabel)} aria-describedby={errors.mapLabel ? 'admin-settings-mapLabel-error' : undefined} />
+            {errors.mapLabel && <p id="admin-settings-mapLabel-error" className="admin-settings-error" role="alert">{errors.mapLabel}</p>}
           </div>
           <label className="admin-settings-report" htmlFor="admin-settings-publicReportEnabled">
             <span><strong>Laporan Keuangan Publik</strong><span id="admin-settings-report-description" className="admin-settings-report-description">Tampilkan akses laporan di website</span></span>

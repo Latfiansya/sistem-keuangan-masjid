@@ -705,6 +705,14 @@ export function createTestRepositories() {
         const found = accounts.find((item) => item.id === String(id))
         return found ? structuredClone(found) : null
       },
+      async findAccountAuthStateById(id) {
+        const found = accounts.find((item) => item.id === String(id))
+        if (!found) return null
+        return {
+          ...structuredClone(found),
+          passwordHash: accountPasswordHashes.get(found.id) ?? TEST_PASSWORD_HASH,
+        }
+      },
       async insertAccount({ name, email, passwordHash, role, active }) {
         const id = String(nextAccountSeq++)
         const parts = name.trim().split(/\s+/).filter(Boolean)

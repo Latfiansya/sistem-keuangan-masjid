@@ -1,6 +1,7 @@
 import { apiRequest } from '../utils/apiClient.js'
 import { getActiveAdminTransactions } from './adminTransactionData.js'
 import { dataSource } from '../utils/env.js'
+import { getDangerousInputMessage, hasDangerousInput } from '../utils/inputSecurity.js'
 import { getLocalReceiptDate, receiptDateFromIso, receiptDateToIso, receiptMethods } from '../utils/adminReceipt.js'
 
 const RECEIPT_METHOD_TO_API = { Tunai: 'Tunai', 'Transfer Bank': 'Transfer', Transfer: 'Transfer', QRIS: 'QRIS' }
@@ -22,6 +23,7 @@ export function validateAdminTransaction(values, categories, type) {
       const code = character.codePointAt(0)
       return code === 127 || (code < 32 && !(field === 'notes' && [9, 10, 13].includes(code)))
     })) errors[field] = `${label} tidak valid atau melebihi ${limit} karakter.`
+    else if (hasDangerousInput(value)) errors[field] = getDangerousInputMessage(label)
   }
   if (!/^\d{1,12}$/.test(values.amount) || Number(values.amount) <= 0) errors.amount = 'Masukkan rupiah bulat positif, maksimal 999.999.999.999, tanpa desimal.'
   if (values.createReceipt === true) {

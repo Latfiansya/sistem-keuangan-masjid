@@ -1,6 +1,7 @@
 import { mockPublicContent } from '../mocks/publicContent.js'
 import { apiRequest } from '../utils/apiClient.js'
 import { dataSource } from '../utils/env.js'
+import { getDangerousInputMessage, hasDangerousInput } from '../utils/inputSecurity.js'
 
 export const adminProfilePhotoAccept = '.jpg,.jpeg,.png,.webp'
 export const adminProfilePhotoMaxBytes = 5 * 1024 * 1024
@@ -84,14 +85,44 @@ function validateOptionalInteger(value, label, min, max) {
   return Number.isInteger(number) && number >= min && number <= max ? '' : `${label} harus berupa bilangan bulat ${min}–${max}.`
 }
 
-export function validateAdminProfile({ name = '', contact = '', foundedYear, buildingArea, capacity, managementPeriod }) {
+export function validateAdminProfile({
+  name = '',
+  tagline = '',
+  description = '',
+  vision = '',
+  location = '',
+  buildingAreaNote = '',
+  capacityNote = '',
+  contact = '',
+  foundedYear,
+  buildingArea,
+  capacity,
+  managementPeriod,
+} = {}) {
   const errors = {}
   if (!name.trim()) errors.name = 'Nama masjid wajib diisi.'
   else if (Array.from(name).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) errors.name = 'Nama masjid tidak boleh mengandung karakter kontrol.'
+  else if (hasDangerousInput(name)) errors.name = getDangerousInputMessage('Nama masjid')
   // Urutan pemeriksaan mengikuti urutan field pada formulir agar fokus diarahkan ke error pertama.
+  const textChecks = [
+    ['tagline', tagline, 'Tagline'],
+    ['description', description, 'Deskripsi singkat'],
+    ['vision', vision, 'Visi'],
+    ['location', location, 'Lokasi singkat'],
+    ['buildingAreaNote', buildingAreaNote, 'Keterangan luas'],
+    ['capacityNote', capacityNote, 'Keterangan kapasitas'],
+  ]
+  for (const [key, value, label] of textChecks) {
+    if (typeof value === 'string' && hasDangerousInput(value)) {
+      errors[key] = getDangerousInputMessage(label)
+    }
+  }
+  const periodStr = String(managementPeriod ?? '').trim()
   const fieldErrors = {
     foundedYear: validateOptionalInteger(foundedYear, 'Tahun berdiri', 1800, 2100),
-    managementPeriod: String(managementPeriod ?? '').trim().length > 20 ? 'Periode pengurus maksimal 20 karakter, misalnya 2023–2026.' : '',
+    managementPeriod: periodStr.length > 20
+      ? 'Periode pengurus maksimal 20 karakter, misalnya 2023–2026.'
+      : (hasDangerousInput(periodStr) ? getDangerousInputMessage('Periode pengurus') : ''),
     buildingArea: validateOptionalInteger(buildingArea, 'Luas bangunan', 0, 1000000),
     capacity: validateOptionalInteger(capacity, 'Kapasitas jamaah', 0, 1000000),
   }

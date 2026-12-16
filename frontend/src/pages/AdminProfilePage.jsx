@@ -235,23 +235,27 @@ export default function AdminProfilePage() {
           </div>
           <div className="admin-profile-field">
             <label htmlFor="admin-profile-tagline">Tagline Beranda</label>
-            <textarea id="admin-profile-tagline" name="tagline" rows={2} maxLength={255} value={values.tagline ?? ''} disabled={saving} onChange={handleChange} aria-describedby="admin-profile-tagline-help" />
+            <textarea id="admin-profile-tagline" name="tagline" rows={2} maxLength={255} value={values.tagline ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.tagline)} aria-describedby={errors.tagline ? 'admin-profile-tagline-error admin-profile-tagline-help' : 'admin-profile-tagline-help'} />
             <p id="admin-profile-tagline-help" className="admin-profile-help">Kalimat singkat di bawah nama masjid pada Beranda. Maksimal 255 karakter.</p>
+            {errors.tagline && <p id="admin-profile-tagline-error" className="admin-profile-error" role="alert">{errors.tagline}</p>}
           </div>
           <div className="admin-profile-field">
             <label htmlFor="admin-profile-description">Deskripsi Singkat</label>
-            <textarea id="admin-profile-description" name="description" rows={3} maxLength={1000} value={values.description ?? ''} disabled={saving} onChange={handleChange} aria-describedby="admin-profile-description-help" />
+            <textarea id="admin-profile-description" name="description" rows={3} maxLength={1000} value={values.description ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.description)} aria-describedby={errors.description ? 'admin-profile-description-error admin-profile-description-help' : 'admin-profile-description-help'} />
             <p id="admin-profile-description-help" className="admin-profile-help">Pengantar pada halaman Profil.</p>
+            {errors.description && <p id="admin-profile-description-error" className="admin-profile-error" role="alert">{errors.description}</p>}
           </div>
           <div className="admin-profile-field">
             <label htmlFor="admin-profile-vision">Visi</label>
-            <textarea id="admin-profile-vision" name="vision" rows={2} maxLength={255} value={values.vision ?? ''} disabled={saving} onChange={handleChange} aria-describedby="admin-profile-vision-help" />
+            <textarea id="admin-profile-vision" name="vision" rows={2} maxLength={255} value={values.vision ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.vision)} aria-describedby={errors.vision ? 'admin-profile-vision-error admin-profile-vision-help' : 'admin-profile-vision-help'} />
             <p id="admin-profile-vision-help" className="admin-profile-help">Daftar misi, program, sejarah, dan pengurus diatur di menu Konten Profil.</p>
+            {errors.vision && <p id="admin-profile-vision-error" className="admin-profile-error" role="alert">{errors.vision}</p>}
           </div>
           <div className="admin-profile-grid">
             <div className="admin-profile-field">
               <label htmlFor="admin-profile-location">Lokasi Singkat</label>
-              <input id="admin-profile-location" name="location" maxLength={100} placeholder="Contoh: Sorolaten" value={values.location ?? ''} disabled={saving} onChange={handleChange} />
+              <input id="admin-profile-location" name="location" maxLength={100} placeholder="Contoh: Sorolaten" value={values.location ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.location)} aria-describedby={errors.location ? 'admin-profile-location-error' : undefined} />
+              {errors.location && <p id="admin-profile-location-error" className="admin-profile-error" role="alert">{errors.location}</p>}
             </div>
             <div className="admin-profile-field">
               <label htmlFor="admin-profile-foundedYear">Tahun Berdiri</label>
@@ -272,7 +276,8 @@ export default function AdminProfilePage() {
             </div>
             <div className="admin-profile-field">
               <label htmlFor="admin-profile-buildingAreaNote">Keterangan Luas</label>
-              <textarea id="admin-profile-buildingAreaNote" name="buildingAreaNote" rows={2} maxLength={255} value={values.buildingAreaNote ?? ''} disabled={saving} onChange={handleChange} />
+              <textarea id="admin-profile-buildingAreaNote" name="buildingAreaNote" rows={2} maxLength={255} value={values.buildingAreaNote ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.buildingAreaNote)} aria-describedby={errors.buildingAreaNote ? 'admin-profile-buildingAreaNote-error' : undefined} />
+              {errors.buildingAreaNote && <p id="admin-profile-buildingAreaNote-error" className="admin-profile-error" role="alert">{errors.buildingAreaNote}</p>}
             </div>
             <div className="admin-profile-field">
               <label htmlFor="admin-profile-capacity">Kapasitas Jamaah</label>
@@ -281,7 +286,8 @@ export default function AdminProfilePage() {
             </div>
             <div className="admin-profile-field">
               <label htmlFor="admin-profile-capacityNote">Keterangan Kapasitas</label>
-              <textarea id="admin-profile-capacityNote" name="capacityNote" rows={2} maxLength={255} value={values.capacityNote ?? ''} disabled={saving} onChange={handleChange} />
+              <textarea id="admin-profile-capacityNote" name="capacityNote" rows={2} maxLength={255} value={values.capacityNote ?? ''} disabled={saving} onChange={handleChange} aria-invalid={Boolean(errors.capacityNote)} aria-describedby={errors.capacityNote ? 'admin-profile-capacityNote-error' : undefined} />
+              {errors.capacityNote && <p id="admin-profile-capacityNote-error" className="admin-profile-error" role="alert">{errors.capacityNote}</p>}
             </div>
           </div>
           {dataSource === 'mock' && <p id="admin-profile-note" className="admin-profile-note">Mode simulasi: perubahan hanya berlaku di halaman ini dan akan hilang saat halaman ditinggalkan atau dimuat ulang. Profil publik tidak berubah.</p>}

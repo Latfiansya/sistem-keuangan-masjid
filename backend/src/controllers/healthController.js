@@ -6,12 +6,19 @@ export function getHealth(_req, res) {
   res.json({ success: true, data: { status: 'ok' } })
 }
 
-export function createHealthController(dbPool = getDefaultDatabasePool()) {
+export function createHealthController(
+  dbPool = getDefaultDatabasePool(),
+  { nodeEnv = 'development' } = {}
+) {
   return {
     getHealth,
     async getDatabaseHealth(_req, res, next) {
       try {
         const info = await checkDatabaseConnection(dbPool)
+        if (nodeEnv === 'production') {
+          res.json({ success: true, data: { status: 'ok' } })
+          return
+        }
         res.json({
           success: true,
           data: {

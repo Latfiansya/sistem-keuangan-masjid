@@ -1,5 +1,6 @@
 import { defaultReceiptRepository } from '../repositories/receiptRepository.js'
 import { createHttpError } from '../utils/httpError.js'
+import { assertSafeText } from '../utils/inputSecurity.js'
 import { hasControlChars, parseIsoCalendarDate, parseTransactionAmount } from './adminFinanceService.js'
 
 // Nilai jenis dan metode mengikuti check constraint ck_t_kwitansi_jenis & ck_t_kwitansi_metode.
@@ -15,6 +16,7 @@ function validateText(value, label, max) {
   if (value.trim().length > max || hasControlChars(value, false)) {
     throw badRequest(`${label} tidak boleh mengandung karakter kontrol atau melebihi ${max} karakter.`)
   }
+  assertSafeText(value, label)
   return value.trim()
 }
 

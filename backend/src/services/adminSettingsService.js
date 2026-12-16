@@ -1,6 +1,7 @@
 import { defaultAdminSettingsRepository } from '../repositories/adminSettingsRepository.js'
 import { MAX_DONATION_BANKS } from '../repositories/donationBankRepository.js'
 import { createHttpError } from '../utils/httpError.js'
+import { assertSafeText } from '../utils/inputSecurity.js'
 import { isValidGoogleMapsUrl } from '../utils/mapsLocation.js'
 import { hasControlChars } from '../utils/textValidation.js'
 
@@ -29,6 +30,7 @@ function validateAgendaPayload(payload) {
       'Nama kegiatan tidak boleh mengandung karakter kontrol atau melebihi 150 karakter.'
     )
   }
+  assertSafeText(name, 'Nama kegiatan')
 
   const rawFreq = typeof (payload.frequency ?? payload.groupId) === 'string'
     ? (payload.frequency ?? payload.groupId).trim().toLowerCase()
@@ -53,11 +55,13 @@ function validateAgendaPayload(payload) {
       'Waktu pelaksanaan tidak boleh mengandung karakter kontrol atau melebihi 150 karakter.'
     )
   }
+  assertSafeText(schedule, 'Waktu pelaksanaan')
 
   const description = payload.description ?? ''
   if (typeof description !== 'string' || description.length > 1000 || hasControlChars(description, true)) {
     throw createHttpError(400, 'BAD_REQUEST', 'Keterangan agenda tidak valid atau melebihi 1000 karakter.')
   }
+  assertSafeText(description, 'Keterangan agenda')
 
   const order = payload.order ?? 0
   if (!Number.isInteger(order) || order < 0 || order > 32767) {
@@ -92,11 +96,12 @@ function isDuplicateAgendaItem(agendaData, { name, groupId }, excludeId = null) 
 }
 
 // Teks opsional: dikembalikan dalam bentuk ter-trim; kosong berarti dihapus dari database.
-function validateOptionalText(value, label, max, allowMultiline = false) {
+function validateOptionalText(value, label, max, allowMultiline = false, checkSafe = false) {
   const text = value ?? ''
   if (typeof text !== 'string' || text.trim().length > max || hasControlChars(text, allowMultiline)) {
     throw createHttpError(400, 'BAD_REQUEST', `${label} tidak valid atau melebihi ${max} karakter.`)
   }
+  if (checkSafe) assertSafeText(text, label)
   return text.trim()
 }
 
@@ -179,6 +184,7 @@ function validateBankAccountEntry(entry, index) {
       `Nama bank ${slotLabel} tidak valid atau melebihi 100 karakter.`
     )
   }
+  assertSafeText(rawBankName, `Nama bank ${slotLabel}`)
   const rawAccountName = String(entry.accountName ?? '')
   if (rawAccountName.length > 160 || hasControlChars(rawAccountName, false)) {
     throw createHttpError(
@@ -187,6 +193,7 @@ function validateBankAccountEntry(entry, index) {
       `Atas nama ${slotLabel} tidak valid atau melebihi 160 karakter.`
     )
   }
+  assertSafeText(rawAccountName, `Atas nama ${slotLabel}`)
 
   const bankName = rawBankName.trim()
   const accountNumber =
@@ -313,6 +320,7 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
           'Nama masjid tidak boleh mengandung karakter kontrol atau melebihi 150 karakter.'
         )
       }
+      assertSafeText(payload.name, 'Nama masjid')
 
       // Field yang tidak dikirim mempertahankan nilai tersimpan agar klien lama tetap aman.
       const current = await repository.getProfile()
@@ -322,6 +330,7 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
       if (typeof description !== 'string' || description.length > 1000 || hasControlChars(description, true)) {
         throw createHttpError(400, 'BAD_REQUEST', 'Deskripsi singkat tidak valid atau melebihi 1000 karakter.')
       }
+      if (payload.description !== undefined) assertSafeText(description, 'Deskripsi singkat')
 
       const addressProvided = payload.address !== undefined
       let nextAddress
@@ -330,6 +339,7 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
         if (typeof rawAddress !== 'string' || rawAddress.length > 255 || hasControlChars(rawAddress, true)) {
           throw createHttpError(400, 'BAD_REQUEST', 'Alamat tidak valid atau melebihi 255 karakter.')
         }
+        assertSafeText(rawAddress, 'Alamat')
         nextAddress = rawAddress.trim()
       }
 
@@ -353,16 +363,16 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
 
       return repository.saveProfile({
         name: payload.name.trim(),
-        tagline: validateOptionalText(pick('tagline'), 'Tagline', 255, true),
+        tagline: validateOptionalText(pick('tagline'), 'Tagline', 255, true, payload.tagline !== undefined),
         description: description.trim(),
-        location: validateOptionalText(pick('location'), 'Lokasi', 100),
+        location: validateOptionalText(pick('location'), 'Lokasi', 100, false, payload.location !== undefined),
         foundedYear: validateOptionalInteger(pick('foundedYear'), 'Tahun berdiri', 1800, 2100),
         buildingArea: validateOptionalInteger(pick('buildingArea'), 'Luas bangunan', 0, 1000000),
-        buildingAreaNote: validateOptionalText(pick('buildingAreaNote'), 'Keterangan luas', 255, true),
+        buildingAreaNote: validateOptionalText(pick('buildingAreaNote'), 'Keterangan luas', 255, true, payload.buildingAreaNote !== undefined),
         capacity: validateOptionalInteger(pick('capacity'), 'Kapasitas jamaah', 0, 1000000),
-        capacityNote: validateOptionalText(pick('capacityNote'), 'Keterangan kapasitas', 255, true),
-        vision: validateOptionalText(pick('vision'), 'Visi', 255, true),
-        managementPeriod: validateOptionalText(pick('managementPeriod'), 'Periode pengurus', 20),
+        capacityNote: validateOptionalText(pick('capacityNote'), 'Keterangan kapasitas', 255, true, payload.capacityNote !== undefined),
+        vision: validateOptionalText(pick('vision'), 'Visi', 255, true, payload.vision !== undefined),
+        managementPeriod: validateOptionalText(pick('managementPeriod'), 'Periode pengurus', 20, false, payload.managementPeriod !== undefined),
         ...(addressProvided ? { address: nextAddress } : {}),
         ...(contactProvided ? { contact: nextContact } : {}),
       }, auditUserId)
@@ -458,6 +468,7 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
               `${label} tidak valid atau melebihi ${limit} karakter.`
             )
           }
+          assertSafeText(payload[key], label)
           nextValues[key] = payload[key]
         }
       }
@@ -501,6 +512,7 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
                 `${label} tidak valid atau melebihi ${limit} karakter.`
               )
             }
+            assertSafeText(payload[key], label)
             nextValues[key] = payload[key]
           }
         }
@@ -639,10 +651,12 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
       if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
         throw createHttpError(400, 'BAD_REQUEST', 'Masukkan alamat email yang valid.')
       }
+      if (payload.email !== undefined) assertSafeText(trimmedEmail, 'Email')
 
       if (typeof address !== 'string' || address.length > 255 || hasControlChars(address, true)) {
         throw createHttpError(400, 'BAD_REQUEST', 'Alamat tidak valid atau melebihi 255 karakter.')
       }
+      if (payload.address !== undefined) assertSafeText(address, 'Alamat')
 
       if (typeof mapsUrl !== 'string' || mapsUrl.length > 2048 || hasControlChars(mapsUrl, false)) {
         throw createHttpError(
@@ -683,7 +697,7 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
         )
       }
 
-      const phoneNote2 = validateOptionalText(pick('phoneNote2'), 'Nama kontak 2', 100)
+      const phoneNote2 = validateOptionalText(pick('phoneNote2'), 'Nama kontak 2', 100, false, payload.phoneNote2 !== undefined)
       if (phoneNote2 && !phone2) {
         throw createHttpError(
           400,
@@ -698,11 +712,11 @@ export function createAdminSettingsService(repository = defaultAdminSettingsRepo
         address: address.trim(),
         mapsUrl: trimmedMapsUrl,
         phone,
-        phoneNote: validateOptionalText(pick('phoneNote'), 'Keterangan telepon', 100),
+        phoneNote: validateOptionalText(pick('phoneNote'), 'Keterangan telepon', 100, false, payload.phoneNote !== undefined),
         phone2,
         phoneNote2,
-        hours: validateOptionalText(pick('hours'), 'Jam operasional', 150),
-        mapLabel: validateOptionalText(pick('mapLabel'), 'Label peta', 100),
+        hours: validateOptionalText(pick('hours'), 'Jam operasional', 150, false, payload.hours !== undefined),
+        mapLabel: validateOptionalText(pick('mapLabel'), 'Label peta', 100, false, payload.mapLabel !== undefined),
         publicReportEnabled,
       }, auditUserId)
     },

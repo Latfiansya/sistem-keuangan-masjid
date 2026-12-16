@@ -1,5 +1,6 @@
 import { apiRequest } from '../utils/apiClient.js'
 import { dataSource } from '../utils/env.js'
+import { getDangerousInputMessage, hasDangerousInput } from '../utils/inputSecurity.js'
 
 const MAX_AMOUNT = 999_999_999_999
 
@@ -34,6 +35,8 @@ export function validateAdminTransfer(values, categories = []) {
   const note = String(values.note ?? '')
   if (note.trim().length > 255 || Array.from(note).some((character) => { const code = character.charCodeAt(0); return code === 127 || (code < 32 && ![9, 10, 13].includes(code)) })) {
     errors.note = 'Keterangan tidak valid atau melebihi 255 karakter.'
+  } else if (hasDangerousInput(note)) {
+    errors.note = getDangerousInputMessage('Keterangan')
   }
   return errors
 }

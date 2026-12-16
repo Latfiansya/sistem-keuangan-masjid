@@ -1,6 +1,7 @@
 import { mockPublicContent } from '../mocks/publicContent.js'
 import { apiRequest } from '../utils/apiClient.js'
 import { dataSource } from '../utils/env.js'
+import { getDangerousInputMessage, hasDangerousInput } from '../utils/inputSecurity.js'
 
 export const adminDonationQrisAccept = '.png,.jpg,.jpeg'
 export const adminDonationQrisMaxBytes = 2 * 1024 * 1024
@@ -304,9 +305,13 @@ export function validateAdminDonationSettings(values, { includeWhatsapp = true }
 
     if (slot.bankName.length > 100 || hasForbiddenControlChars(slot.bankName, false)) {
       errors[bankKey] = `Nama bank${slotSuffix} tidak valid atau melebihi 100 karakter.`
+    } else if (hasDangerousInput(slot.bankName)) {
+      errors[bankKey] = getDangerousInputMessage(`Nama bank${slotSuffix}`)
     }
     if (slot.accountName.length > 160 || hasForbiddenControlChars(slot.accountName, false)) {
       errors[recipientKey] = `Atas nama${slotSuffix} tidak valid atau melebihi 160 karakter.`
+    } else if (hasDangerousInput(slot.accountName)) {
+      errors[recipientKey] = getDangerousInputMessage(`Atas nama${slotSuffix}`)
     }
     const numberTrimmed = slot.accountNumber.trim()
     if (numberTrimmed && !/^\d{1,40}$/.test(numberTrimmed)) {
@@ -340,6 +345,8 @@ export function validateAdminDonationSettings(values, { includeWhatsapp = true }
     const value = String(values?.[key] ?? '')
     if (value.length > limit || hasForbiddenControlChars(value, true)) {
       errors[key] = `${label} tidak valid atau melebihi ${limit} karakter.`
+    } else if (hasDangerousInput(value)) {
+      errors[key] = getDangerousInputMessage(label)
     }
   }
 

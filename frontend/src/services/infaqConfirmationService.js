@@ -1,5 +1,6 @@
 import { apiRequest } from '../utils/apiClient.js'
 import { dataSource } from '../utils/env.js'
+import { getDangerousInputMessage, hasDangerousInput } from '../utils/inputSecurity.js'
 
 export const INFAQ_PAYMENT_METHODS = ['Transfer Bank', 'QRIS', 'Tunai']
 
@@ -59,6 +60,8 @@ export function validatePublicInfaqForm(values) {
       errors.donorName = 'Nama pemberi infaq wajib diisi atau centang opsi Tampilkan sebagai Hamba Allah.'
     } else if (donorName.length > 120 || hasForbiddenChars(donorName, false)) {
       errors.donorName = 'Nama pemberi infaq maksimal 120 karakter.'
+    } else if (hasDangerousInput(donorName)) {
+      errors.donorName = getDangerousInputMessage('Nama pemberi infaq')
     }
   }
 
@@ -81,6 +84,8 @@ export function validatePublicInfaqForm(values) {
   const note = String(values?.note ?? '')
   if (note.length > 300 || hasForbiddenChars(note, true)) {
     errors.note = 'Catatan maksimal 300 karakter.'
+  } else if (hasDangerousInput(note)) {
+    errors.note = getDangerousInputMessage('Catatan')
   }
 
   return errors

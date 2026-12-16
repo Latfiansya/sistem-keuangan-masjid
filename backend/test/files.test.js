@@ -6,10 +6,18 @@ import { createFileRepository } from '../src/repositories/fileRepository.js'
 import { detectImageMime } from '../src/utils/imageFile.js'
 import { createTestRepositories } from './helpers/testRepositories.js'
 
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)])
-const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(32, 2)])
-const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(32, 3)])
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+const JPEG = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=', 'base64')
+const WEBP = Buffer.from('UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=', 'base64')
 const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex')
+
+function buildPaddedValidPng(extraBytes) {
+  const head = PNG.subarray(0, PNG.length - 12)
+  const iend = PNG.subarray(PNG.length - 12)
+  const lenBuf = Buffer.alloc(4)
+  lenBuf.writeUInt32BE(extraBytes, 0)
+  return Buffer.concat([head, lenBuf, Buffer.from('tEXt'), Buffer.alloc(extraBytes, 0x41), Buffer.alloc(4), iend])
+}
 
 describe('Unggah dan penyajian berkas gambar (/api/admin/files, /api/public/files/:target/:hash)', () => {
   let server
@@ -77,10 +85,10 @@ describe('Unggah dan penyajian berkas gambar (/api/admin/files, /api/public/file
     assert.equal((await upload('qris', JPEG, 'image/png')).status, 415)
     assert.equal((await upload('qris', Buffer.from('bukan gambar sama sekali'), 'image/png')).status, 415)
     assert.equal((await upload('qris', Buffer.alloc(0), 'image/png')).status, 400)
-    const tooBigForQris = Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)])
+    const tooBigForQris = buildPaddedValidPng(2 * 1024 * 1024)
     assert.equal((await upload('qris', tooBigForQris, 'image/png')).status, 413)
     assert.equal((await upload('masjid-photo', tooBigForQris, 'image/png')).status, 201)
-    const overLimit = Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)])
+    const overLimit = buildPaddedValidPng(5 * 1024 * 1024)
     assert.equal((await upload('masjid-photo', overLimit, 'image/png')).status, 413)
     assert.equal((await upload('avatar', PNG, 'image/png')).status, 404)
     assert.equal((await fetch(`${origin}/api/public/files/qris/abc`)).status, 404)
