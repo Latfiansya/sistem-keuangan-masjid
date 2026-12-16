@@ -41,8 +41,20 @@ export async function createReportExport({ report, pages, sheets, format, signal
   return createReportSheetsExport({ sheets, filename, format, signal, onProgress, layout: REPORT_SHEET_LAYOUT, orientation: 'landscape' })
 }
 
+export function resolvePdfPageSpec(sheetLayout, baseLayout, orientation) {
+  const widthMm = orientation === 'portrait' ? 210 : 297
+  const isStandard = Math.abs(sheetLayout.width - baseLayout.width) < 1 && Math.abs(sheetLayout.height - baseLayout.height) < 1
+  if (isStandard) {
+    return { format: 'a4', orientation, widthMm, heightMm: orientation === 'portrait' ? 297 : 210 }
+  }
+  const heightMm = Number(((sheetLayout.height / sheetLayout.width) * widthMm).toFixed(2))
+  // jsPDF menukar lebar & tinggi bila width > height pada orientasi portrait.
+  const pageOrientation = widthMm > heightMm ? 'landscape' : 'portrait'
+  return { format: [widthMm, heightMm], orientation: pageOrientation, widthMm, heightMm }
+}
+
 // Renderer bersama; template, validasi data dan pagination tetap milik masing-masing laporan.
-export async function createReportSheetsExport({ sheets, filename, format, signal, onProgress = () => {}, layout, orientation }) {
+export async function createReportSheetsExport({ sheets, filename, format, signal, onProgress = () => {}, layout, orientation, getSheetLayout }) {
   if (!sheets?.length || !['pdf', 'png'].includes(format) || !['portrait', 'landscape'].includes(orientation) || !(layout?.width > 0 && layout?.height > 0)) throw new Error('Pengaturan ekspor laporan tidak valid.')
   signal?.throwIfAborted()
   onProgress('Menyiapkan font dan aset laporan…')
@@ -54,33 +66,41 @@ export async function createReportSheetsExport({ sheets, filename, format, signa
   const fontEmbedCSS = await getFontEmbedCSS(sheets[0])
   if (!fontEmbedCSS.includes('data:')) throw new Error('Font laporan gagal disematkan ke gambar.')
   signal?.throwIfAborted()
-  const pdf = format === 'pdf' ? new (await import('jspdf')).jsPDF({ orientation, unit: 'mm', format: 'a4', compress: true }) : null
+  const JsPDF = format === 'pdf' ? (await import('jspdf')).jsPDF : null
+  let pdf = null
   const zip = format === 'png' && sheets.length > 1 ? new (await import('jszip')).default() : null
   let singlePng
   for (const [index, sheet] of sheets.entries()) {
     signal?.throwIfAborted()
     onProgress(`Merender lembar ${index + 1} dari ${sheets.length}…`)
+    const sheetLayout = typeof getSheetLayout === 'function' ? getSheetLayout(sheet, index) : layout
+    if (!(sheetLayout?.width > 0 && sheetLayout?.height > 0)) {
+      throw new Error('Ukuran lembar laporan tidak valid.')
+    }
     // Hanya lembar yang dirender. Transform pratinjau dan kontainer scroll tidak ikut.
     let canvas
     try {
       canvas = await toCanvas(sheet, {
-        width: layout.width, height: layout.height,
+        width: sheetLayout.width, height: sheetLayout.height,
         pixelRatio: 2, backgroundColor: '#ffffff', fontEmbedCSS,
         style: { position: 'relative', top: '0', left: '0', transform: 'none', transformOrigin: 'top left', margin: '0', boxShadow: 'none' },
       })
     } catch (cause) { throw new Error('Lembar laporan gagal dirender. Pastikan font dan aset tersedia.', { cause }) }
     try {
       signal?.throwIfAborted()
-      const png = await canvasToPng(canvas, layout)
+      const png = await canvasToPng(canvas, sheetLayout)
       const bytes = new Uint8Array(await png.arrayBuffer())
-      if (pdf) {
-        if (index > 0) pdf.addPage('a4', orientation)
-        const pageWidth = pdf.internal.pageSize.getWidth()
-        const pageHeight = pdf.internal.pageSize.getHeight()
-        const scale = Math.min(pageWidth / canvas.width, pageHeight / canvas.height)
+      if (JsPDF) {
+        const pageSpec = resolvePdfPageSpec(sheetLayout, layout, orientation)
+        if (!pdf) {
+          pdf = new JsPDF({ orientation: pageSpec.orientation, unit: 'mm', format: pageSpec.format, compress: true })
+        } else {
+          pdf.addPage(pageSpec.format, pageSpec.orientation)
+        }
+        const scale = Math.min(pageSpec.widthMm / canvas.width, pageSpec.heightMm / canvas.height)
         const width = canvas.width * scale
         const height = canvas.height * scale
-        pdf.addImage(bytes, 'PNG', (pageWidth - width) / 2, (pageHeight - height) / 2, width, height, `lembar-${index + 1}`, 'FAST')
+        pdf.addImage(bytes, 'PNG', (pageSpec.widthMm - width) / 2, (pageSpec.heightMm - height) / 2, width, height, `lembar-${index + 1}`, 'FAST')
       } else if (zip) zip.file(`halaman-${String(index + 1).padStart(2, '0')}.png`, bytes)
       else singlePng = png
     } finally {
