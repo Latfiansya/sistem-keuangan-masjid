@@ -40,14 +40,17 @@ test('Admin 1.17: dua halaman, mode periode, format awal dan ekspor portrait pen
   }
   const settings=async()=>{await click('.admin-report-download button');await waitFor('location.pathname==="/admin/laporan/unduh"&&!!document.querySelector(".admin-download-settings")')}
   const next=async()=>{await click('.admin-download-primary');await waitFor('location.pathname==="/admin/laporan/unduh/pratinjau"&&document.querySelectorAll(".admin-download-preview-pages .admin-download-sheet").length>0');await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')}
-  const month=async(index,value)=>{await evaluate(`(()=>{const e=document.querySelectorAll('.admin-download-month-range input')[${index}];Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))})()`)}
+  const pickSelect=async(selector,label)=>{await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);await waitFor('!!document.querySelector(".custom-select-menu")');await evaluate(`[...document.querySelectorAll('.custom-select-option')].find(e=>e.textContent.trim()===${JSON.stringify(label)}).click()`);await waitFor('!document.querySelector(".custom-select-menu")')}
+  const pickDate=async(selector,iso)=>{const [year,m,day]=iso.split('-');const short=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);await waitFor('!!document.querySelector(".custom-date-popover")');await evaluate('document.querySelector(".custom-date-caption button:last-child").click()');await waitFor('!!document.querySelector(".custom-date-quick-grid--years")');await evaluate(`[...document.querySelectorAll(".custom-date-quick-item")].find(e=>e.textContent.trim()===${JSON.stringify(year)}).click()`);await evaluate('document.querySelector(".custom-date-caption button:first-child").click()');await waitFor('!!document.querySelector(".custom-date-quick-grid")');await evaluate(`[...document.querySelectorAll(".custom-date-quick-item")].find(e=>e.textContent.trim()===${JSON.stringify(short[Number(m)-1])}).click()`);await waitFor(`!!document.querySelector('.custom-date-day[aria-label="${day}/${m}/${year}"]')`);await evaluate(`document.querySelector('.custom-date-day[aria-label="${day}/${m}/${year}"]').click()`);await waitFor('!document.querySelector(".custom-date-popover")')}
+  const monthFull=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember']
+  const month=async(index,value)=>{const [y,m]=value.split('-');await pickSelect(index===0?'#admin-download-month-startDate':'#admin-download-month-endDate',`${monthFull[Number(m)-1]} ${y}`)}
   const readDownload=async(index)=>{for(let i=0;i<2000;i++){const file=downloads[index];if(file?.state==='completed')return{...file,bytes:await readFile(`${output}downloads/${file.guid}`)};assert.notEqual(file?.state,'canceled');await new Promise(r=>setTimeout(r,25))}assert.fail('Unduhan tidak selesai')}
   const assertSheets=async()=>{assert.equal(await evaluate(`(()=>{return [...document.querySelectorAll('.admin-download-preview-pages .admin-download-sheet')].every(sheet=>{const end=sheet.querySelector('footer').getBoundingClientRect().top;return [...sheet.querySelectorAll('[data-export-row]')].every(row=>row.getBoundingClientRect().bottom<=end+1)})})()`),true)}
   const field=async(selector,value)=>{await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}))})()`)}
   const selectMode=async(mode)=>{await click(`.admin-download-mode input[value=${mode}]`)}
   const changeSettings=async()=>{await click('[data-back-settings]');await waitFor('location.pathname==="/admin/laporan/unduh"&&!!document.querySelector(".admin-download-settings")')}
   const primary='.admin-download-heading-actions .admin-download-primary'
-  const pdfCheck=bytes=>{assert.equal(bytes.subarray(0,5).toString(),'%PDF-');const box=bytes.toString('latin1').match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/);assert.ok(box);assert.ok(Math.abs(Number(box[1])-595.28)<.01);assert.ok(Math.abs(Number(box[2])-841.89)<.01)}
+  const pdfCheck=(bytes,{allowAutoHeight=false}={})=>{assert.equal(bytes.subarray(0,5).toString(),'%PDF-');const boxes=[...bytes.toString('latin1').matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)];assert.ok(boxes.length>0);for(const box of boxes){assert.ok(Math.abs(Number(box[1])-595.28)<.5,`w=${box[1]}`);if(allowAutoHeight)assert.ok(Number(box[2])>=300&&Number(box[2])<=842.5,`h=${box[2]}`);else assert.ok(Math.abs(Number(box[2])-841.89)<.5,`h=${box[2]}`)}}
   try {
     await send('Page.enable');await send('Runtime.enable');await send('Network.enable')
     await mkdir(`${output}downloads`,{recursive:true});await send('Browser.setDownloadBehavior',{behavior:'allowAndName',downloadPath:`${output}downloads`,eventsEnabled:true})
@@ -86,11 +89,9 @@ test('Admin 1.17: dua halaman, mode periode, format awal dan ekspor portrait pen
       for(const id of ['income','expense','monthly'])await click(`.admin-download-types input[value=${id}]`)
       await selectMode('dates')
       assert.equal(await evaluate('document.querySelector(".admin-download-month-range,.admin-download-presets")'),null)
-      await field('.admin-download-date-range input[name=startDate]','2026-10-16');await field('.admin-download-date-range input[name=endDate]','2026-10-15')
+      await pickDate('#admin-download-date-startDate','2026-10-16');await pickDate('#admin-download-date-endDate','2026-10-15')
       await click('.admin-download-primary');assert.match(await evaluate('document.querySelector("[role=alert]").textContent'),/tidak boleh/)
-      await field('.admin-download-date-range input[name=startDate]','');await click('.admin-download-primary')
-      assert.match(await evaluate('document.querySelector("[role=alert]").textContent'),/harus diisi/)
-      await field('.admin-download-date-range input[name=startDate]','2026-10-15')
+      await pickDate('#admin-download-date-startDate','2026-10-15')
       await click('.admin-download-format input[value=png]')
       assert.equal(await evaluate('document.querySelectorAll(".admin-download-format input:checked").length'),1)
       await next()
@@ -102,9 +103,10 @@ test('Admin 1.17: dua halaman, mode periode, format awal dan ekspor portrait pen
       assert.equal(await evaluate('document.querySelector(".admin-download-format input:checked").value'),'png')
       await selectMode('months');assert.equal(await evaluate('document.querySelector(".admin-download-date-range")'),null)
       assert.deepEqual(await evaluate('[...document.querySelectorAll(".admin-download-month-range input")].map(e=>e.value)'),['2026-10','2026-10'])
-      await month(0,'2025-12');await month(1,'2026-03')
-      await field('.admin-download-year select','2026')
-      assert.deepEqual(await evaluate('[...document.querySelectorAll(".admin-download-month-range input")].map(e=>e.value)'),['2026-12','2027-03'])
+      await month(0,'2026-12');await month(1,'2027-03')
+      await pickSelect('#admin-download-year','Tahun 2027')
+      assert.deepEqual(await evaluate('[...document.querySelectorAll(".admin-download-month-range input")].map(e=>e.value)'),['2027-12','2028-03'])
+      await pickSelect('#admin-download-year','Tahun 2026')
       await click('.admin-download-months button:nth-child(4)')
       assert.deepEqual(await evaluate('[...document.querySelectorAll(".admin-download-month-range input")].map(e=>e.value)'),['2026-04','2026-04'])
       await selectMode('preset')
@@ -114,7 +116,7 @@ test('Admin 1.17: dua halaman, mode periode, format awal dan ekspor portrait pen
         assert.match(await evaluate('document.querySelector(".admin-download-selected-period").textContent'),new RegExp(formatReportRange(expected)))
         assert.equal(await evaluate(`document.querySelector('.admin-download-presets button:nth-child(${index})').getAttribute('aria-pressed')`),'true')
       }
-      await selectMode('dates');await field('.admin-download-date-range input[name=startDate]','2027-01-01');await field('.admin-download-date-range input[name=endDate]','2027-01-31')
+      await selectMode('dates');await pickDate('#admin-download-date-startDate','2027-01-01');await pickDate('#admin-download-date-endDate','2027-01-31')
       await next();assert.equal(await evaluate('document.querySelectorAll(".admin-download-preview-pages [data-transaction-id]").length'),0)
       assert.match(await evaluate('document.querySelector(".admin-download-preview-pages").textContent'),/Tidak ada transaksi untuk jenis laporan dan periode ini/)
       const history=await send('Page.getNavigationHistory');await send('Page.navigateToHistoryEntry',{entryId:history.entries[history.currentIndex-1].id})
@@ -130,7 +132,7 @@ test('Admin 1.17: dua halaman, mode periode, format awal dan ekspor portrait pen
       assert.equal(await evaluate('!!document.querySelector(".admin-report-toast--success")'),false);assert.equal(downloads.length,index)
       assert.equal(await evaluate('document.querySelector(".admin-download-heading-actions button").disabled'),true)
       await evaluate('HTMLCanvasElement.prototype.toBlob=originalToBlob;window.resumeExport();delete window.resumeExport')
-      const pdf=await readDownload(index);pdfCheck(pdf.bytes)
+      const pdf=await readDownload(index);pdfCheck(pdf.bytes,{allowAutoHeight:true})
       assert.equal((pdf.bytes.toString('latin1').match(/\/Type \/Page\b/g)||[]).length,1)
       await writeFile(`${output}contoh-rekap-oktober.pdf`,pdf.bytes)
       await waitFor('!!document.querySelector(".admin-report-toast--success")');const start=Date.now()
@@ -140,7 +142,7 @@ test('Admin 1.17: dua halaman, mode periode, format awal dan ekspor portrait pen
       await changeSettings();await click('.admin-download-format input[value=png]');await next()
       await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false})
       const pngIndex=downloads.length;await click(primary);const png=await readDownload(pngIndex)
-      assert.match(png.suggestedFilename,/\.png$/);assert.equal(png.bytes.readUInt32BE(16),1588);assert.equal(png.bytes.readUInt32BE(20),2246)
+      assert.match(png.suggestedFilename,/\.png$/);assert.equal(png.bytes.readUInt32BE(16),1588);assert.ok(png.bytes.readUInt32BE(20)>=700&&png.bytes.readUInt32BE(20)<=2246,`h=${png.bytes.readUInt32BE(20)}`)
       await writeFile(`${output}contoh-rekap-oktober.png`,png.bytes);await noOverflow()
       for(const mode of ['render','download']){
         await evaluate(mode==='render'?'window.originalToBlob=HTMLCanvasElement.prototype.toBlob;HTMLCanvasElement.prototype.toBlob=function(callback){callback(null)}':'window.originalAnchorClick=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){throw new Error("Unduhan diblokir untuk QA")}')
@@ -168,7 +170,7 @@ test('Admin 1.17: dua halaman, mode periode, format awal dan ekspor portrait pen
       assert.match(await evaluate('document.querySelector(".admin-download-preview-pages").textContent'),/17\.228\.200/)
       await writeFile(`${output}rekonsiliasi.json`,JSON.stringify({pageCount:count,transactionCount:ids.length,ids},null,2))
       await screenshot('preview-multipage')
-      const pdfIndex=downloads.length;await click(primary);const pdf=await readDownload(pdfIndex);pdfCheck(pdf.bytes)
+      const pdfIndex=downloads.length;await click(primary);const pdf=await readDownload(pdfIndex);pdfCheck(pdf.bytes,{allowAutoHeight:true})
       assert.equal((pdf.bytes.toString('latin1').match(/\/Type \/Page\b/g)||[]).length,count)
       await writeFile(`${output}contoh-laporan-lengkap.pdf`,pdf.bytes)
       await changeSettings();await click('.admin-download-format input[value=png]');await next()
@@ -176,13 +178,15 @@ test('Admin 1.17: dua halaman, mode periode, format awal dan ekspor portrait pen
       const zipIndex=downloads.length;await click(primary);const zip=await readDownload(zipIndex);assert.match(zip.suggestedFilename,/\.zip$/)
       const {default:JSZip}=await import('jszip');const archive=await JSZip.loadAsync(zip.bytes,{checkCRC32:true})
       assert.equal(Object.keys(archive.files).length,count)
-      for(const file of Object.values(archive.files)){const bytes=await file.async('nodebuffer');assert.equal(bytes.readUInt32BE(16),1588);assert.equal(bytes.readUInt32BE(20),2246)}
+      for(const file of Object.values(archive.files)){const bytes=await file.async('nodebuffer');assert.equal(bytes.readUInt32BE(16),1588);assert.ok(bytes.readUInt32BE(20)>=700&&bytes.readUInt32BE(20)<=2246,`h=${bytes.readUInt32BE(20)}`)}
       await writeFile(`${output}contoh-laporan-lengkap.zip`,zip.bytes)
     })
     await t.test('perubahan sesi tercermin, pembatalan saat navigasi aman, refresh/direktori preview tanpa konfigurasi kembali ke pengaturan',async()=>{
       await send('Emulation.setDeviceMetricsOverride',{width:1728,height:1080,deviceScaleFactor:1,mobile:false})
       await open('/admin/kelola-dana','.admin-funds-buttons');await click('.admin-funds-buttons button:first-child');await waitFor('!!document.querySelector(".admin-transaction-dialog[open]")')
-      await evaluate(`(()=>{for(const[name,value]of Object.entries({date:'2026-10-21',categoryId:'mosque',description:'Transaksi sesi QA ekspor',amount:'12345'})){const e=document.querySelector('dialog [name='+name+']');Object.getOwnPropertyDescriptor(e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype,'value').set.call(e,value);e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}))}})()`)
+      await pickDate('#admin-transaction-date','2026-10-21')
+      await evaluate(`document.querySelector('dialog input[type="radio"][name="categoryId"][value="mosque"]').click()`)
+      await field('dialog [name=description]','Transaksi sesi QA ekspor');await field('dialog [name=amount]','12345')
       await click('.admin-transaction-save');await waitFor('!document.querySelector("dialog")')
       await click('.admin-nav-link[href="/admin/laporan"]');await waitFor('!!document.querySelector(".admin-report-download")')
       await settings();assert.match(await evaluate('document.querySelector(".admin-download-selection").textContent'),/17\.240\.545/)

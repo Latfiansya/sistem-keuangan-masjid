@@ -49,6 +49,11 @@ export default function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef(null)
   const navigationPanel = useRef(null)
+  const navigateRef = useRef(navigate)
+
+  useEffect(() => {
+    navigateRef.current = navigate
+  }, [navigate])
 
   const loadWorkspace = useCallback(async ({ signal } = {}) => {
     if (dataSource === 'mock') {
@@ -87,13 +92,13 @@ export default function AdminLayout() {
       .catch((cause) => {
         if (controller.signal.aborted) return
         if (cause?.status === 401) {
-          navigate('/admin/login', { replace: true, state: { message: cause.message } })
+          navigateRef.current('/admin/login', { replace: true, state: { message: cause.message } })
           return
         }
         setError(cause.message)
       })
     return () => controller.abort()
-  }, [loadWorkspace, navigate])
+  }, [loadWorkspace])
 
   useEffect(() => {
     window.scrollTo(0, 0)

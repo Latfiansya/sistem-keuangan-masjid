@@ -203,16 +203,20 @@ test('interaksi dan responsive Login Pengurus pada Chrome terpisah', {
       }
     })
 
-    await t.test('mode API tidak mengirim kredensial ke endpoint yang belum disepakati', async () => {
+    await t.test('mode API mengirim login ke /api/admin/auth/login dan menampilkan error koneksi saat backend tidak berjalan', async () => {
+      assert.deepEqual(failures, [])
+      assert.equal(requests.length, 0)
       await openLogin(apiUrl)
       await fill('#admin-email', 'pengurus@contoh.test')
       await fill('#admin-password', 'data-uji-sementara')
       await submit()
       await waitFor('!!document.querySelector(".admin-login-submit-error")')
-      assert.match(await evaluate('document.body.innerText'), /Login pengurus belum tersedia/)
+      assert.match(await evaluate('document.body.innerText'), /Server API sedang tidak tersedia \(HTTP 502\)|Gagal/)
       assert.equal(await evaluate('location.pathname'), '/admin/login')
-      assert.equal(requests.length, 0)
-      assert.deepEqual(failures, [])
+      assert.equal(await evaluate('document.querySelector("#admin-password").value'), '')
+      assert.ok(requests.some((request) => request.url.endsWith('/api/admin/auth/login') && request.method === 'POST'))
+      assert.ok(requests.every((request) => request.url.startsWith(`${apiUrl}/api/`)))
+      assert.ok(failures.every((item) => item.startsWith(`${apiUrl}/api/`)))
     })
   } finally {
     ws.close()

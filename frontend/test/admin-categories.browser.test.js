@@ -43,8 +43,8 @@ test('Kategori Dana: modal, validasi, relasi transaksi dan warna bersama pada Ch
   }
   const key = async (value, code, modifiers = 0) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: value, code: value, windowsVirtualKeyCode: code, modifiers, ...(type === 'keyDown' && value === 'Enter' ? { text: '\r' } : {}) }) }
   const fillName = async (name) => { await evaluate('document.querySelector("#admin-category-name").focus();document.querySelector("#admin-category-name").select()'); await send('Input.insertText', { text: name }) }
-  const open = async (route = 'kategori-dana', origin = baseUrl) => { await send('Page.navigate', { url: `${origin}/admin/${route}` }); await waitFor('document.readyState==="complete" && !!document.querySelector(".admin-shell")'); await waitFor(origin === baseUrl ? '!!document.querySelector(".admin-balance-table")' : '!!document.querySelector(".admin-dashboard-state[role=alert]")'); await evaluate('document.fonts.ready') }
-  const navigate = async (route) => { if (await evaluate('innerWidth<1024')) await click('.admin-menu-toggle'); await click(`.admin-nav-link[href="/admin/${route}"]`); await waitFor(route === 'laporan' ? '!!document.querySelector(".admin-report-tabs")' : route === 'kategori-dana' ? '!!document.querySelector(".admin-categories-table")' : route === 'dashboard' ? '!!document.querySelector(".admin-dashboard")' : route === 'activity-log' ? '!!document.querySelector(".admin-activity-card")' : '!!document.querySelector(".admin-funds")'); if (route === 'laporan') await evaluate('document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))') }
+  const open = async (route = 'kategori-dana', origin = baseUrl) => { await evaluate('window.__qaNav=true'); const nav = await send('Page.navigate', { url: `${origin}/admin/${route}` }); if (!nav.loaderId) await evaluate('delete window.__qaNav'); await waitFor('!window.__qaNav && document.readyState==="complete" && !!document.querySelector(".admin-shell")'); await waitFor(origin === baseUrl ? '!!document.querySelector(".admin-balance-table")' : '!!document.querySelector(".admin-dashboard-state[role=alert]")'); await evaluate('document.fonts.ready') }
+  const navigate = async (route) => { if (await evaluate('innerWidth<1024')) { await click('.admin-menu-toggle'); await waitFor('!!document.querySelector(".admin-sidebar--open")'); await waitFor('Math.abs(document.querySelector(".admin-sidebar").getBoundingClientRect().left)<1') } await click(`.admin-nav-link[href="/admin/${route}"]`); await waitFor(route === 'laporan' ? '!!document.querySelector(".admin-report-tabs")' : route === 'kategori-dana' ? '!!document.querySelector(".admin-categories-table")' : route === 'dashboard' ? '!!document.querySelector(".admin-dashboard")' : route === 'activity-log' ? '!!document.querySelector(".admin-activity-card")' : '!!document.querySelector(".admin-funds")'); if (route === 'laporan') await evaluate('document.fonts.ready.then(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))') }
   const screenshot = async (name) => { const png = await send('Page.captureScreenshot', { format: 'png' }); await writeFile(`${output}${name}.png`, Buffer.from(png.data, 'base64')) }
   const rowAction = (id, mode) => `.admin-categories-table [data-category-id="${id}"] button:${mode === 'edit' ? 'first' : 'last'}-child`
   const count = () => evaluate('document.querySelectorAll(".admin-categories-table tbody tr").length')
@@ -74,7 +74,7 @@ test('Kategori Dana: modal, validasi, relasi transaksi dan warna bersama pada Ch
         assert.equal(await count(),4)
         const id = await evaluate('document.querySelector(".admin-categories-table tbody tr:last-child").dataset.categoryId')
         await click(rowAction(id,'edit')); await waitFor('!!document.querySelector("dialog[open]")')
-        assert.equal(await evaluate('document.querySelector("dialog h2").textContent'),'Edit Kategori')
+        assert.equal(await evaluate('document.querySelector("dialog h2").textContent'),'Ubah Kategori')
         assert.equal(await evaluate('document.querySelector("#admin-category-name").value'),'Dana Sosial')
         assert.equal(await evaluate('document.querySelector("input[name=color]:checked").value'),'teal')
         await fillName('Dana Pendidikan'); await click('input[value=purple]')
@@ -139,8 +139,8 @@ test('Kategori Dana: modal, validasi, relasi transaksi dan warna bersama pada Ch
         assert.equal(await evaluate('getComputedStyle(document.querySelector("[data-transaction-id=admin-report-history-mosque-001] .admin-report-category-label")).getPropertyValue("--category-color")'),style['--category-color'])
         assert.equal(await evaluate('getComputedStyle(document.querySelector("[data-transaction-id=admin-report-history-mosque-001] .admin-report-category-label")).color'),rgb(color.text))
         assert.deepEqual(await evaluate('[...document.querySelectorAll(".admin-report-tabs button")].map(e=>getComputedStyle(e).getPropertyValue("--category-color"))'),['#087815','#ca003a','#087815'])
-        assert.equal(await evaluate('getComputedStyle(document.querySelector(".admin-report-export-sheet .admin-category-dot")).backgroundColor'),rgb(style['--category-dot']))
-        assert.equal(await evaluate('document.querySelectorAll(".admin-report-export-sheet tbody tr").length'),4)
+        assert.equal(await evaluate('getComputedStyle(document.querySelector(".admin-report .admin-balance-table .admin-category-dot")).backgroundColor'),rgb(style['--category-dot']))
+        assert.equal(await evaluate('document.querySelectorAll(".admin-report .admin-balance-table tbody tr").length'),4)
         await click('#admin-report-tab-expense'); assert.equal(await evaluate('document.querySelectorAll(".admin-report-ledger-table [data-transaction-id]").length'),108)
         await click('#admin-report-tab-monthly')
         assert.equal(await evaluate('getComputedStyle(document.querySelector(".admin-report-monthly-table [data-category-id=mosque] .admin-report-category-label")).getPropertyValue("--category-color")'),style['--category-color'])
@@ -154,8 +154,11 @@ test('Kategori Dana: modal, validasi, relasi transaksi dan warna bersama pada Ch
       await navigate('activity-log'); await waitFor('!!document.querySelector(".admin-activity-card")')
       assert.equal(await evaluate('document.querySelectorAll(".admin-activity-card").length'),9)
       assert.deepEqual(await evaluate('({local:localStorage.length,session:sessionStorage.length,cookie:document.cookie})'),{local:0,session:0,cookie:''})
-      await open('kategori-dana/',apiUrl); assert.equal(await evaluate('!!document.querySelector(".admin-categories-add")'),false)
       assert.deepEqual(requests,[]); assert.deepEqual(failures,[])
+      await open('kategori-dana/',apiUrl); assert.equal(await evaluate('!!document.querySelector(".admin-categories-add")'),false)
+      assert.match(await evaluate('document.querySelector(".admin-dashboard-state[role=alert]").textContent'),/Server API sedang tidak tersedia \(HTTP 502\)|Gagal/)
+      assert.ok(requests.some((url)=>url.startsWith(`${apiUrl}/api/admin/`)))
+      assert.ok(failures.every((item)=>item.startsWith(`${apiUrl}/api/`)))
     })
   } finally { ws.close(); await fetch(`${cdpUrl}/json/close/${target.id}`) }
 })
