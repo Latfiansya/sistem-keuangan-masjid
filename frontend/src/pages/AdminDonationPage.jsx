@@ -460,7 +460,7 @@ export default function AdminDonationPage() {
             </p>
           </div>
           <div>
-            <button type="button" onClick={cancel} disabled={saving || !hasChanges}>Batal</button>
+            <button type="button" onClick={cancel} disabled={saving || (!hasChanges && !imageBusy)}>Batal</button>
             <button type="submit" className="admin-donation-primary" disabled={imageBusy || saving || !hasChanges}>{saving ? 'Menyimpan…' : 'Simpan Perubahan'}</button>
           </div>
         </footer>

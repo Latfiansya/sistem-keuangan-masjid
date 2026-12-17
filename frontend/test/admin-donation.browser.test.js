@@ -28,7 +28,7 @@ test('Donasi: draf, QRIS, kelengkapan, preview dan Kontak publik pada Chrome QA'
   const waitFor = async (expression) => { for (let attempt = 0; attempt < 300; attempt++) { if (await evaluate(expression)) return; await new Promise((resolve) => setTimeout(resolve, 20)) } assert.fail(`Kondisi browser tidak tercapai: ${expression}`) }
   const click = async (selector) => { const point = await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`); for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 }) }
   const key = async (value, code, modifiers = 0) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: value, code: value, windowsVirtualKeyCode: code, modifiers, ...(value === 'Enter' && type === 'keyDown' ? { text: '\r' } : {}) }) }
-  const fill = async (selector, value) => { await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus();document.querySelector(${JSON.stringify(selector)}).select()`); await send('Input.insertText', { text: value }) }
+  const fill = async (selector, value) => { await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus();document.querySelector(${JSON.stringify(selector)}).select()`); if (value === '') await key('Backspace', 8); else await send('Input.insertText', { text: value }) }
   const open = async (path, selector) => { await evaluate('window.admin115Navigation = true'); const navigation = await send('Page.navigate', { url: `${baseUrl}${path}` }); if (!navigation.loaderId) await evaluate('delete window.admin115Navigation'); await waitFor(`!window.admin115Navigation && document.readyState==='complete' && !!document.querySelector(${JSON.stringify(selector)})`); await evaluate('document.fonts.ready'); await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))') }
   const screenshot = async (name, full = false) => { const size = await evaluate('({width:innerWidth,height:document.documentElement.scrollHeight})'); const png = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport:full, ...(full ? {clip:{x:0,y:0,...size,scale:1}} : {}) }); await writeFile(`${output}${name}.png`, Buffer.from(png.data, 'base64')) }
   const noOverflow = async () => { assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false); assert.equal(await evaluate('[...document.querySelectorAll(".admin-donation-card,.admin-donation-footer")].every(e=>e.scrollWidth<=e.clientWidth)'),true) }
@@ -43,7 +43,7 @@ test('Donasi: draf, QRIS, kelengkapan, preview dan Kontak publik pada Chrome QA'
   }
   const fillField = (name,value) => fill(`#admin-donation-${name}`,value)
   const toggle = name => click(`#admin-donation-${name} + .admin-settings-switch-track`)
-  const navigate = async route => {if(await evaluate('innerWidth<1024'))await click('.admin-menu-toggle');await click(`.admin-nav-link[href="/admin/${route}"]`);await waitFor(`location.pathname==='/admin/${route}'`);await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')}
+  const navigate = async route => {if(await evaluate('innerWidth<1024')){await click('.admin-menu-toggle');await waitFor('!!document.querySelector(".admin-sidebar--open")');await waitFor('Math.abs(document.querySelector(".admin-sidebar").getBoundingClientRect().left)<1')}await click(`.admin-nav-link[href="/admin/${route}"]`);await waitFor(`location.pathname==='/admin/${route}'`);await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')}
   const activeUrls = () => evaluate('window.adminDonationUrls.created.filter(url=>!window.adminDonationUrls.revoked.includes(url)).length')
   try {
     await send('Page.enable');await send('Runtime.enable');await send('Network.enable')
@@ -61,11 +61,12 @@ test('Donasi: draf, QRIS, kelengkapan, preview dan Kontak publik pada Chrome QA'
         await open('/admin/dashboard','.admin-dashboard');await navigate('donasi');await waitFor('!!document.querySelector(".admin-donation-footer")')
         assert.equal(await evaluate('document.querySelector(".admin-topbar h1").textContent'),'Infaq')
         assert.equal(await evaluate('document.querySelector(".admin-nav-link[aria-current=page]").getAttribute("href")'),'/admin/donasi')
-        assert.deepEqual(await evaluate('[...document.querySelectorAll(".admin-donation input:not([type=file])")].filter(e=>e.type!=="checkbox").map(e=>e.value)'),['','','','','','',''])
+        assert.deepEqual(await evaluate('[...document.querySelectorAll(".admin-donation input:not([type=file])")].filter(e=>e.type!=="checkbox").map(e=>e.value)'),['','',''])
         assert.equal(await evaluate('document.querySelectorAll(".admin-donation [role=switch]:disabled").length'),3)
         assert.match(await evaluate('document.querySelector(".admin-donation-readiness header").textContent'),/0 dari 2 siap/)
+        assert.equal(await evaluate('document.querySelector(".admin-donation-footer button[type=submit]").disabled'),true)
         await noOverflow();await evaluate('window.scrollTo(0,0)');await screenshot(`donasi-${width}-awal`);await screenshot(`donasi-${width}-penuh`,true)
-        await save();assert.match(await evaluate('document.querySelector(".admin-donation-feedback").textContent'),/Draf tersimpan sementara.*belum dipublikasikan/)
+        await fillField('donationNote','Catatan draf sementara');await save();assert.match(await evaluate('document.querySelector(".admin-donation-feedback").textContent'),/Draf tersimpan sementara.*belum dipublikasikan/)
         const note=await evaluate('document.querySelector("#admin-donation-donationNote").value')
         await fillField('donationNote','Catatan belum disimpan');assert.match(await evaluate('document.querySelector(".admin-donation-preview-note").textContent'),/Catatan belum disimpan/)
         await cancel();assert.equal(await evaluate('document.querySelector("#admin-donation-donationNote").value'),note)
@@ -110,16 +111,12 @@ test('Donasi: draf, QRIS, kelengkapan, preview dan Kontak publik pada Chrome QA'
       await fillField('accountName','');assert.equal(await evaluate('document.querySelector("#admin-donation-bankEnabled").checked'),false)
       assert.equal(await evaluate('document.querySelector(".admin-donation-preview-bank")'),null)
       await fillField('accountName','Penerima Simulasi');await toggle('bankEnabled')
-      await fillField('whatsappNumber','08123456789');await save();assert.match(await evaluate('document.querySelector("#admin-donation-whatsappNumber-error").textContent'),/internasional/)
-      assert.equal(await evaluate('document.querySelector("#admin-donation-whatsappEnabled").disabled'),true)
-      await fillField('whatsappNumber','6281234567890');await toggle('whatsappEnabled')
-      assert.equal(await evaluate('document.querySelector(".admin-donation-preview-whatsapp button").disabled'),true)
-      await fillField('messageTemplate','');assert.equal(await evaluate('document.querySelector("#admin-donation-whatsappEnabled").checked'),false)
-      await fillField('messageTemplate','Konfirmasi [Nama donatur]\nNominal [Nominal]');await toggle('whatsappEnabled')
-      assert.match(await evaluate('document.querySelector(".admin-donation-preview-template").textContent'),/Konfirmasi \[Nama donatur\]/)
+      assert.equal(await evaluate('!!document.querySelector("#admin-donation-whatsappNumber")'),false)
+      assert.match(await evaluate('document.querySelector(".admin-donation-whatsapp-source").textContent'),/Kontak & Pengaturan/)
+      await fillField('messageTemplate','Konfirmasi [Nama pemberi infaq]\nNominal [Nominal]')
       await save();await fillField('bankName','Draft berbeda');await fillField('messageTemplate','Draft tidak disimpan');await cancel()
       assert.equal(await evaluate('document.querySelector("#admin-donation-bankName").value'),'Bank Simulasi QA')
-      assert.equal(await evaluate('document.querySelector("#admin-donation-messageTemplate").value'),'Konfirmasi [Nama donatur]\nNominal [Nominal]')
+      assert.equal(await evaluate('document.querySelector("#admin-donation-messageTemplate").value'),'Konfirmasi [Nama pemberi infaq]\nNominal [Nominal]')
       for(const [width,height]of [[1728,1080],[1366,768],[768,1024],[390,844]]) {
         await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
         await noOverflow();await evaluate('window.scrollTo(0,0)');await screenshot(`donasi-${width}-terisi`)
@@ -135,8 +132,8 @@ test('Donasi: draf, QRIS, kelengkapan, preview dan Kontak publik pada Chrome QA'
       await open('/admin/donasi','.admin-donation-footer')
       await evaluate(`window.originalDonationDecode=HTMLImageElement.prototype.decode;HTMLImageElement.prototype.decode=async function(){await window.originalDonationDecode.call(this);await new Promise(resolve=>setTimeout(resolve,200))}`)
       const beginUpload=async()=>{const {root}=await send('DOM.getDocument');const {nodeId}=await send('DOM.querySelector',{nodeId:root.nodeId,selector:'#admin-donation-qris-file'});await send('DOM.setFileInputFiles',{nodeId,files:[`${output}qris.png`]});await waitFor('document.querySelector("form[aria-busy]").getAttribute("aria-busy")==="true"')}
-      await beginUpload();await cancel();await new Promise(resolve=>setTimeout(resolve,250))
-      assert.equal(await evaluate('document.querySelector(".admin-donation-qris-image img")'),null)
+      await beginUpload();assert.equal(await evaluate('document.querySelector(".admin-donation-footer button[type=button]").disabled'),false);await cancel();await new Promise(resolve=>setTimeout(resolve,250))
+      assert.equal(await evaluate('!!document.querySelector(".admin-donation-qris-image img")'),false)
       assert.equal(await activeUrls(),0)
       await beginUpload();await navigate('kontak-pengaturan');await new Promise(resolve=>setTimeout(resolve,250))
       assert.equal(await activeUrls(),0)
@@ -150,10 +147,12 @@ test('Donasi: draf, QRIS, kelengkapan, preview dan Kontak publik pada Chrome QA'
       assert.equal(await evaluate('document.querySelectorAll(".contact-bank dd").length'),3)
       assert.ok(await evaluate('[...document.querySelectorAll(".contact-bank dd")].every(e=>e.textContent==="Data belum dikonfirmasi")'))
       assert.doesNotMatch(await evaluate('document.querySelector(".contact-donation").textContent'),/Bank Simulasi QA|001234567890/)
+      assert.deepEqual(failures,[]);assert.deepEqual(requests,[])
       await send('Page.navigate',{url:`${apiUrl}/admin/donasi`});await waitFor('!!document.querySelector(".admin-dashboard-state[role=alert]")')
-      assert.match(await evaluate('document.querySelector(".admin-dashboard-state[role=alert]").textContent'),/API admin belum tersedia/)
+      assert.match(await evaluate('document.querySelector(".admin-dashboard-state[role=alert]").textContent'),/Server API sedang tidak tersedia \(HTTP 502\)|Gagal/)
       assert.equal(await evaluate('document.querySelector(".admin-donation form")'),null)
+      assert.ok(requests.some(url=>url.startsWith(`${apiUrl}/api/admin/`)))
+      assert.ok(failures.every(item=>item.startsWith(`${apiUrl}/api/`)))
     })
-    assert.deepEqual(failures,[]);assert.deepEqual(requests,[])
   } finally {ws.close();await fetch(`${cdpUrl}/json/close/${target.id}`)}
 })

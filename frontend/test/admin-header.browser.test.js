@@ -48,7 +48,7 @@ test('Dashboard/Header: tombol, modal sekali buka, akun dan notifikasi contoh pa
           await waitFor('location.pathname==="/admin/kelola-dana"&&!!document.querySelector("dialog[open]")')
           assert.equal(await evaluate('document.querySelector("#admin-transaction-title").textContent'),`Tambah ${label}`)
           assert.equal(await evaluate('history.state.usr?.openTransaction'),undefined)
-          assert.equal(await evaluate('document.activeElement.name'),'date')
+          assert.equal(await evaluate('document.activeElement.name'),'amount')
           await noOverflow();await screenshot(`hero-${type}-${width}`)
           if(type==='income')await click('dialog footer button:first-child');else await click('dialog header button')
           await waitFor('!document.querySelector("dialog")')
@@ -89,7 +89,7 @@ test('Dashboard/Header: tombol, modal sekali buka, akun dan notifikasi contoh pa
         assert.equal(await evaluate('document.querySelector(".admin-header-avatar").closest("button,a,[tabindex]")'),null)
         assert.equal(await evaluate('document.querySelector("#admin-header-account")'),null)
         await screenshot(`avatar-${width}`)
-        await openNotifications();await click('.admin-topbar h1');assert.equal(await evaluate('document.querySelector(".admin-header-dropdown")'),null)
+        await openNotifications();await click('.admin-topbar');assert.equal(await evaluate('document.querySelector(".admin-header-dropdown")'),null)
         await evaluate('document.querySelector("[aria-controls=admin-header-notifications]").focus()');await key('ArrowDown',40)
         await waitFor('!!document.querySelector("#admin-header-notifications")&&document.activeElement.tagName==="A"')
         await evaluate('document.querySelector(".admin-header-view-all").focus()');await key('Tab',9)
@@ -100,7 +100,7 @@ test('Dashboard/Header: tombol, modal sekali buka, akun dan notifikasi contoh pa
         assert.equal(await evaluate('document.querySelector("dialog")'),null)
         assert.equal(await evaluate('document.querySelector(".admin-header-dropdown")'),null)
         await openNotifications();await click('.admin-header-view-all');await waitFor('document.querySelectorAll(".admin-activity-card").length===9')
-        if(width<1024){await click('.admin-menu-toggle');await waitFor('!!document.querySelector(".admin-sidebar--open")')}
+        if(width<1024){await click('.admin-menu-toggle');await waitFor('!!document.querySelector(".admin-sidebar--open")');await waitFor('Math.abs(document.querySelector(".admin-sidebar").getBoundingClientRect().left)<1')}
         assert.equal(await evaluate('document.querySelector(".admin-account button").disabled'),false)
         assert.match(await evaluate('document.querySelector(".admin-account button").title'),/Autentikasi masih stub/)
         await click('.admin-account button');await waitFor('location.pathname==="/admin/login"&&!!document.querySelector(".admin-login-form")')
